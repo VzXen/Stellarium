@@ -174,6 +174,9 @@ pub fn reload_gamelist_cache_at(ctx: &mut crate::core::DaemonContext, path: &str
         set!(bypass_charging, "bypass_charging");
         set!(gpu_cap, "gpu_cap");
         set!(fpsgo, "fpsgo");
+        set!(launch_boost, "launch_boost");
+        set!(launch_boost_duration, "launch_boost_duration");
+        set!(launch_mem_io, "launch_mem_io");
         new_cache.push(entry);
     }
 

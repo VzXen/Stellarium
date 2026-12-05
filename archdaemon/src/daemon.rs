@@ -50,6 +50,26 @@ use std::time::Duration;
 // ---------------------------------------------------------------------------
 // main_daemon
 // ---------------------------------------------------------------------------
+/// Battery Saver flips around the 15% mark while charging, so require the new
+/// state to survive this long before Eco/Balanced follows it. Acting on the
+/// raw flag made the daemon apply Eco then Balanced every few seconds.
+const LOW_POWER_DEBOUNCE_MS: u64 = 10_000;
+
+fn update_low_power_debounce(ctx: &mut DaemonContext) {
+    let raw = get_low_power_state(&ctx.current_system_cache);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    if raw != ctx.low_power_raw {
+        ctx.low_power_raw = raw;
+        ctx.low_power_changed_ms = now;
+    }
+    if now.saturating_sub(ctx.low_power_changed_ms) >= LOW_POWER_DEBOUNCE_MS {
+        ctx.low_power_active = raw;
+    }
+}
+
 pub fn main_daemon() -> c_int {
     crate::startup::verify_system_integrity();
 
@@ -499,13 +519,15 @@ pub fn main_daemon() -> c_int {
             }
         }
 
+        update_low_power_debounce(&mut ctx);
+
         if ctx.is_initialize_complete
             && !is_manual_mode
             && ctx.profile.cur_mode != ProfileMode::PerformanceProfile
             && ctx.game.gamestart.is_none()
             && !ctx.need_profile_checkup
         {
-            let is_low_power = get_low_power_state(&ctx.current_system_cache);
+            let is_low_power = ctx.low_power_active;
 
             if is_low_power && ctx.profile.cur_mode != ProfileMode::EcoMode {
                 apply_eco_profile(&mut ctx);
@@ -648,7 +670,7 @@ pub fn main_daemon() -> c_int {
                     ctx.render.manual_sidepanel_shown = true;
                 }
             }
-        } else if !is_manual_mode && ctx.is_initialize_complete && get_low_power_state(&ctx.current_system_cache) {
+        } else if !is_manual_mode && ctx.is_initialize_complete && ctx.low_power_active {
             apply_eco_profile(&mut ctx);
         } else if !is_manual_mode || !ctx.is_initialize_complete {
             // Manual mode startup: complete initialization once so the

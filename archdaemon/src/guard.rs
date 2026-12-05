@@ -89,7 +89,7 @@ fn normalize_temp(raw: i64) -> Option<i32> {
 /// Hottest CPU/SoC/GPU zone. Deliberately excludes charger, camera and other
 /// unrelated zones that can report bogus values, and ignores negative readings
 /// from disconnected sensors.
-fn read_soc_temp_c() -> Option<i32> {
+pub(crate) fn read_soc_temp_c() -> Option<i32> {
     let base = Path::new("/sys/class/thermal");
     let entries = fs::read_dir(base).ok()?;
     let mut best: Option<i32> = None;

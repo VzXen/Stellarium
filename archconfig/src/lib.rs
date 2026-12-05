@@ -662,6 +662,48 @@ impl AZenithConfig {
                 }
                 false
             }
+            "persist.sys.azenithconf.thermalguard" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.thermal_guard = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.thermalguardtemp" => {
+                if let Ok(v) = val.parse::<i32>() {
+                    self.thermal_guard_temp = v.clamp(30, 90);
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.thermalguardbattery" => {
+                if let Ok(v) = val.parse::<i32>() {
+                    self.thermal_guard_battery = v.clamp(1, 60);
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.launchboost" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.launch_boost = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.launchboostduration" => {
+                if let Ok(v) = val.parse::<i32>() {
+                    self.launch_boost_duration = v.clamp(5, 120);
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.launchmemio" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.launch_mem_io = b;
+                    return true;
+                }
+                false
+            }
             "persist.sys.azenithconf.APreload" => {
                 if let Some(b) = parse_bool_flexible(val) {
                     self.app_preload = b;
@@ -1332,6 +1374,24 @@ mod tests {
         assert!(legacy.launch_boost);
         assert_eq!(legacy.launch_boost_duration, 25);
         assert!(legacy.launch_mem_io);
+    }
+
+    #[test]
+    fn legacy_props_feed_the_new_guard_and_boost_keys() {
+        let mut cfg = AZenithConfig::default();
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.thermalguard", "0"));
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.thermalguardtemp", "100"));
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.thermalguardbattery", "0"));
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.launchboost", "off"));
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.launchboostduration", "1"));
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.launchmemio", "0"));
+
+        assert!(!cfg.thermal_guard);
+        assert_eq!(cfg.thermal_guard_temp, 90);
+        assert_eq!(cfg.thermal_guard_battery, 1);
+        assert!(!cfg.launch_boost);
+        assert_eq!(cfg.launch_boost_duration, 5);
+        assert!(!cfg.launch_mem_io);
     }
 
     #[test]

@@ -158,6 +158,9 @@ pub struct GameConfig {
     pub bypass_charging: [u8; 16],
     pub gpu_cap: [u8; 8],
     pub fpsgo: [u8; 16],
+    pub launch_boost: [u8; 16],
+    pub launch_boost_duration: [u8; 8],
+    pub launch_mem_io: [u8; 16],
 }
 
 impl Default for GameConfig {
@@ -175,6 +178,9 @@ impl Default for GameConfig {
             bypass_charging: [0; 16],
             gpu_cap: [0; 8],
             fpsgo: [0; 16],
+            launch_boost: [0; 16],
+            launch_boost_duration: [0; 8],
+            launch_mem_io: [0; 16],
         }
     }
 }
@@ -427,6 +433,12 @@ pub struct DaemonContext {
     pub render: RenderState,
     pub guard: GuardState,
     pub boost: BoostState,
+    /// Last raw Battery Saver reading and the debounced value actually acted
+    /// on. Android toggles Battery Saver around the 15% mark, so acting on the
+    /// raw flag made the daemon bounce Eco <-> Balanced every few seconds.
+    pub low_power_raw: bool,
+    pub low_power_active: bool,
+    pub low_power_changed_ms: u64,
 }
 
 impl DaemonContext {
@@ -451,6 +463,9 @@ impl DaemonContext {
             render: RenderState::default(),
             guard: GuardState::default(),
             boost: BoostState::default(),
+            low_power_raw: false,
+            low_power_active: false,
+            low_power_changed_ms: 0,
         };
         // last_freqoffset = "Initial"
         let init = b"Initial";
@@ -522,6 +537,15 @@ impl DaemonContext {
     }
     pub fn opts_fpsgo(&self) -> &str {
         self.opts.field_as_str(&self.opts.fpsgo)
+    }
+    pub fn opts_launch_boost(&self) -> &str {
+        self.opts.field_as_str(&self.opts.launch_boost)
+    }
+    pub fn opts_launch_boost_duration(&self) -> &str {
+        self.opts.field_as_str(&self.opts.launch_boost_duration)
+    }
+    pub fn opts_launch_mem_io(&self) -> &str {
+        self.opts.field_as_str(&self.opts.launch_mem_io)
     }
 
     pub fn set_opts_field(&mut self, field: &mut [u8], value: &str) {

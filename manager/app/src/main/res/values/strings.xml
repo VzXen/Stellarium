@@ -292,6 +292,12 @@
     <string name="app_gpu_cap_desc">Pick the exact GPU clock ceiling for this game only. Default follows the global GPU cap.</string>
     <string name="app_fpsgo">Per-game FPSGO</string>
     <string name="app_fpsgo_desc">Override FPSGO frame-rate boosting for this game. Default follows the global preference.</string>
+    <string name="app_launch_boost">Per-game Launch Boost</string>
+    <string name="app_launch_boost_desc">Override the launch boost for this game. Default follows the global preference.</string>
+    <string name="app_launch_boost_duration">Per-game Boost Duration</string>
+    <string name="app_launch_boost_duration_desc">How long the launch boost holds the raised ceilings. Default follows the global duration.</string>
+    <string name="app_launch_mem_io">Per-game Memory &amp; I/O Boost</string>
+    <string name="app_launch_mem_io_desc">Override the one-shot memory compaction and I/O burst on launch. Default follows the global preference.</string>
     <string name="heavy_ue4_preset">Heavy UE4 Preset</string>
     <string name="heavy_ue4_preset_desc">One tap: ~720p, 45 fps target where supported, 1400 MHz GPU cap, FPSGO on, DND and bypass charging. Tune individual rows afterwards if needed.</string>
     <string name="heavy_ue4_preset_applied">Heavy UE4 preset applied</string>

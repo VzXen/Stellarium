@@ -32,5 +32,8 @@ data class AppConfig(
     val resolution_fps: String = "60",
     val bypass_charging: String = "default",
     val gpu_cap: String = "default",
-    val fpsgo: String = "default"
+    val fpsgo: String = "default",
+    val launch_boost: String = "default",
+    val launch_boost_duration: String = "default",
+    val launch_mem_io: String = "default"
 )

@@ -88,6 +88,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SwapVerticalCircle
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WebStories
@@ -836,7 +837,22 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                 val rendererMenu = rememberZXDropDownState()
                                 val gpuCapMenu = rememberZXDropDownState()
                                 val fpsgoMenu = rememberZXDropDownState()
+                                val launchBoostMenu = rememberZXDropDownState()
+                                val launchBoostDurationMenu = rememberZXDropDownState()
+                                val launchMemIoMenu = rememberZXDropDownState()
                                 val boolValues = listOf("default", "true", "false")
+                                val launchDurationValueList =
+                                    listOf("default", "10", "15", "20", "25", "30", "45", "60")
+                                val launchDurationLabels = listOf(
+                                    defaultLabel,
+                                    "10 s",
+                                    "15 s",
+                                    "20 s",
+                                    "25 s",
+                                    "30 s",
+                                    "45 s",
+                                    "60 s"
+                                )
                                 val gpuCapValues = rememberGpuCapMhzValues()
                                 val appGpuCapValues =
                                     listOf("default") + gpuCapValues.map { it.toString() }
@@ -1171,6 +1187,66 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                                         focusKey = "appsettings:fpsgo"
                                                     )
                                                 }
+                                                add {
+                                                    ExpressiveDropdownItem(
+                                                        icon = Icons.Rounded.RocketLaunch,
+                                                        title = stringResource(R.string.app_launch_boost),
+                                                        summary = stringResource(R.string.app_launch_boost_desc),
+                                                        items = booleanModes,
+                                                        selectedIndex = getBoolIndex(displayConfig.launch_boost),
+                                                        onItemSelected = { index ->
+                                                            viewModel.updateSetting(
+                                                                pkg,
+                                                                "launch_boost",
+                                                                boolValues[index]
+                                                            )
+                                                        },
+                                                        modifier = Modifier.zxDropDownAnchor(launchBoostMenu),
+                                                        externalMenuState = launchBoostMenu,
+                                                        focusKey = "appsettings:launch_boost"
+                                                    )
+                                                }
+                                                add {
+                                                    ExpressiveDropdownItem(
+                                                        icon = Icons.Rounded.Timer,
+                                                        title = stringResource(R.string.app_launch_boost_duration),
+                                                        summary = stringResource(R.string.app_launch_boost_duration_desc),
+                                                        items = launchDurationLabels,
+                                                        selectedIndex = launchDurationValueList.indexOf(
+                                                            displayConfig.launch_boost_duration
+                                                        ).coerceAtLeast(0),
+                                                        onItemSelected = { index ->
+                                                            viewModel.updateSetting(
+                                                                pkg,
+                                                                "launch_boost_duration",
+                                                                launchDurationValueList.getOrElse(index) { "default" }
+                                                            )
+                                                        },
+                                                        modifier = Modifier
+                                                            .zxDropDownAnchor(launchBoostDurationMenu),
+                                                        externalMenuState = launchBoostDurationMenu,
+                                                        focusKey = "appsettings:launch_boost_duration"
+                                                    )
+                                                }
+                                                add {
+                                                    ExpressiveDropdownItem(
+                                                        icon = Icons.Rounded.Memory,
+                                                        title = stringResource(R.string.app_launch_mem_io),
+                                                        summary = stringResource(R.string.app_launch_mem_io_desc),
+                                                        items = booleanModes,
+                                                        selectedIndex = getBoolIndex(displayConfig.launch_mem_io),
+                                                        onItemSelected = { index ->
+                                                            viewModel.updateSetting(
+                                                                pkg,
+                                                                "launch_mem_io",
+                                                                boolValues[index]
+                                                            )
+                                                        },
+                                                        modifier = Modifier.zxDropDownAnchor(launchMemIoMenu),
+                                                        externalMenuState = launchMemIoMenu,
+                                                        focusKey = "appsettings:launch_mem_io"
+                                                    )
+                                                }
                                             }
                                         )
                                         ExpressiveList(
@@ -1216,6 +1292,29 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                     boolMenu(priorityMenu, "app_priority", displayConfig.app_priority)
                                 boolMenu(dndMenu, "dnd_on_gaming", displayConfig.dnd_on_gaming)
                                 boolMenu(fpsgoMenu, "fpsgo", displayConfig.fpsgo)
+                                boolMenu(launchBoostMenu, "launch_boost", displayConfig.launch_boost)
+                                boolMenu(launchMemIoMenu, "launch_mem_io", displayConfig.launch_mem_io)
+
+                                ZXDropDownMenu(
+                                    state = launchBoostDurationMenu,
+                                    options = launchDurationLabels,
+                                    selectedOption = launchDurationLabels.getOrNull(
+                                        launchDurationValueList.indexOf(
+                                            displayConfig.launch_boost_duration
+                                        )
+                                    ),
+                                    onOptionSelected = { label ->
+                                        val index = launchDurationLabels.indexOf(label)
+                                        if (index >= 0) {
+                                            viewModel.updateSetting(
+                                                pkg,
+                                                "launch_boost_duration",
+                                                launchDurationValueList.getOrElse(index) { "default" }
+                                            )
+                                        }
+                                    },
+                                    minWidth = 260.dp
+                                )
 
                                 ZXDropDownMenu(
                                     state = gpuCapMenu,

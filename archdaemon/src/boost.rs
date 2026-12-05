@@ -41,6 +41,26 @@ fn profilesettings(args: &str) {
     let _ = systemv(&format!("sys.azenith-profilesettings {args}"));
 }
 
+/// Per-game override: an explicit true/false wins, `default` keeps the global
+/// toggle. Kept in sync with the Kotlin `AppConfig` JSON.
+fn option_bool(value: &str, global: bool) -> bool {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => true,
+        "0" | "false" | "no" | "off" => false,
+        _ => global,
+    }
+}
+
+/// Per-game duration override in seconds. `default`/unparseable keeps the
+/// global value, and the result uses the same 5–120 s clamp as the config.
+fn option_seconds(value: &str) -> Option<u64> {
+    value
+        .trim()
+        .parse::<u64>()
+        .ok()
+        .map(|v| v.clamp(5, 120))
+}
+
 /// Start the boost for a newly detected game session. Called right after the
 /// Performance profile was applied, so the caller has already verified that a
 /// game is running and that Auto Mode owns the profile.
@@ -61,8 +81,8 @@ pub fn maybe_start(ctx: &mut DaemonContext) {
         return;
     }
 
-    let clock = ctx.config.launch_boost;
-    let memio = ctx.config.launch_mem_io;
+    let mut clock = option_bool(ctx.opts_launch_boost(), ctx.config.launch_boost);
+    let memio = option_bool(ctx.opts_launch_mem_io(), ctx.config.launch_mem_io);
     // Remember the session even when both toggles are off so a later config
     // reload mid-game does not start a boost that was not wanted at launch.
     ctx.boost.last_game = Some(game.clone());
@@ -70,7 +90,41 @@ pub fn maybe_start(ctx: &mut DaemonContext) {
         return;
     }
 
-    let seconds = ctx.config.launch_boost_duration.clamp(5, 120) as u64;
+    let mut seconds = option_seconds(ctx.opts_launch_boost_duration())
+        .unwrap_or_else(|| ctx.config.launch_boost_duration.clamp(5, 120) as u64);
+
+    // The Performance profile is about to pin the highest clocks; adding a
+    // launch boost on a device that is already near the guard limit would only
+    // fight the thermal controller. Skip the clock half when the SoC is at the
+    // limit and shorten it when there is little headroom. The memory/I/O half
+    // is cheap enough to keep in both cases.
+    if clock && ctx.config.thermal_guard {
+        let limit = ctx.config.thermal_guard_temp.clamp(30, 90);
+        if let Some(temp) = crate::guard::read_soc_temp_c() {
+            if temp >= limit {
+                clock = false;
+                log_info!(
+                    "boost",
+                    "clock boost skipped temp={} limit={}",
+                    temp,
+                    limit
+                );
+            } else if temp >= limit - 5 {
+                seconds = seconds.min(10);
+                log_info!(
+                    "boost",
+                    "clock boost shortened temp={} limit={} seconds={}",
+                    temp,
+                    limit,
+                    seconds
+                );
+            }
+        }
+    }
+    if !clock && !memio {
+        return;
+    }
+
     ctx.boost.active = true;
     ctx.boost.deadline_ms = now_ms() + seconds.saturating_mul(1_000);
     ctx.boost.game = Some(game.clone());
@@ -132,12 +186,15 @@ pub fn tick(ctx: &mut DaemonContext) {
     }
 
     // A toggle switched off mid-window only cancels its own half instead of
-    // waiting for the deadline.
-    if ctx.boost.clock_active && !ctx.config.launch_boost {
+    // waiting for the deadline. Re-read the per-game override as well, because
+    // an explicit `true` for this game must win over a global `false`.
+    let clock_enabled = option_bool(ctx.opts_launch_boost(), ctx.config.launch_boost);
+    let memio_enabled = option_bool(ctx.opts_launch_mem_io(), ctx.config.launch_mem_io);
+    if ctx.boost.clock_active && !clock_enabled {
         stop_clock(ctx);
         log_info!("boost", "clock boost cancelled by config");
     }
-    if ctx.boost.memio_active && !ctx.config.launch_mem_io {
+    if ctx.boost.memio_active && !memio_enabled {
         profilesettings("LaunchMemIo off");
         ctx.boost.memio_active = false;
         log_info!("boost", "memory/I/O boost cancelled by config");

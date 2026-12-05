@@ -116,6 +116,9 @@ class AppSettingsViewModel : ViewModel() {
             "bypass_charging" -> currentAppConfig.copy(bypass_charging = value)
             "gpu_cap" -> currentAppConfig.copy(gpu_cap = value)
             "fpsgo" -> currentAppConfig.copy(fpsgo = value)
+            "launch_boost" -> currentAppConfig.copy(launch_boost = value)
+            "launch_boost_duration" -> currentAppConfig.copy(launch_boost_duration = value)
+            "launch_mem_io" -> currentAppConfig.copy(launch_mem_io = value)
             else -> currentAppConfig
         }
         val newMap = fullConfig.toMutableMap()

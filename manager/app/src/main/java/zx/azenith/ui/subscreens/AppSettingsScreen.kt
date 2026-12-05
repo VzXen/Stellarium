@@ -508,6 +508,68 @@ fun AppSettingsScreen(
                                         focusKey = "appsettings:fpsgo"
                                     )
                                 }
+                                add {
+                                    ExpressiveDropdownItem(
+                                        icon = Icons.Rounded.RocketLaunch,
+                                        title = stringResource(R.string.app_launch_boost),
+                                        summary = stringResource(R.string.app_launch_boost_desc),
+                                        items = booleanModes,
+                                        selectedIndex = getBoolIndex(displayConfig.launch_boost),
+                                        onItemSelected = { index ->
+                                            val value = listOf("default", "true", "false")[index]
+                                            packageName?.let {
+                                                viewModel.updateSetting(it, "launch_boost", value)
+                                            }
+                                        },
+                                        focusKey = "appsettings:launch_boost"
+                                    )
+                                }
+                                add {
+                                    val durationValues =
+                                        listOf("default", "10", "15", "20", "25", "30", "45", "60")
+                                    val durationLabels = listOf(
+                                        stringResource(R.string.default_label),
+                                        "10 s",
+                                        "15 s",
+                                        "20 s",
+                                        "25 s",
+                                        "30 s",
+                                        "45 s",
+                                        "60 s"
+                                    )
+                                    ExpressiveDropdownItem(
+                                        icon = Icons.Rounded.Timer,
+                                        title = stringResource(R.string.app_launch_boost_duration),
+                                        summary = stringResource(R.string.app_launch_boost_duration_desc),
+                                        items = durationLabels,
+                                        selectedIndex = durationValues.indexOf(
+                                            displayConfig.launch_boost_duration
+                                        ).coerceAtLeast(0),
+                                        onItemSelected = { index ->
+                                            val value = durationValues.getOrElse(index) { "default" }
+                                            packageName?.let {
+                                                viewModel.updateSetting(it, "launch_boost_duration", value)
+                                            }
+                                        },
+                                        focusKey = "appsettings:launch_boost_duration"
+                                    )
+                                }
+                                add {
+                                    ExpressiveDropdownItem(
+                                        icon = Icons.Rounded.Memory,
+                                        title = stringResource(R.string.app_launch_mem_io),
+                                        summary = stringResource(R.string.app_launch_mem_io_desc),
+                                        items = booleanModes,
+                                        selectedIndex = getBoolIndex(displayConfig.launch_mem_io),
+                                        onItemSelected = { index ->
+                                            val value = listOf("default", "true", "false")[index]
+                                            packageName?.let {
+                                                viewModel.updateSetting(it, "launch_mem_io", value)
+                                            }
+                                        },
+                                        focusKey = "appsettings:launch_mem_io"
+                                    )
+                                }
                             }
                         )
                     }

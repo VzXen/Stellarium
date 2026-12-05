@@ -57,6 +57,21 @@ jobs:
             echo "compile_apk=false -> running full build workflow"
           fi
 
+  test-archconfig:
+    name: Test archconfig
+    needs: [check-flag]
+    if: needs.check-flag.outputs.compile_apk != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run archconfig tests
+        run: cargo test --manifest-path archconfig/Cargo.toml
+
   lint-shellcheck:
     name: Lint mainfiles (ShellCheck)
     runs-on: ubuntu-latest
@@ -372,7 +387,7 @@ jobs:
 
   package:
     name: Package Flashable Zip
-    needs: [check-flag, build-rust, build-sysdaemon, build-manager]
+    needs: [check-flag, test-archconfig, build-rust, build-sysdaemon, build-manager]
     if: needs.check-flag.outputs.compile_apk != 'true'
     runs-on: ubuntu-latest
     steps:

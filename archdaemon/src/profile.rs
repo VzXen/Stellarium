@@ -497,6 +497,9 @@ pub fn load_game_config_for_pkg(pkg: &str, options: &mut GameConfig) -> bool {
     GameConfig::set_field(&mut options.bypass_charging, "default");
     GameConfig::set_field(&mut options.gpu_cap, "default");
     GameConfig::set_field(&mut options.fpsgo, "default");
+    GameConfig::set_field(&mut options.launch_boost, "default");
+    GameConfig::set_field(&mut options.launch_boost_duration, "default");
+    GameConfig::set_field(&mut options.launch_mem_io, "default");
     false
 }
 
@@ -648,6 +651,9 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
     let mut bypass_charging = String::new();
     let mut gpu_cap = String::new();
     let mut fpsgo = String::new();
+    let mut launch_boost = String::new();
+    let mut launch_boost_duration = String::new();
+    let mut launch_mem_io = String::new();
 
     for entry in cache_vec.iter() {
         let entry_pkg = entry.field_as_str(&entry.package);
@@ -664,6 +670,9 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
             bypass_charging = entry.field_as_str(&entry.bypass_charging).to_string();
             gpu_cap = entry.field_as_str(&entry.gpu_cap).to_string();
             fpsgo = entry.field_as_str(&entry.fpsgo).to_string();
+            launch_boost = entry.field_as_str(&entry.launch_boost).to_string();
+            launch_boost_duration = entry.field_as_str(&entry.launch_boost_duration).to_string();
+            launch_mem_io = entry.field_as_str(&entry.launch_mem_io).to_string();
             break;
         }
     }
@@ -680,6 +689,9 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
         GameConfig::set_field(&mut options.bypass_charging, &bypass_charging);
         GameConfig::set_field(&mut options.gpu_cap, &gpu_cap);
         GameConfig::set_field(&mut options.fpsgo, &fpsgo);
+        GameConfig::set_field(&mut options.launch_boost, &launch_boost);
+        GameConfig::set_field(&mut options.launch_boost_duration, &launch_boost_duration);
+        GameConfig::set_field(&mut options.launch_mem_io, &launch_mem_io);
     }
 
     if !match_found {
