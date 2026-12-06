@@ -2114,16 +2114,40 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         when (toolId) {
             "screenshot" -> takeQuickScreenshot()
             "record" -> {
+                val wasRecording = panelState.recordState.startsWith("recording")
                 onMonitorTap()
-                // The daemon's state file is the source of truth, but flip the
-                // tile immediately so the tap feels responsive; the telemetry
-                // loop corrects it on the next tick.
-                val next = !panelState.recordState.startsWith("recording")
-                panelState.syncQuickToolActive("record", next)
-                panelState.showToast(
-                    if (next) "Recording starting" else "Recording stopping",
-                    "videocam"
-                )
+                // Confirm against the daemon's state file instead of guessing:
+                // the recorder refuses to start without an active game.
+                serviceScope.launch(Dispatchers.IO) {
+                    var nowRecording = wasRecording
+                    for (attempt in 0 until 6) {
+                        delay(500)
+                        val stateText = (
+                            telemetryCollector.readFileTextDirectOrSu(APP_RECORD_STATE_PATH, false)
+                                ?: telemetryCollector.readFileTextDirectOrSu(
+                                    DAEMON_RECORD_STATE_PATH,
+                                    checkRootGranted()
+                                )
+                            )?.trim().orEmpty()
+                        if (stateText.isNotEmpty()) {
+                            nowRecording = stateText.startsWith("recording")
+                            if (nowRecording != wasRecording) break
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        panelState.syncQuickToolActive("record", nowRecording)
+                        when {
+                            nowRecording && !wasRecording ->
+                                panelState.showToast("Recording started", "videocam")
+                            !nowRecording && wasRecording ->
+                                panelState.showToast("Recording stopped", "videocam")
+                            !nowRecording ->
+                                panelState.showToast("Recorder needs an active game", "error")
+                            else ->
+                                panelState.showToast("Could not stop recording", "error")
+                        }
+                    }
+                }
             }
             "bypass_charging" -> toggleQuickBypassCharging()
             "cleanup" -> performMemoryCleanup()
