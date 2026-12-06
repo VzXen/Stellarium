@@ -292,6 +292,8 @@ fn append_history(record: serde_json::Value) {
 }
 
 fn write_history_file(path: &str, text: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
     let tmp = format!("{path}.tmp");
     // Start from a clean temp file so a stale permission mask cannot make the
     // mirror unreadable for the app.
@@ -299,6 +301,7 @@ fn write_history_file(path: &str, text: &str) {
     if crate::io::write2file(&tmp, false, false, text) != 0 {
         return;
     }
+    let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644));
     if std::fs::rename(&tmp, path).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
