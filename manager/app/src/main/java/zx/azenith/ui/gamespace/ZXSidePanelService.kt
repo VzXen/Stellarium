@@ -2143,7 +2143,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
                 "Screenshots"
             )
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
             val path = File(dir, "AZenith_$stamp.png").absolutePath
             val quotedDir = dir.absolutePath.replace("'", "'\\''")
             val quotedPath = path.replace("'", "'\\''")
