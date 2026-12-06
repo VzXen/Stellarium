@@ -189,6 +189,7 @@ fun ZXGameSpaceHub(
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var quickSettingsOpen by remember { mutableStateOf(false) }
+    var sessionHistoryOpen by remember { mutableStateOf(false) }
     var nowPlayingOpen by remember { mutableStateOf(false) }
     var nowPlayingAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var pendingLaunchApp by remember { mutableStateOf<ApplistViewmodel.AppInfo?>(null) }
@@ -337,7 +338,8 @@ fun ZXGameSpaceHub(
         wallpaperPkg != null ||
         nowPlayingOpen ||
         quickSettingsOpen ||
-        searchOpen
+        searchOpen ||
+        sessionHistoryOpen
 
     val isTopLevelPopupOpen = exitPrompt ||
         sidePanelPromptOpen ||
@@ -345,7 +347,8 @@ fun ZXGameSpaceHub(
         wallpaperPkg != null ||
         nowPlayingOpen ||
         quickSettingsOpen ||
-        searchOpen
+        searchOpen ||
+        sessionHistoryOpen
 
     val isPopupConfinementActive = GameSpaceOverlayState.isAnyOpen ||
         ZXDropDownNav.isActive ||
@@ -417,6 +420,8 @@ fun ZXGameSpaceHub(
         } else if (searchOpen) {
             searchOpen = false
             searchQuery = ""
+        } else if (sessionHistoryOpen) {
+            sessionHistoryOpen = false
         } else if (activeEntry == RibbonEntry.Welcome && homeExpanded) {
             homeExpanded = false
             // Clear the focused tile right now, not when the collapse animation
@@ -818,6 +823,7 @@ fun ZXGameSpaceHub(
                 onSelectCategory = {
                     searchOpen = false
                     searchQuery = ""
+                    sessionHistoryOpen = false
                     if (it != TopCategory.Settings) {
                         selectedSettingsTab = SettingsSidebarTab.General
                     }
@@ -953,6 +959,7 @@ fun ZXGameSpaceHub(
                                 }
 
                                 val canSwipeStage = !searchOpen &&
+                                    !sessionHistoryOpen &&
                                     !(activeEntry == RibbonEntry.Welcome && homeExpanded) &&
                                     !(activeEntry == RibbonEntry.Library && libraryExpanded)
                                 var accumulatedDragX by remember { mutableFloatStateOf(0f) }
@@ -1094,7 +1101,8 @@ fun ZXGameSpaceHub(
                                                     homeExpanded = false
                                                     selectedRibbonIndex = ribbonEntries.indexOf(RibbonEntry.Library)
                                                 },
-                                                onOpenHomeWallpaper = { wallpaperPkg = "home" }
+                                                onOpenHomeWallpaper = { wallpaperPkg = "home" },
+                                                onOpenHistory = { sessionHistoryOpen = true }
                                             )
 
                                             RibbonStageType.Game -> {
@@ -1182,6 +1190,13 @@ fun ZXGameSpaceHub(
                         }
                     )
                 }
+
+                // Full session history browser, opened from the Recent sessions card.
+                ZXGameSpaceSessionHistoryOverlay(
+                    visible = sessionHistoryOpen,
+                    onClose = { sessionHistoryOpen = false },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
             BackHandler(enabled = !introActive) {

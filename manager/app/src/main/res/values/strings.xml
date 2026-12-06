@@ -295,6 +295,16 @@
     <string name="session_history_clear_title">Clear session history?</string>
     <string name="session_history_clear_desc">This removes every saved session summary. New games will be recorded again.</string>
     <string name="session_history_more">+%1$d older sessions</string>
+    <string name="session_history_view_all">View all</string>
+    <string name="session_history_title">Session history</string>
+    <string name="session_history_close">Close session history</string>
+    <string name="session_history_filter_all">All games</string>
+    <string name="session_history_low01">0.1%% low %1$d FPS</string>
+    <string name="session_history_jank">Jank %1$d</string>
+    <plurals name="session_history_count">
+        <item quantity="one">%1$d saved session</item>
+        <item quantity="other">%1$d saved sessions</item>
+    </plurals>
     <string name="session_history_unknown_game">Unknown game</string>
     <string name="session_history_just_now">Just now</string>
     <string name="session_history_avg_fps">Avg %1$d FPS</string>

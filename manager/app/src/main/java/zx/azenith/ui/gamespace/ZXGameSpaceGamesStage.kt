@@ -778,7 +778,8 @@ internal fun WelcomeHubStage(
     onSelectGame: (ApplistViewmodel.AppInfo) -> Unit,
     onLaunchGame: (ApplistViewmodel.AppInfo) -> Unit,
     onOpenLibrary: () -> Unit = {},
-    onOpenHomeWallpaper: () -> Unit = {}
+    onOpenHomeWallpaper: () -> Unit = {},
+    onOpenHistory: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
@@ -1036,7 +1037,7 @@ internal fun WelcomeHubStage(
 
                 if (expanded) {
                     Spacer(Modifier.height(20.dp))
-                    SessionHistorySection()
+                    SessionHistorySection(onOpenHistory = onOpenHistory)
                 }
 
                 val bottomSpacer = lerp(restBottomSpacer, 32.dp, expandProgress.coerceIn(0f, 1f))
