@@ -201,7 +201,7 @@ private fun SessionHistoryCard(record: SessionRecord) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = relativeTime(record.ended),
+                        text = timeText,
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant
                     )
