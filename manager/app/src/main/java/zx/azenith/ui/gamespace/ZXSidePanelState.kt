@@ -327,6 +327,9 @@ class ZXSidePanelStateHolder {
     var onBrightnessCommittedRequest: ((Int) -> Unit)? = null
     var onVolumeChangedRequest: ((Int, Boolean) -> Unit)? = null
     var onVolumeCommittedRequest: ((Int, Boolean) -> Unit)? = null
+    // Wired by the Service: performs the real device action for a quick tool
+    // (screenshot, recorder toggle, bypass charging, memory cleanup).
+    var onQuickToolAction: ((String) -> Unit)? = null
 
     val activeWidgets = mutableStateListOf<String>().apply {
         addAll(DEFAULT_ACTIVE_WIDGETS)
@@ -631,7 +634,10 @@ class ZXSidePanelStateHolder {
 
         for (i in quickTools.indices) {
             val tool = quickTools[i]
-            if (tool.id != "cleanup") {
+            // Only the two tools that are genuine on/off switches restore a
+            // previous state. Screenshot and cleanup are one-shot actions and
+            // must never stay highlighted.
+            if (tool.id == "record" || tool.id == "bypass_charging") {
                 val savedActive = prefs.getBoolean("${p}tool_${tool.id}", false)
                 quickTools[i] = tool.copy(active = savedActive)
             }
@@ -681,7 +687,7 @@ class ZXSidePanelStateHolder {
             editor.putBoolean("${p}anti_${item.id}", item.active)
         }
         for (tool in quickTools) {
-            if (tool.id != "cleanup") {
+            if (tool.id == "record" || tool.id == "bypass_charging") {
                 editor.putBoolean("${p}tool_${tool.id}", tool.active)
             }
         }
@@ -1035,17 +1041,25 @@ class ZXSidePanelStateHolder {
     fun triggerQuickTool(toolId: String) {
         val idx = quickTools.indexOfFirst { it.id == toolId }
         if (idx == -1) return
-        val tool = quickTools[idx]
-        if (toolId == "cleanup") {
-            cpuLoad = (cpuLoad - 15).coerceAtLeast(18)
-            gpuLoad = (gpuLoad - 12).coerceAtLeast(15)
-            showToast("Memory cleaned — freed 1.4 GB RAM", "cleaning_services")
+        val handler = onQuickToolAction
+        if (handler == null) {
+            showToast("${quickTools[idx].name} unavailable", "error")
             return
         }
-        val updated = tool.copy(active = !tool.active)
-        quickTools[idx] = updated
+        handler(toolId)
+    }
+
+    /**
+     * Mirrors a real device state (recorder running, bypass charging on) onto
+     * the matching quick tool. Only writes preferences on a genuine change so
+     * the telemetry loop can call this every tick without churn.
+     */
+    fun syncQuickToolActive(toolId: String, active: Boolean) {
+        val idx = quickTools.indexOfFirst { it.id == toolId }
+        if (idx == -1) return
+        if (quickTools[idx].active == active) return
+        quickTools[idx] = quickTools[idx].copy(active = active)
         saveCurrentAppPreferences()
-        showToast("${updated.name} ${if (updated.active) "started" else "stopped"}", updated.icon)
     }
 
     fun toggleAntiInterference(id: String) {

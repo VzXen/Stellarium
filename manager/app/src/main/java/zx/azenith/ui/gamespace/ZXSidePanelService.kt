@@ -43,8 +43,10 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
+import android.media.MediaScannerConnection
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Environment
 import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
@@ -512,6 +514,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             applyAutoModeToggle(enableAuto)
         }
         panelState.onToggleRecord = { onMonitorTap() }
+        panelState.onQuickToolAction = { toolId -> handleQuickToolAction(toolId) }
         panelState.onSelectProfileRequest = { profileCode ->
             applyDaemonProfile(profileCode)
         }
@@ -2103,6 +2106,135 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         }
     }
 
+    // ------------------------------------------------------------------
+    // Quick access tools: real device actions behind the side-panel tiles.
+    // ------------------------------------------------------------------
+
+    private fun handleQuickToolAction(toolId: String) {
+        when (toolId) {
+            "screenshot" -> takeQuickScreenshot()
+            "record" -> {
+                onMonitorTap()
+                // The daemon's state file is the source of truth, but flip the
+                // tile immediately so the tap feels responsive; the telemetry
+                // loop corrects it on the next tick.
+                val next = !panelState.recordState.startsWith("recording")
+                panelState.syncQuickToolActive("record", next)
+                panelState.showToast(
+                    if (next) "Recording starting" else "Recording stopping",
+                    "videocam"
+                )
+            }
+            "bypass_charging" -> toggleQuickBypassCharging()
+            "cleanup" -> performMemoryCleanup()
+            else -> panelState.showToast("Unknown tool", "error")
+        }
+    }
+
+    private fun takeQuickScreenshot() {
+        serviceScope.launch(Dispatchers.IO) {
+            if (!checkRootGranted()) {
+                withContext(Dispatchers.Main) {
+                    panelState.showToast("Root is required for screenshots", "error")
+                }
+                return@launch
+            }
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                "Screenshots"
+            )
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val path = File(dir, "AZenith_$stamp.png").absolutePath
+            val quotedDir = dir.absolutePath.replace("'", "'\\''")
+            val quotedPath = path.replace("'", "'\\''")
+            val result = runCatching {
+                Shell.cmd(
+                    "mkdir -p '$quotedDir' && screencap -p '$quotedPath' && " +
+                        "chmod 664 '$quotedPath' && " +
+                        "{ restorecon '$quotedPath' 2>/dev/null || true; }"
+                ).exec()
+            }.getOrNull()
+            val saved = result?.isSuccess == true &&
+                runCatching { SuFile(path).exists() }.getOrDefault(false)
+            if (saved) {
+                runCatching {
+                    MediaScannerConnection.scanFile(
+                        this@ZXSidePanelService,
+                        arrayOf(path),
+                        null,
+                        null
+                    )
+                }
+            }
+            withContext(Dispatchers.Main) {
+                if (saved) {
+                    panelState.showToast(
+                        "Screenshot saved to Pictures/Screenshots",
+                        "screenshot_region"
+                    )
+                } else {
+                    panelState.showToast("Screenshot failed", "error")
+                }
+            }
+        }
+    }
+
+    private fun toggleQuickBypassCharging() {
+        serviceScope.launch(Dispatchers.IO) {
+            val cfg = ConfigUtils.load()
+            val pathKey = cfg.bypassPath.trim()
+            if (pathKey.isEmpty() || pathKey == "NEED_SETUP" || pathKey == "UNSUPPORTED") {
+                withContext(Dispatchers.Main) {
+                    panelState.showToast("Set up bypass charging first", "error")
+                }
+                return@launch
+            }
+            val next = !cfg.bypassChg
+            ConfigUtils.setBool("bypass_chg", next)
+            withContext(Dispatchers.Main) {
+                panelState.isBypassChargingActive = next
+                panelState.syncQuickToolActive("bypass_charging", next)
+                panelState.showToast(
+                    if (next) "Bypass charging on while gaming" else "Bypass charging off",
+                    "bolt"
+                )
+            }
+        }
+    }
+
+    private fun performMemoryCleanup() {
+        serviceScope.launch(Dispatchers.IO) {
+            if (!checkRootGranted()) {
+                withContext(Dispatchers.Main) {
+                    panelState.showToast("Root is required for memory cleanup", "error")
+                }
+                return@launch
+            }
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            fun availableMb(): Long {
+                val info = ActivityManager.MemoryInfo()
+                am?.getMemoryInfo(info)
+                return info.availMem / (1024L * 1024L)
+            }
+            val beforeMb = availableMb()
+            runCatching {
+                Shell.cmd(
+                    "sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; " +
+                        "am kill-all 2>/dev/null; true"
+                ).exec()
+            }
+            delay(800)
+            val freedMb = (availableMb() - beforeMb).coerceAtLeast(0L)
+            withContext(Dispatchers.Main) {
+                panelState.showToast(
+                    if (freedMb > 0L) "Memory cleaned — freed $freedMb MB RAM"
+                    else "Memory cleaned",
+                    "cleaning_services"
+                )
+            }
+        }
+    }
+
     /**
      * Outcome check for a just-stopped session: backed by the daemon's files.
      * - session <30s → CSV discarded, no JSON → "too_short"
@@ -2279,6 +2411,11 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         panelState.isAutoMode = resolvedAuto
                         panelState.isLiteMode = liteEnabled
                         panelState.isBypassChargingActive = bypassActive
+                        panelState.syncQuickToolActive(
+                            "record",
+                            panelState.recordState.startsWith("recording")
+                        )
+                        panelState.syncQuickToolActive("bypass_charging", bypassActive)
                         panelState.currentProfileCode = normalizedCode
                         panelState.activeProfile = mappedActiveProfile
                         panelState.profileDurationText = durationFormatted
