@@ -296,6 +296,7 @@
     <string name="session_history_clear_desc">This removes every saved session summary. New games will be recorded again.</string>
     <string name="session_history_more">+%1$d older sessions</string>
     <string name="session_history_unknown_game">Unknown game</string>
+    <string name="session_history_just_now">Just now</string>
     <string name="session_history_avg_fps">Avg %1$d FPS</string>
     <string name="session_history_low1">1%% low %1$d FPS</string>
     <string name="session_history_temp">Max %1$s°C</string>

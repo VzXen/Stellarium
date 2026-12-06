@@ -176,6 +176,13 @@ private fun SessionHistoryCard(record: SessionRecord) {
     val scheme = MaterialTheme.colorScheme
     val label = record.label.takeIf { it.isNotBlank() && it != record.pkg }
         ?: record.pkg.ifBlank { stringResource(R.string.session_history_unknown_game) }
+    val recentEnough = record.ended > 0 &&
+        System.currentTimeMillis() / 1000 - record.ended < 60
+    val timeText = if (recentEnough) {
+        stringResource(R.string.session_history_just_now)
+    } else {
+        relativeTime(record.ended)
+    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
