@@ -73,11 +73,15 @@ pub fn sample_once(sess: &mut Session, t: i64) {
     sess.sample_accum.push(&row);
     sess.rows_since_flush += 1;
     if sess.rows_since_flush >= super::FLUSH_EVERY {
-        if let Err(e) = sess.writer.flush() {
-            crate::log_error!("recorder", "csv flush failed path={:?} error={}", sess.csv_path, e);
-        }
-        if let Err(e) = sess.writer.get_ref().sync_all() {
-            crate::log_error!("recorder", "csv sync failed path={:?} error={}", sess.csv_path, e);
+        // Headless summary sessions write to /dev/null; flushing and syncing a
+        // character device only produces EINVAL. They also have no CSV to save.
+        if !sess.quiet {
+            if let Err(e) = sess.writer.flush() {
+                crate::log_error!("recorder", "csv flush failed path={:?} error={}", sess.csv_path, e);
+            }
+            if let Err(e) = sess.writer.get_ref().sync_all() {
+                crate::log_error!("recorder", "csv sync failed path={:?} error={}", sess.csv_path, e);
+            }
         }
         sess.rows_since_flush = 0;
     }
