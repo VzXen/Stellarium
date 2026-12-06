@@ -1,0 +1,286 @@
+// Copyright (C) 2026-2027 Zexshia
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! End-of-game session summary.
+//!
+//! A lightweight, in-memory sampler runs for the whole time a game is in the
+//! foreground and posts one notification when the session ends: duration,
+//! average FPS, 1% low, peak SoC temperature, battery delta, and how long the
+//! launch boost was active. It reuses the recorder sampler (including the
+//! frametime histogram) but never writes a CSV/JSON file and never touches
+//! `record_state`, so it cannot interfere with a manual recording.
+
+use crate::core::DaemonContext;
+use crate::recorder::{frametime, sampler, Session};
+use crate::log_info;
+use std::time::{Duration, Instant};
+
+/// Do not notify for accidental launches. The session is still logged.
+const MIN_SUMMARY_SECS: u64 = 30;
+const BATTERY_CAPACITY: &str = "/sys/class/power_supply/battery/capacity";
+
+pub struct SessionSummary {
+    session: Option<Session>,
+    pkg: String,
+    label: String,
+    battery_start: i64,
+    boost_ms: u64,
+    /// Wall-clock of the previous tick, used to add only the time the boost
+    /// was actually active instead of assuming one second per sample.
+    last_tick: Instant,
+    next_sample: Instant,
+    /// A manual recorder ran during this session; its own "Record saved"
+    /// notification already covers the result, so stay quiet.
+    recorder_seen: bool,
+}
+
+impl SessionSummary {
+    pub fn new() -> Self {
+        let now = Instant::now();
+        Self {
+            session: None,
+            pkg: String::new(),
+            label: String::new(),
+            battery_start: -1,
+            boost_ms: 0,
+            last_tick: now,
+            next_sample: now,
+            recorder_seen: false,
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.session.is_some()
+    }
+
+    /// Wake the daemon at the next one-second sample while a session is open.
+    pub fn ms_until_next_sample(&self) -> Option<i32> {
+        if self.session.is_none() {
+            return None;
+        }
+        let left = self.next_sample.saturating_duration_since(Instant::now());
+        Some((left.as_micros().div_ceil(1000)).clamp(1, 1000) as i32)
+    }
+
+    /// Drive the state machine. Called once per daemon loop, before any
+    /// `continue` path, so a game that closes is always finalized.
+    pub fn tick(&mut self, ctx: &DaemonContext, recorder_active: bool) {
+        self.recorder_seen |= recorder_active;
+
+        let current = ctx.game.gamestart.clone();
+        let enabled = ctx.config.session_summary && !ctx.config.disable_tweak;
+
+        if self.session.is_none() {
+            if !enabled {
+                return;
+            }
+            if let Some(pkg) = current {
+                self.start(ctx, &pkg);
+            }
+            return;
+        }
+
+        // A setting turned off mid-session ends it without a notification.
+        if !enabled {
+            self.finish(ctx, "disabled", false);
+            return;
+        }
+
+        if current.as_deref() != Some(self.pkg.as_str()) {
+            let reason = if current.is_none() { "game_ended" } else { "game_changed" };
+            self.finish(ctx, reason, true);
+            if let Some(pkg) = current {
+                self.start(ctx, &pkg);
+            }
+            return;
+        }
+
+        // The app label is filled in a little after the package is detected.
+        if let Some(name) = ctx.game.active_app_name.as_deref() {
+            if !name.is_empty() && name != self.pkg {
+                self.label = name.to_string();
+            }
+        }
+
+        let now = Instant::now();
+        let dt = now.saturating_duration_since(self.last_tick);
+        if ctx.boost.active {
+            self.boost_ms = self.boost_ms.saturating_add(dt.as_millis() as u64);
+        }
+        self.last_tick = now;
+
+        if now < self.next_sample {
+            return;
+        }
+        self.next_sample = now + Duration::from_secs(1);
+
+        let t = self
+            .session
+            .as_ref()
+            .map(|s| s.began_at.elapsed().as_secs() as i64)
+            .unwrap_or(0);
+        if let Some(sess) = self.session.as_mut() {
+            sampler::sample_once(sess, t);
+            sess.last_written_t = t;
+        }
+    }
+
+    fn start(&mut self, ctx: &DaemonContext, pkg: &str) {
+        let profile = crate::profile::profile_mode_name(ctx.profile.cur_mode).to_string();
+        match Session::headless(pkg, &profile) {
+            Ok(sess) => {
+                let cached = ctx.current_system_cache.battery_level as i64;
+                self.battery_start = read_battery().unwrap_or(if cached > 0 { cached } else { -1 });
+                self.label = ctx
+                    .game
+                    .active_app_name
+                    .clone()
+                    .filter(|s| !s.is_empty() && s != pkg)
+                    .unwrap_or_else(|| pkg.to_string());
+                self.pkg = pkg.to_string();
+                self.boost_ms = 0;
+                self.recorder_seen = false;
+                let now = Instant::now();
+                self.last_tick = now;
+                self.next_sample = now + Duration::from_secs(1);
+                self.session = Some(sess);
+                log_info!("session", "summary started pkg={} label={}", pkg, self.label);
+            }
+            Err(e) => {
+                crate::log_warn!("session", "summary start failed pkg={} err={}", pkg, e);
+            }
+        }
+    }
+
+    fn finish(&mut self, ctx: &DaemonContext, reason: &str, allow_notify: bool) {
+        let Some(mut sess) = self.session.take() else {
+            return;
+        };
+
+        let now = Instant::now();
+        let dt = now.saturating_duration_since(self.last_tick);
+        if ctx.boost.active {
+            self.boost_ms = self.boost_ms.saturating_add(dt.as_millis() as u64);
+        }
+
+        // Final sample so duration and the last battery/temperature reading
+        // match the elapsed time.
+        let t = sess.began_at.elapsed().as_secs() as i64;
+        if t > sess.last_written_t {
+            sampler::sample_once(&mut sess, t);
+        }
+
+        let duration = sess.began_at.elapsed().as_secs();
+        let st = sess.sample_accum.to_stats();
+        let ft = frametime::summarize(
+            &sess.session_hist,
+            sess.session_frames,
+            sess.session_jank,
+            sess.has_frametime,
+            sess.session_jank_known,
+        );
+        let battery_end = read_battery().unwrap_or(-1);
+        let battery_delta = if self.battery_start >= 0 && battery_end >= 0 {
+            Some(battery_end - self.battery_start)
+        } else {
+            None
+        };
+        let boost_secs = self.boost_ms / 1000;
+
+        log_info!(
+            "session",
+            "summary pkg={} reason={} duration={}s fps_avg={} fps_min={} low1={} cpu_max={} battery_delta={} boost={}s",
+            sess.pkg,
+            reason,
+            duration,
+            st.fps_active_avg,
+            st.fps_active_min,
+            ft.low1.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".to_string()),
+            st.cpu_max,
+            battery_delta.map(|v| v.to_string()).unwrap_or_else(|| "null".to_string()),
+            boost_secs
+        );
+
+        if allow_notify
+            && duration >= MIN_SUMMARY_SECS
+            && ctx.config.session_summary
+            && !self.recorder_seen
+        {
+            let body = build_body(
+                &self.label,
+                duration,
+                st.fps_active_avg,
+                ft.low1,
+                st.cpu_max,
+                battery_delta,
+                boost_secs,
+            );
+            crate::util::notify("Game Session", &body, false, 0, None);
+        }
+
+        self.pkg.clear();
+        self.label.clear();
+        self.battery_start = -1;
+        self.boost_ms = 0;
+        self.recorder_seen = false;
+    }
+}
+
+fn read_battery() -> Option<i64> {
+    std::fs::read_to_string(BATTERY_CAPACITY)
+        .ok()?
+        .trim()
+        .parse::<i64>()
+        .ok()
+}
+
+fn duration_text(secs: u64) -> String {
+    if secs >= 3600 {
+        format!("{}h {:02}m", secs / 3600, (secs % 3600) / 60)
+    } else if secs >= 60 {
+        format!("{}m {:02}s", secs / 60, secs % 60)
+    } else {
+        format!("{}s", secs)
+    }
+}
+
+fn build_body(
+    label: &str,
+    duration: u64,
+    fps_avg: i64,
+    low1: Option<f64>,
+    cpu_max_tenths: i64,
+    battery_delta: Option<i64>,
+    boost_secs: u64,
+) -> String {
+    let mut parts = Vec::new();
+    parts.push(label.to_string());
+    parts.push(duration_text(duration));
+    if fps_avg >= 0 {
+        parts.push(format!("Avg {fps_avg} FPS"));
+    }
+    if let Some(v) = low1 {
+        parts.push(format!("1% low {v:.0} FPS"));
+    }
+    if cpu_max_tenths >= 0 {
+        parts.push(format!("Max {}°C", crate::recorder::temp_csv(cpu_max_tenths)));
+    }
+    if let Some(v) = battery_delta {
+        parts.push(format!("Battery {v:+}%"));
+    }
+    if boost_secs > 0 {
+        parts.push(format!("Boost {boost_secs}s"));
+    }
+    parts.join(" • ")
+}

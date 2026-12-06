@@ -37,7 +37,7 @@ pub fn sample_once(sess: &mut Session, t: i64) {
             crate::log_info!("recorder",
                 "ft invalid t={} reason={} gen={} snap_ms={} age_ms={} dt_ms={}",
                 t, ft.reason.as_str(), ft.gen_id, ft.epoch_ms, age_ms, dt_ms);
-        } else {
+        } else if !sess.quiet {
             crate::log_warn!("recorder",
                 "ft invalid t={} reason={} gen={} snap_ms={} age_ms={} dt_ms={}",
                 t, ft.reason.as_str(), ft.gen_id, ft.epoch_ms, age_ms, dt_ms);

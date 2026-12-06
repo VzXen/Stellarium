@@ -13,6 +13,7 @@
 - Launch Boost now reads the SoC temperature first: it is skipped when the SoC is already at the guard limit and shortened to 10 seconds when there is little headroom, so the boost does not fight ThermalCore
 - Eco/Balanced switching from Battery Saver is debounced for 10 seconds, fixing the profile flapping that occurred right around the 15% battery mark
 - The guard and boost keys now accept their legacy `persist.sys.azenithconf.*` properties, so old configs and automation scripts keep working
+- Added a Game Session Summary notification: when a game closes, AZenith reports the session duration, average FPS, 1% low, peak SoC temperature, battery delta and how long the launch boost was active. It samples in memory only and can be turned off in Preferences
 - GPU Power Cap and per-game GPU Cap now read the OPP table one file at a time and no longer fall back to a hardcoded Helio G99 clock list; on devices without `/proc/gpufreq/gpufreq_opp_dump` the menu previously showed those fixed numbers because the last `cat` failed
 - Added Auto Cut-Off Charging to the Bypass Charging screen as a separate feature: pick any level from 50% to 100%, charging stops there and resumes automatically once the battery drops below it
 - Auto Cut-Off only works while charging outside a game and outside the Performance profile; it uses `/proc/mtk_battery_cmd/en_power_path` and releases the node on unplug, toggle-off, daemon stop, module disable and uninstall

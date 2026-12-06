@@ -78,6 +78,7 @@ data class AZenithConfig(
     @SerialName("launch_boost") val launchBoost: Boolean = true,
     @SerialName("launch_boost_duration") val launchBoostDuration: Int = 25,
     @SerialName("launch_mem_io") val launchMemIo: Boolean = true,
+    @SerialName("session_summary") val sessionSummary: Boolean = true,
 
     // Features
     @SerialName("app_preload") val appPreload: Boolean = false,
@@ -288,6 +289,7 @@ object ConfigUtils {
             "launch_boost", "persist.sys.azenithconf.launchboost" -> "launch_boost"
             "launch_boost_duration", "persist.sys.azenithconf.launchboostduration" -> "launch_boost_duration"
             "launch_mem_io", "persist.sys.azenithconf.launchmemio" -> "launch_mem_io"
+            "session_summary", "persist.sys.azenithconf.sessionsummary" -> "session_summary"
             "app_preload", "persist.sys.azenithconf.APreload" -> "app_preload"
             "preload_budget", "persist.sys.azenithconf.preloadbudget" -> "preload_budget"
             "clear_bg", "persist.sys.azenithconf.clearbg" -> "clear_bg"
@@ -358,6 +360,7 @@ object ConfigUtils {
             "launch_boost" -> cfg.launchBoost.toString()
             "launch_boost_duration" -> cfg.launchBoostDuration.toString()
             "launch_mem_io" -> cfg.launchMemIo.toString()
+            "session_summary" -> cfg.sessionSummary.toString()
             "app_preload" -> cfg.appPreload.toString()
             "preload_budget" -> cfg.preloadBudget
             "clear_bg" -> cfg.clearBg.toString()
@@ -429,6 +432,7 @@ object ConfigUtils {
             "launch_boost" -> cfg.copy(launchBoost = parseFlexibleBool(valStr))
             "launch_boost_duration" -> cfg.copy(launchBoostDuration = (valStr.trim().toIntOrNull() ?: 25).coerceIn(5, 120))
             "launch_mem_io" -> cfg.copy(launchMemIo = parseFlexibleBool(valStr))
+            "session_summary" -> cfg.copy(sessionSummary = parseFlexibleBool(valStr))
             "app_preload" -> cfg.copy(appPreload = parseFlexibleBool(valStr))
             "preload_budget" -> cfg.copy(preloadBudget = valStr)
             "clear_bg" -> cfg.copy(clearBg = parseFlexibleBool(valStr))

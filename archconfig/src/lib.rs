@@ -107,6 +107,8 @@ pub struct AZenithConfig {
     pub launch_boost_duration: i32,
     /// One-shot memory compaction and storage queue burst when a game starts.
     pub launch_mem_io: bool,
+    /// Show a short summary notification when a game session ends.
+    pub session_summary: bool,
 
     // Features
     pub app_preload: bool,
@@ -216,6 +218,7 @@ impl Default for AZenithConfig {
             launch_boost: true,
             launch_boost_duration: 25,
             launch_mem_io: true,
+            session_summary: true,
 
             // Features
             app_preload: false,
@@ -331,6 +334,7 @@ impl AZenithConfig {
             "launch_boost" => Ok(self.launch_boost.to_string()),
             "launch_boost_duration" => Ok(self.launch_boost_duration.to_string()),
             "launch_mem_io" => Ok(self.launch_mem_io.to_string()),
+            "session_summary" => Ok(self.session_summary.to_string()),
             "app_preload" => Ok(self.app_preload.to_string()),
             "preload_budget" => Ok(self.preload_budget.clone()),
             "clear_bg" => Ok(self.clear_bg.to_string()),
@@ -441,6 +445,7 @@ impl AZenithConfig {
                     .clamp(5, 120);
             }
             "launch_mem_io" => self.launch_mem_io = parse_b(key, val)?,
+            "session_summary" => self.session_summary = parse_b(key, val)?,
             "app_preload" => self.app_preload = parse_b(key, val)?,
             "preload_budget" => self.preload_budget = val.to_string(),
             "clear_bg" => self.clear_bg = parse_b(key, val)?,
@@ -700,6 +705,13 @@ impl AZenithConfig {
             "persist.sys.azenithconf.launchmemio" => {
                 if let Some(b) = parse_bool_flexible(val) {
                     self.launch_mem_io = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.sessionsummary" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.session_summary = b;
                     return true;
                 }
                 false
@@ -1385,6 +1397,7 @@ mod tests {
         assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.launchboost", "off"));
         assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.launchboostduration", "1"));
         assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.launchmemio", "0"));
+        assert!(cfg.apply_legacy_prop("persist.sys.azenithconf.sessionsummary", "0"));
 
         assert!(!cfg.thermal_guard);
         assert_eq!(cfg.thermal_guard_temp, 90);
@@ -1392,6 +1405,20 @@ mod tests {
         assert!(!cfg.launch_boost);
         assert_eq!(cfg.launch_boost_duration, 5);
         assert!(!cfg.launch_mem_io);
+        assert!(!cfg.session_summary);
+    }
+
+    #[test]
+    fn session_summary_defaults_on_and_round_trips() {
+        let mut cfg = AZenithConfig::default();
+        assert!(cfg.session_summary);
+        assert_eq!(cfg.get_key("session_summary").unwrap(), "true");
+
+        cfg.set_key("session_summary", "false").unwrap();
+        assert!(!cfg.session_summary);
+
+        let legacy: AZenithConfig = serde_json::from_str(r#"{"thermal_guard": true}"#).unwrap();
+        assert!(legacy.session_summary);
     }
 
     #[test]

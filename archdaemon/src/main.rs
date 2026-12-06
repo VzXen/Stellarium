@@ -38,6 +38,7 @@ mod profile;
 mod preload;
 mod proc;
 mod recorder;
+mod session_summary;
 mod shell;
 mod startup;
 mod sysprop;

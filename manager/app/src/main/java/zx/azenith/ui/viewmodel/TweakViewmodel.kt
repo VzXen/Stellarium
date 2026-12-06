@@ -134,6 +134,7 @@ class TweakViewModel : ViewModel() {
         "launch_boost",
         "launch_boost_duration",
         "launch_mem_io",
+        "session_summary",
         "ksm",
         "walttunes",
         "disable_trace",

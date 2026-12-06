@@ -829,6 +829,14 @@ object SearchIndex {
             group = SearchGroup.Prefs,
             target = SearchTarget.Route("preferenced")
         ),
+        SearchEntry(
+            id = "prefs.session_summary",
+            titleRes = R.string.session_summary,
+            summaryRes = R.string.session_summary_desc,
+            icon = Icons.Rounded.Insights,
+            group = SearchGroup.Prefs,
+            target = SearchTarget.Route("preferenced")
+        ),
 
         // --- Color scheme -------------------------------------------------
         SearchEntry(

@@ -103,6 +103,7 @@ pub fn main_daemon() -> c_int {
 
     let mut recorder = crate::recorder::Recorder::new();
     recorder.recover(&ctx);
+    let mut summary = crate::session_summary::SessionSummary::new();
     wait_for_java_companion(&mut ctx);
 
     // Java lock pipe
@@ -236,6 +237,18 @@ pub fn main_daemon() -> c_int {
                 poll_timeout = ms;
             }
         }
+        // The session summary samples once per second while a game is open.
+        // Start it promptly even before the first boost/profile work settles.
+        if let Some(ms) = summary.ms_until_next_sample() {
+            if poll_timeout < 0 || poll_timeout > ms {
+                poll_timeout = ms;
+            }
+        } else if ctx.config.session_summary
+            && ctx.game.gamestart.is_some()
+            && (poll_timeout < 0 || poll_timeout > 1000)
+        {
+            poll_timeout = 1000;
+        }
         // Wake when the launch boost window ends so clock caps are restored
         // promptly, even without an inotify event.
         if let Some(ms) = crate::boost::poll_timeout_ms(&ctx) {
@@ -286,6 +299,11 @@ pub fn main_daemon() -> c_int {
         // profile logic can never starve it. Flushes/stops are driven from
         // here; sampling cadence comes from the 1s poll cap while active.
         recorder.tick(&mut ctx);
+
+        // Session summary runs before any `continue` path as well, so the
+        // notification is emitted even when the game closes inside a branch
+        // that would otherwise skip the rest of the loop.
+        summary.tick(&ctx, recorder.is_active());
 
         let real_screen_state = get_screenstate(&ctx.current_system_cache);
 

@@ -226,11 +226,55 @@ pub struct Session {
     pub session_jank_known: bool,
     /// Whether any valid frametime delta was seen at all.
     pub has_frametime: bool,
+    /// Suppress the per-tick `ft invalid` warning. Headless summary sessions
+    /// reuse the sampler without writing a CSV, so they should not spam the
+    /// log on devices that never publish `current_frametime`.
+    pub quiet: bool,
 }
 
 pub struct Recorder {
     pub active: Option<Session>,
     last_cmd_millis: i64,
+}
+
+impl Session {
+    /// In-memory sampling session used by the end-of-game summary. It reuses
+    /// the exact sampler/frametime accumulation as a recording, but the CSV
+    /// writer points at `/dev/null` and no JSON is produced.
+    pub fn headless(pkg: &str, profile: &str) -> std::io::Result<Self> {
+        let sink = std::fs::OpenOptions::new().write(true).open("/dev/null")?;
+        let nodes = sampler::detect_nodes();
+        let began_at = Instant::now();
+        Ok(Self {
+            pkg: pkg.to_string(),
+            profile: profile.to_string(),
+            start_epoch: now_epoch_sec(),
+            csv_path: PathBuf::new(),
+            json_path: PathBuf::new(),
+            writer: BufWriter::new(sink),
+            sample_accum: writer::SampleAccum::new(),
+            rows_since_flush: 0,
+            next_deadline: began_at + Duration::from_secs(1),
+            last_written_t: 0,
+            last_sample_ms: 0,
+            began_at,
+            cpu_temp_path: nodes.cpu_zone.map(|z| z.path),
+            bat_temps: nodes.bat_temps,
+            gpu_freq_src: nodes.gpu_freq_src,
+            gpu_load_src: nodes.gpu_load_src,
+            cpu_freq_l: nodes.cpu_freq_l,
+            cpu_freq_m: nodes.cpu_freq_m,
+            cpu_freq_b: nodes.cpu_freq_b,
+            prev_stat: None,
+            prev_frametime: None,
+            session_hist: vec![0u64; frametime::HIST_LEN],
+            session_frames: 0,
+            session_jank: 0,
+            session_jank_known: false,
+            has_frametime: false,
+            quiet: true,
+        })
+    }
 }
 
 pub(crate) fn now_ms() -> i64 {
@@ -396,6 +440,7 @@ impl Recorder {
             session_jank: 0,
             session_jank_known: false,
             has_frametime: false,
+            quiet: false,
         });
         // First sample at t=0 immediately, then one per second via deadlines.
         if let Some(sess) = self.active.as_mut() {

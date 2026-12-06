@@ -118,6 +118,7 @@ private val PREFS_ROW_ITEMS: Map<String, Int> = mapOf(
     "prefs.launch_boost" to 2,
     "prefs.launch_boost_duration" to 2,
     "prefs.launch_mem_io" to 2,
+    "prefs.session_summary" to 2,
     "prefs.trace" to 2,
     "prefs.walt_tunes" to 2,)
 
@@ -160,6 +161,7 @@ fun PreferenceTweakScreen(navController: NavController) {
     var launchBoost by remember { mutableStateOf<Boolean?>(null) }
     var launchBoostDuration by remember { mutableIntStateOf(25) }
     var launchMemIo by remember { mutableStateOf<Boolean?>(null) }
+    var sessionSummary by remember { mutableStateOf<Boolean?>(null) }
     var gedAnisoState by remember { mutableStateOf<Boolean?>(null) }
     var ksmState by remember { mutableStateOf<Boolean?>(null) }
     var gamingMemory by remember { mutableStateOf<Boolean?>(null) }
@@ -193,6 +195,7 @@ fun PreferenceTweakScreen(navController: NavController) {
         launchBoost = cfg.launchBoost
         launchBoostDuration = cfg.launchBoostDuration.coerceIn(10, 60)
         launchMemIo = cfg.launchMemIo
+        sessionSummary = cfg.sessionSummary
         gedAnisoState = cfg.gedAniso
         ksmState = cfg.ksm
         gamingMemory = cfg.gamingMemory
@@ -742,6 +745,21 @@ fun PreferenceTweakScreen(navController: NavController) {
                                             ConfigUtils.setBool("launch_mem_io", isChecked)
                                         },
                                         focusKey = "prefs.launch_mem_io"
+                                    )
+                                }
+                            }
+                            add {
+                                JumpRow(activeId = jumpPulse, entryId = "prefs.session_summary") {
+                                    ExpressiveSwitchItem(
+                                        icon = Icons.Rounded.Insights,
+                                        title = stringResource(R.string.session_summary),
+                                        summary = stringResource(R.string.session_summary_desc),
+                                        checked = sessionSummary == true,
+                                        onCheckedChange = { isChecked ->
+                                            sessionSummary = isChecked
+                                            ConfigUtils.setBool("session_summary", isChecked)
+                                        },
+                                        focusKey = "prefs.session_summary"
                                     )
                                 }
                             }
