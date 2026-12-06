@@ -422,6 +422,7 @@ pub fn expose_telemetry_access() {
         ("/data/adb/.config/AZenith/API/current_modes", "/data/data/zx.azenith/API/current_modes"),
         ("/data/adb/.config/AZenith/API/record_state", "/data/data/zx.azenith/API/record_state"),
         ("/data/adb/.config/AZenith/API/current_fps", "/data/data/zx.azenith/API/current_fps"),
+        ("/data/adb/.config/AZenith/API/session_history.json", "/data/data/zx.azenith/API/session_history.json"),
         ("/data/adb/.config/AZenith/app_status", "/data/data/zx.azenith/API/app_status"),
         ("/data/adb/.config/AZenith/gamelist/azenithApplist.json", "/data/data/zx.azenith/API/azenithApplist.json"),
     ];

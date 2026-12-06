@@ -18,16 +18,24 @@
 //! foreground and posts one notification when the session ends: duration,
 //! average FPS, 1% low, peak SoC temperature, battery delta, and how long the
 //! launch boost was active. It reuses the recorder sampler (including the
-//! frametime histogram) but never writes a CSV/JSON file and never touches
+//! frametime histogram) but never writes a CSV recording and never touches
 //! `record_state`, so it cannot interfere with a manual recording.
+//!
+//! Completed sessions are also appended to a small JSON history file that the
+//! manager reads for the "Recent sessions" card in Game Space.
 
 use crate::core::DaemonContext;
 use crate::recorder::{frametime, sampler, Session};
 use crate::log_info;
 use std::time::{Duration, Instant};
 
-/// Do not notify for accidental launches. The session is still logged.
+/// Do not notify for accidental launches.
 const MIN_SUMMARY_SECS: u64 = 30;
+/// Keep even short gameplay bursts in the history, but skip app-switch noise.
+const MIN_HISTORY_SECS: u64 = 10;
+const HISTORY_LIMIT: usize = 50;
+const HISTORY_PATH: &str = "/data/adb/.config/AZenith/API/session_history.json";
+const HISTORY_APP_PATH: &str = "/data/data/zx.azenith/API/session_history.json";
 const BATTERY_CAPACITY: &str = "/sys/class/power_supply/battery/capacity";
 
 pub struct SessionSummary {
@@ -212,6 +220,27 @@ impl SessionSummary {
             boost_secs
         );
 
+        if ctx.config.session_summary && duration >= MIN_HISTORY_SECS {
+            append_history(serde_json::json!({
+                "pkg": &sess.pkg,
+                "label": &self.label,
+                "started": sess.start_epoch,
+                "ended": crate::recorder::now_epoch_sec(),
+                "duration": duration,
+                "profile": &sess.profile,
+                "fps_avg": st.fps_active_avg,
+                "fps_min": st.fps_active_min,
+                "low1": ft.low1,
+                "low01": ft.low01,
+                "jank": ft.jank,
+                "cpu_max": st.cpu_max,
+                "bat_start": if self.battery_start >= 0 { Some(self.battery_start) } else { None },
+                "bat_end": if battery_end >= 0 { Some(battery_end) } else { None },
+                "bat_delta": battery_delta,
+                "boost_secs": boost_secs,
+            }));
+        }
+
         if allow_notify
             && duration >= MIN_SUMMARY_SECS
             && ctx.config.session_summary
@@ -243,6 +272,36 @@ fn read_battery() -> Option<i64> {
         .trim()
         .parse::<i64>()
         .ok()
+}
+
+/// Prepend one record to the rolling history file. The list is capped so the
+/// file stays tiny; a corrupt/missing file simply starts a fresh list.
+fn append_history(record: serde_json::Value) {
+    let mut items = std::fs::read_to_string(HISTORY_PATH)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Vec<serde_json::Value>>(raw.trim()).ok())
+        .unwrap_or_default();
+    items.insert(0, record);
+    items.truncate(HISTORY_LIMIT);
+
+    let Ok(text) = serde_json::to_string(&items) else {
+        return;
+    };
+    write_history_file(HISTORY_PATH, &text);
+    write_history_file(HISTORY_APP_PATH, &text);
+}
+
+fn write_history_file(path: &str, text: &str) {
+    let tmp = format!("{path}.tmp");
+    // Start from a clean temp file so a stale permission mask cannot make the
+    // mirror unreadable for the app.
+    let _ = std::fs::remove_file(&tmp);
+    if crate::io::write2file(&tmp, false, false, text) != 0 {
+        return;
+    }
+    if std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
 }
 
 fn duration_text(secs: u64) -> String {

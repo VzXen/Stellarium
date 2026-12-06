@@ -1034,6 +1034,11 @@ internal fun WelcomeHubStage(
                     onLearnMore = { uriHandler.openUri("https://github.com/Liliya2727/AZenith") }
                 )
 
+                if (expanded) {
+                    Spacer(Modifier.height(20.dp))
+                    SessionHistorySection()
+                }
+
                 val bottomSpacer = lerp(restBottomSpacer, 32.dp, expandProgress.coerceIn(0f, 1f))
                 Spacer(Modifier.height(bottomSpacer))
             }
