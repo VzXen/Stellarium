@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stellarium — full parity prototype</title>
+<link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types">
+<link data-trunk rel="css" href="styles.css">
+<link data-trunk rel="copy-dir" href="fonts">
+</head>
+<body>
+
+<!-- ============================== ICON SPRITE ============================== -->
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.7A8.3 8.3 0 0 1 9.3 3.8 8.5 8.5 0 1 0 20.2 14.7Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 10.5 8.5-7 8.5 7"/><path d="M5.5 9.2V20a1 1 0 0 0 1 1h3.3v-5.8h4.4V21h3.3a1 1 0 0 0 1-1V9.2"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M6 4v4.8M6 13.2V20M12 4v8.8M12 17.2V20M18 4v2.8M18 11.2V20"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="9" r="2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.8a8 8 0 1 0 11.2 0"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.6 4L21 14"/><path d="M21 20v-6h-6"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="2.5" y="6" width="14" height="10" rx="2"/><path d="M16.5 9h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2"/><circle cx="7.5" cy="11" r="1.4"/><path d="M11 9.5h2.5M11 12.5h2.5"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.2 16.5a8 8 0 1 1 15.6 0"/><path d="m12 12.2 3.5-3.6"/><circle cx="12" cy="12.2" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M10 13.8V5.5a2 2 0 0 1 4 0v8.3a4.5 4.5 0 1 1-4 0Z"/><path d="M12 9v6"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="3"/><path d="M21.5 10.5v3"/><path d="M6 10.5h6M6 13.5h4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.2c0 4.4 3.1 8.3 7.5 9.8 4.4-1.5 7.5-5.4 7.5-9.8V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.3l-5.5 2.9 1.1-6.2L3 9.6l6.3-.9L12 3Z"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.4 4.6L18 9l-4.6 1.4L12 15l-1.4-4.6L6 9l4.6-1.4L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/><path d="m5 15 .7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7L5 15Z"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.6-3.2l-.4-.5a1.7 1.7 0 0 1 1.4-2.8h2a3.2 3.2 0 0 0 3.2-3.2A8.3 8.3 0 0 0 12 3Z"/><circle cx="7.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="11.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18V3Z" fill="currentColor" stroke="none" opacity=".35"/></symbol>
+  <symbol id="i-circle-fill" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3"/><path d="m6.5 7 .8 13h9.4l.8-13"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.3 10.8 7.4-4.3M8.3 13.2l7.4 4.3"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.1s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C7.8 2.9 6.8 3.2 6.8 3.2a4.2 4.2 0 0 0-.1 3.1A4.6 4.6 0 0 0 5.4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+  <symbol id="i-telegram" viewBox="0 0 24 24"><path d="m21 4-3.2 16c-.2 1-.8 1.2-1.6.8l-4.4-3.2-2.1 2c-.2.2-.4.4-.8.4l.3-4.4 8-7.2c.3-.3-.1-.5-.5-.2L7.4 12 3.2 10.7c-.9-.3-.9-.9.2-1.3l16.3-6.3c.8-.3 1.5.2 1.3 1.9Z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="14" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m3.5 17 5-5 4 4 2.5-2.5 5.5 5"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3L3 18l3 3 6.4-6.4a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.1-2.1 2.6-2.6Z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.5a15 15 0 0 1 19 0M5.5 12a10 10 0 0 1 13 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-3M9 20v-6M14 20V9M19 20V4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4.5 13H11l-1 9 8.5-11H12l1-9Z"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 7v5h5"/><path d="M4.5 11a7.5 7.5 0 1 0 1.6-5.5L3 8"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.8a4.2 4.2 0 0 0 .4-8.4A6 6 0 0 0 6 9.4a4.6 4.6 0 0 0 1.5 9.1Z"/><path d="M12 12v5M10 14.5 12 12l2 2.5"/></symbol>
+  <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3.5S6 10 6 14a6 6 0 0 0 12 0c0-4-6-10.5-6-10.5Z"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h14a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="6" rx="2"/><rect x="3" y="13" width="18" height="6" rx="2"/><path d="M7 8h.01M7 16h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6.3"/><path d="M14 10.5a4 4 0 0 0-5.7 0L5.5 13.3a4 4 0 0 0 5.7 5.7l1.3-1.3"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5 5.5-6"/></symbol>
+  <symbol id="i-file-lines" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+
+  <!-- Original crescent-moon mascot, drawn for this prototype -->
+  <symbol id="mascot" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id="mascotMoon" x1="15%" y1="0%" x2="85%" y2="100%">
+        <stop offset="0" stop-color="#fff8e8"/>
+        <stop offset=".5" stop-color="#f1dfd2"/>
+        <stop offset="1" stop-color="#c9b7e8"/>
+      </linearGradient>
+      <radialGradient id="mascotGlow">
+        <stop offset="0" stop-color="#bcc7ff" stop-opacity=".3"/>
+        <stop offset="1" stop-color="#bcc7ff" stop-opacity="0"/>
+      </radialGradient>
+      <mask id="mascotCut">
+        <rect width="100" height="100" fill="#fff"/>
+        <circle cx="63" cy="37" r="27" fill="#000"/>
+      </mask>
+    </defs>
+    <rect width="100" height="100" fill="#101326"/>
+    <circle cx="48" cy="52" r="48" fill="url(#mascotGlow)"/>
+    <circle cx="76" cy="24" r="1.2" fill="#fff" opacity=".8"/>
+    <circle cx="24" cy="30" r="1.4" fill="#fff" opacity=".65"/>
+    <circle cx="82" cy="58" r="1" fill="#fff" opacity=".5"/>
+    <circle cx="20" cy="74" r="1.1" fill="#fff" opacity=".45"/>
+    <path d="M15 46c3-3 6-3 9 0" fill="none" stroke="#bcc7ff" stroke-width="1" opacity=".35"/>
+    <g mask="url(#mascotCut)">
+      <circle cx="45" cy="53" r="30" fill="url(#mascotMoon)"/>
+      <circle cx="45" cy="53" r="30" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".7"/>
+    </g>
+    <path d="M32 52c1.8 2.5 4.8 2.5 6.6 0" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M46 55c1.8 2.5 4.8 2.5 6.6 0" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M40 63c2.6 1.9 5.4 1.9 8 0" fill="none" stroke="#4b4464" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="29" cy="60" r="2.4" fill="#f3b9c9" opacity=".42"/>
+    <circle cx="55" cy="64" r="2" fill="#f3b9c9" opacity=".3"/>
+    <circle cx="74" cy="67" r="4" fill="#bcc7ff" opacity=".8"/>
+    <ellipse cx="74" cy="67" rx="8" ry="2.4" fill="none" stroke="#bcc7ff" stroke-width=".8" opacity=".5" transform="rotate(-18 74 67)"/>
+    <circle cx="80" cy="78" r="1" fill="#fff" opacity=".6"/>
+  </symbol>
+</svg>
+
+<div class="shell-glow" aria-hidden="true"></div>
+
+<!-- ============================== PRESENTATION CHROME ============================== -->
+<header class="shell-head">
+  <div class="brand">
+    <span class="brand-mark"><svg class="i"><use href="#i-moon"/></svg></span>
+    <span class="brand-copy">
+      <span class="brand-name">Stellarium</span>
+      <span class="brand-sub">MoonShot UI study · full parity</span>
+    </span>
+  </div>
+  <div class="shell-meta">
+    <span class="live-pill"><span class="dot"></span> Full parity prototype</span>
+    <span class="shell-dim">390 × 844 · v1.0 full</span>
+  </div>
+</header>
+
+<aside class="screen-rail" aria-label="Prototype screens">
+  <div class="rail-head">Screens</div>
+  <button class="rail-item is-active" data-rail="home"><span class="rail-num">01</span><span class="rail-label">Home</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="apps"><span class="rail-num">02</span><span class="rail-label">Apps</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="tweaks"><span class="rail-num">03</span><span class="rail-label">Tweaks</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="more"><span class="rail-num">04</span><span class="rail-label">Settings</span><span class="rail-line"></span></button>
+  <div class="rail-head" style="padding-top:18px">Detail views</div>
+  <button class="rail-item" data-rail="app"><span class="rail-num">05</span><span class="rail-label">App settings</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="advanced"><span class="rail-num">06</span><span class="rail-label">Advanced</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="appearance"><span class="rail-num">07</span><span class="rail-label">Personalization</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="about"><span class="rail-num">08</span><span class="rail-label">About</span><span class="rail-line"></span></button>
+  <div class="rail-head" style="padding-top:18px">Full parity</div>
+  <button class="rail-item" data-rail="fpsgo"><span class="rail-num">09</span><span class="rail-label">FPSGO</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="governor"><span class="rail-num">10</span><span class="rail-label">Governors</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="bypass"><span class="rail-num">11</span><span class="rail-label">Bypass charging</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="color"><span class="rail-num">12</span><span class="rail-label">Color scheme</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="preferences"><span class="rail-num">13</span><span class="rail-label">Preferences</span><span class="rail-line"></span></button>
+  <button class="rail-item" data-rail="experimental"><span class="rail-num">14</span><span class="rail-label">Experimental</span><span class="rail-line"></span></button>
+  <div class="rail-hint"><b>Tip</b>Open a screen, or tap inside the phone. Every control is live.</div>
+</aside>
+
+<main class="stage">
+  <div class="device-space">
+    <div class="device" id="device" data-theme="dark" data-tab-labels="always" data-banner-theme="night">
+      <div class="device-screen">
+
+        <div class="statusbar" aria-hidden="true">
+          <span class="status-time" id="statusTime">21:40</span>
+          <span class="status-camera"></span>
+          <span class="status-icons">
+            <svg class="i"><use href="#i-signal"/></svg>
+            <svg class="i"><use href="#i-wifi"/></svg>
+            <span class="status-battery"><span></span></span>
+          </span>
+        </div>
+
+        <div class="app" id="app">
+
+          <!-- ============================== HOME ============================== -->
+          <section class="screen is-active" id="screen-home" data-screen="home" aria-label="Home">
+            <div class="page-body">
+              <header class="top-head">
+                <div class="head-row">
+                  <div>
+                    <button class="eyebrow" type="button" data-egg="quiet-moon" aria-label="Stellarium brand mark"><span class="eyebrow-dot"></span> Stellarium</button>
+                    <h1 class="display head-title" style="margin-top:10px"><span id="homeGreeting">Evening</span>,<br><span id="homeUserName" style="color:var(--accent-text);font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.03em">Rina</span>.</h1>
+                  </div>
+                  <div class="head-actions">
+                    <button class="icon-btn power" data-action="power" aria-label="Power menu" title="Power menu"><svg class="i"><use href="#i-power"/></svg></button>
+                    <button class="avatar-btn" data-nav="more" aria-label="Open profile and More">
+                      <span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+              <section class="hero-banner" data-action="banner-menu" data-egg-press="wish-star" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="bannerMenuLayer" aria-label="MoonShot active profile · open banner menu">
+                <svg class="banner-art" viewBox="0 0 354 196" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="planetFill" x1="15%" y1="5%" x2="85%" y2="95%">
+                      <stop offset="0" stop-color="#fff6e4"/>
+                      <stop offset=".48" stop-color="#f0cfd4"/>
+                      <stop offset="1" stop-color="#9c9bd6"/>
+                    </linearGradient>
+                    <radialGradient id="planetShade" cx="24%" cy="18%" r="95%">
+                      <stop offset="0" stop-color="#fff" stop-opacity=".32"/>
+                      <stop offset=".55" stop-color="#7a7fbd" stop-opacity="0"/>
+                      <stop offset="1" stop-color="#1a2144" stop-opacity=".5"/>
+                    </radialGradient>
+                    <linearGradient id="ringStroke" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#fff" stop-opacity=".8"/>
+                      <stop offset="1" stop-color="#ffd6dd" stop-opacity=".08"/>
+                    </linearGradient>
+                    <linearGradient id="leftShade" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0" stop-color="#0a1022" stop-opacity=".72"/>
+                      <stop offset=".52" stop-color="#0a1022" stop-opacity=".22"/>
+                      <stop offset="1" stop-color="#0a1022" stop-opacity="0"/>
+                    </linearGradient>
+                    <radialGradient id="moonGlow">
+                      <stop offset="0" stop-color="#fff6dc" stop-opacity=".5"/>
+                      <stop offset="1" stop-color="#fff6dc" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="morningSun" cx="36%" cy="30%" r="78%">
+                      <stop offset="0" stop-color="#fff9e3"/>
+                      <stop offset=".55" stop-color="#ffdb9d"/>
+                      <stop offset="1" stop-color="#f2a274"/>
+                    </radialGradient>
+                    <radialGradient id="afternoonSun" cx="38%" cy="32%" r="78%">
+                      <stop offset="0" stop-color="#fffdf4"/>
+                      <stop offset=".58" stop-color="#ffe7ae"/>
+                      <stop offset="1" stop-color="#f0c277"/>
+                    </radialGradient>
+                    <radialGradient id="eveningSun" cx="36%" cy="30%" r="78%">
+                      <stop offset="0" stop-color="#fff4d2"/>
+                      <stop offset=".55" stop-color="#ffb47e"/>
+                      <stop offset="1" stop-color="#e36d6a"/>
+                    </radialGradient>
+                    <filter id="artBlur"><feGaussianBlur stdDeviation="7"/></filter>
+                    <mask id="bannerMoonCut">
+                      <rect width="354" height="196" fill="#fff"/>
+                      <circle cx="185" cy="45" r="19" fill="#000"/>
+                    </mask>
+                  </defs>
+
+                  <g class="banner-scene" data-scene="morning">
+                    <circle cx="284" cy="126" r="64" fill="#ffd9a3" opacity=".18" filter="url(#artBlur)"/>
+                    <circle cx="284" cy="126" r="34" fill="url(#morningSun)"/>
+                    <g fill="#fff" opacity=".14" filter="url(#artBlur)">
+                      <ellipse cx="72" cy="38" rx="46" ry="5"/>
+                      <ellipse cx="232" cy="30" rx="52" ry="4"/>
+                      <ellipse cx="142" cy="82" rx="58" ry="4"/>
+                    </g>
+                    <path d="M0 166c44-16 84-10 128-3s94 9 142-6l84-8v47H0z" fill="#101a30" opacity=".34"/>
+                    <path d="M32 132c62-24 126-30 192-18" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".8" stroke-dasharray="2 5"/>
+                    <circle cx="58" cy="56" r="1.1" fill="#fff" opacity=".45"/>
+                    <circle cx="122" cy="34" r=".9" fill="#fff" opacity=".35"/>
+                    <circle cx="196" cy="68" r=".8" fill="#fff" opacity=".3"/>
+                  </g>
+
+                  <g class="banner-scene" data-scene="afternoon">
+                    <circle cx="286" cy="70" r="52" fill="#fff3c8" opacity=".22" filter="url(#artBlur)"/>
+                    <circle cx="286" cy="70" r="26" fill="url(#afternoonSun)"/>
+                    <g fill="#fff" opacity=".16" filter="url(#artBlur)">
+                      <ellipse cx="92" cy="46" rx="54" ry="5"/>
+                      <ellipse cx="212" cy="108" rx="70" ry="6"/>
+                      <ellipse cx="312" cy="146" rx="44" ry="5"/>
+                    </g>
+                    <path d="M20 142c70-18 132-20 200-7" fill="none" stroke="rgba(255,255,255,.2)" stroke-width=".8" stroke-dasharray="2 5"/>
+                    <path d="M0 176c80-18 150-18 232-4" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8"/>
+                    <ellipse cx="310" cy="196" rx="120" ry="26" fill="#eaf6f7" opacity=".12" filter="url(#artBlur)"/>
+                  </g>
+
+                  <g class="banner-scene" data-scene="evening">
+                    <circle cx="272" cy="150" r="76" fill="#f2a37a" opacity=".2" filter="url(#artBlur)"/>
+                    <circle cx="272" cy="150" r="42" fill="url(#eveningSun)"/>
+                    <g fill="#fff" opacity=".13" filter="url(#artBlur)">
+                      <ellipse cx="76" cy="52" rx="46" ry="4.5"/>
+                      <ellipse cx="206" cy="34" rx="52" ry="4"/>
+                      <ellipse cx="154" cy="116" rx="64" ry="5"/>
+                    </g>
+                    <path d="M0 166c58-16 104-4 152 2s110 4 172-12l30-6v46H0z" fill="#16132b" opacity=".52"/>
+                    <path d="M30 120c66-22 128-24 194-10" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8" stroke-dasharray="2 5"/>
+                    <circle cx="58" cy="36" r="1.1" fill="#fff" opacity=".55"/>
+                    <circle cx="116" cy="64" r=".9" fill="#fff" opacity=".4"/>
+                    <circle cx="158" cy="24" r="1" fill="#fff" opacity=".45"/>
+                  </g>
+
+                  <g class="banner-scene" data-scene="night">
+                    <circle cx="330" cy="244" r="134" fill="url(#planetFill)"/>
+                    <circle cx="330" cy="244" r="134" fill="url(#planetShade)"/>
+                    <ellipse cx="322" cy="226" rx="176" ry="31" fill="none" stroke="url(#ringStroke)" stroke-width="1.1" transform="rotate(-15 322 226)" opacity=".7"/>
+                    <ellipse cx="322" cy="226" rx="146" ry="22" fill="none" stroke="url(#ringStroke)" stroke-width=".7" transform="rotate(-15 322 226)" opacity=".4"/>
+                    <ellipse cx="330" cy="261" rx="122" ry="16" fill="#1b2144" opacity=".22"/>
+                    <circle cx="166" cy="62" r="34" fill="url(#moonGlow)" filter="url(#artBlur)"/>
+                    <g mask="url(#bannerMoonCut)">
+                      <circle cx="176" cy="54" r="21" fill="#fff7e8"/>
+                    </g>
+                    <path d="M42 152c50-15 91-17 136-6" fill="none" stroke="rgba(255,255,255,.18)" stroke-width=".8" stroke-dasharray="2 5"/>
+                    <path d="M16 176c68-21 117-21 188-6" fill="none" stroke="rgba(255,255,255,.12)" stroke-width=".8"/>
+                    <path d="M118 24c14-8 30-8 44 0" fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".8"/>
+                    <circle cx="178" cy="28" r="1.3" fill="#fff" opacity=".75"/>
+                    <circle cx="205" cy="104" r="1" fill="#fff" opacity=".5"/>
+                    <circle cx="126" cy="63" r="1.1" fill="#fff" opacity=".6"/>
+                    <circle cx="86" cy="112" r="1" fill="#fff" opacity=".4"/>
+                  </g>
+
+                  <rect width="270" height="196" fill="url(#leftShade)"/>
+                </svg>
+                <div class="banner-stars"></div>
+                <div class="banner-photo" data-banner-photo aria-hidden="true"></div>
+                <div class="banner-layer">
+                  <div class="banner-el" data-banner-el="kernel">
+                    <span class="chip chip-glass"><svg class="i"><use href="#i-shield"/></svg>Kernel active</span>
+                  </div>
+                  <div class="banner-el" data-banner-el="alive">
+                    <span class="chip chip-glass"><span class="dot green"></span>Alive · PID 3329</span>
+                  </div>
+                  <div class="banner-el" data-banner-el="word">
+                    <span class="banner-word">MoonShot</span>
+                  </div>
+                  <div class="banner-el" data-banner-el="beta">
+                    <span class="banner-beta">Beta</span>
+                  </div>
+                  <div class="banner-el" data-banner-el="status">
+                    <span class="banner-status"><span class="dot green"></span> Balanced <span class="sep"></span> 2h 14m SOT</span>
+                  </div>
+                  <div class="banner-custom-layer" data-banner-custom-layer></div>
+                </div>
+                <div class="banner-whisper-layer" id="bannerWhisperLayer" aria-hidden="true"></div>
+              </section>
+
+              <button class="update-card" id="updateCard" data-action="update">
+                <span class="icon-tile accent"><svg class="i"><use href="#i-download"/></svg></span>
+                <span class="update-copy"><strong>Update available</strong><span>v5.7.2 · 12.4 MB · tap to install</span></span>
+                <svg class="chev"><use href="#i-chevron-right"/></svg>
+              </button>
+
+              <div class="telemetry" aria-label="Device telemetry">
+                <div class="metric">
+                  <span class="metric-top"><svg class="i"><use href="#i-cpu"/></svg>CPU</span>
+                  <b>38%</b>
+                  <small>8 cores · 2.2 GHz</small>
+                </div>
+                <div class="metric">
+                  <span class="metric-top"><svg class="i"><use href="#i-thermometer"/></svg>Temp</span>
+                  <b>41°</b>
+                  <small>Cool · 0 throttle</small>
+                </div>
+                <div class="metric">
+                  <span class="metric-top"><svg class="i"><use href="#i-layers"/></svg>RAM</span>
+                  <b>6.2 GB</b>
+                  <small>42% used</small>
+                </div>
+              </div>
+
+              <button class="game-space-card" id="gameSpaceShortcut" data-action="enter-game-space" aria-label="Open Game Space" hidden>
+                <span class="gs-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                <span class="gs-copy">
+                  <strong>Game Space</strong>
+                  <span>Sidepanel, boost, and game tools</span>
+                </span>
+                <span class="chip chip-accent">Shortcut</span>
+                <svg class="chev"><use href="#i-chevron-right"/></svg>
+              </button>
+
+              <div class="split-cards">
+                <button class="profile-card" data-nav="tweaks">
+                  <span class="profile-top">
+                    <span>
+                      <span class="card-kicker">Current profile</span>
+                      <span class="profile-value" id="homeProfileValue">Balanced</span>
+                      <span class="profile-sub" id="homeProfileSub">Schedutil</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </span>
+                </button>
+                <button class="root-card" data-nav="advanced">
+                  <span class="profile-top">
+                    <span>
+                      <span class="card-kicker">Root access</span>
+                      <span class="root-value">KernelSU</span>
+                      <span class="profile-sub">v0.9.5 · GKI 5.10</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </span>
+                </button>
+              </div>
+
+              <section class="card device-card">
+                <div class="device-head">
+                  <div>
+                    <p class="card-title">Infinix Note 30</p>
+                  </div>
+                  <span class="chip chip-green"><span class="dot green"></span> Connected</span>
+                </div>
+                <div class="device-grid">
+                  <div class="device-cell"><span>SoC</span><b>MediaTek Helio G99</b><small>8 cores · 2.2 GHz</small></div>
+                  <div class="device-cell"><span>Display</span><b>1080 × 2460</b><small>LTPS · 120 Hz</small></div>
+                  <div class="device-cell"><span>Refresh rate</span><b id="homeRefreshValue">120 Hz · adaptive</b><small>Adaptive · 60–120</small></div>
+                  <div class="device-cell"><span>Kernel</span><b>5.10.276</b><small>KernelSU · GKI</small></div>
+                </div>
+              </section>
+
+              <button class="card learn-card" data-action="guide">
+                <span class="icon-tile accent"><svg class="i"><use href="#i-book"/></svg></span>
+                <span class="learn-copy">
+                  <strong>Learn more</strong>
+                  <span>Documentation, changelog, kernel internals, and the support group — all in one place.</span>
+                </span>
+                <svg class="chev"><use href="#i-external"/></svg>
+              </button>
+
+            </div>
+          </section>
+
+          <!-- ============================== APPS ============================== -->
+          <section class="screen" id="screen-apps" data-screen="apps" aria-label="Apps">
+            <div class="page-body">
+              <header class="top-head">
+                <div class="head-row">
+                  <div>
+                    <h1 class="display head-title">Apps</h1>
+                  </div>
+                  <div class="head-actions">
+                    <button class="icon-btn" data-action="rescan" aria-label="Rescan installed apps" title="Rescan apps"><svg class="i"><use href="#i-refresh"/></svg></button>
+                  </div>
+                </div>
+              </header>
+
+              <label class="searchbox">
+                <svg class="i"><use href="#i-search"/></svg>
+                <input id="appSearch" type="search" placeholder="Search name or package" autocomplete="off" aria-label="Search apps">
+              </label>
+
+              <div class="filter-row" role="group" aria-label="Filter apps">
+                <button class="filter-chip is-active" data-filter="all">All <span data-count-for="all">9</span></button>
+                <button class="filter-chip" data-filter="game">Games <span data-count-for="game">4</span></button>
+                <button class="filter-chip" data-filter="media">Media <span data-count-for="media">3</span></button>
+                <button class="filter-chip" data-filter="tools">Tools <span data-count-for="tools">2</span></button>
+              </div>
+
+              <div class="list-meta">
+                <span class="list-count" id="appCount">9 apps</span>
+                <button class="sort-btn" id="sortBtn" aria-label="Sort apps">
+                  <span id="sortLabel">A–Z</span>
+                  <svg class="i"><use href="#i-sort"/></svg>
+                </button>
+              </div>
+
+              <div class="group" id="appList"></div>
+              <div class="empty-state" id="appEmpty" hidden>
+                <svg class="i"><use href="#i-search"/></svg>
+                No apps match that search.
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== APP SETTINGS ============================== -->
+          <section class="screen is-detail" id="screen-app" data-screen="app" aria-label="App settings">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Apps"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1 id="appName">Moonlight</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="icon-btn" data-action="app-more" aria-label="More app options"><svg class="i"><use href="#i-more"/></svg></button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <section class="app-hero">
+                <span class="app-icon xl ml" id="appIcon">ML</span>
+                <h2 class="app-hero-name" id="appCardName">Moonlight</h2>
+                <p class="app-hero-pkg" id="appPkg">com.moonlight.stream</p>
+                <div class="app-hero-chips">
+                  <span class="chip chip-dim" id="appVersion">v12.1.0</span>
+                  <span class="chip chip-accent" data-app-cat-chip>Media</span>
+                  <span class="chip chip-green" data-app-service-chip><span class="dot green"></span> Active</span>
+                </div>
+              </section>
+
+              <div class="info-note app-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>App-specific settings override global settings. Keep a row on <b>Default</b> to inherit the global configuration.</span>
+              </div>
+
+              <div class="section-head"><h2>AZenith Service</h2><span class="section-note">Foreground</span></div>
+              <section class="card service-card">
+                <div class="row">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Profile service</div>
+                    <p class="row-sub">Applies this profile while the app is active.</p>
+                  </div>
+                  <button class="switch" id="serviceSwitch" data-toggle="appService" role="switch" aria-checked="true" aria-label="Toggle profile service">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="service-meta" id="serviceMeta"><span class="dot green"></span> Active · foreground service</div>
+                <p class="lock-note" id="serviceNote" hidden>Turn the service on to edit.</p>
+              </section>
+
+              <div id="appSettingsBody">
+                <div class="section-head"><h2>Performance</h2></div>
+                <div class="group">
+                  <button class="row" data-choice="app_performanceLite">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Performance Lite</span>
+                      <span class="row-sub">Reduce CPU frequency to lower heat</span>
+                    </span>
+                    <span class="row-value" data-override-value="performanceLite">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_preload">
+                    <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Game Preloading</span>
+                      <span class="row-sub">Preload runtime libraries when a game starts</span>
+                    </span>
+                    <span class="row-value" data-override-value="preload">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_priority">
+                    <span class="row-icon"><svg class="i"><use href="#i-sort"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">App Priority</span>
+                      <span class="row-sub">Boost I/O scheduling priority</span>
+                    </span>
+                    <span class="row-value" data-override-value="priority">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_dnd">
+                    <span class="row-icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Do Not Disturb Mode</span>
+                      <span class="row-sub">Silence notifications while this app runs</span>
+                    </span>
+                    <span class="row-value" data-override-value="dnd">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+
+                <div class="section-head"><h2>Additional settings</h2></div>
+                <div class="group">
+                  <button class="row" data-choice="app_launchBoost">
+                    <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Launch Boost</span>
+                      <span class="row-sub">Lift CPU and GPU ceilings when this game starts</span>
+                    </span>
+                    <span class="row-value" data-override-value="launchBoost">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_boostDuration">
+                    <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Boost Duration</span>
+                      <span class="row-sub">How long the launch boost stays active</span>
+                    </span>
+                    <span class="row-value" data-override-value="boostDuration">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_memBoost">
+                    <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Memory &amp; I/O Boost</span>
+                      <span class="row-sub">Compact memory and burst I/O on launch</span>
+                    </span>
+                    <span class="row-value" data-override-value="memBoost">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_bypass">
+                    <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Bypass Charging</span>
+                      <span class="row-sub">Power the device directly while gaming</span>
+                    </span>
+                    <span class="row-value" data-override-value="bypass">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="texture">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <span class="row-main"><span class="row-title">Texture quality</span></span>
+                    <span class="row-value" data-setting="texture">High</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-power"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Start on boot</div>
+                    </div>
+                    <button class="switch" data-toggle="appBoot" role="switch" aria-checked="false" aria-label="Toggle start on boot">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="section-head"><h2>Display &amp; render</h2></div>
+                <div class="group">
+                  <button class="row" data-choice="app_refresh">
+                    <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Refresh Rate</span>
+                      <span class="row-sub">Matches the panel mode for this app</span>
+                    </span>
+                    <span class="row-value" data-override-value="refresh">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_renderer">
+                    <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Current Render Engine</span>
+                      <span class="row-sub">Skia, OpenGL ES or Vulkan</span>
+                    </span>
+                    <span class="row-value" data-override-value="renderer">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+
+                <div class="section-head"><h2>Resolution settings</h2><span class="section-note">Per app</span></div>
+                <section class="slider-card">
+                  <div class="slider-head">
+                    <span class="slider-title">Downscale resolution</span>
+                    <span class="slider-value" id="resValue">100%</span>
+                  </div>
+                  <p class="slider-help" id="resHelp">Native 1080p</p>
+                  <input id="resSlider" type="range" min="50" max="100" step="5" value="100" aria-label="Render resolution">
+                  <div class="slider-ends"><span>50%</span><span>100%</span></div>
+                </section>
+
+                <section class="slider-card">
+                  <div class="slider-head">
+                    <span class="slider-title">Target frame rate</span>
+                    <span class="slider-value" id="fpsValue">60 fps</span>
+                  </div>
+                  <input id="fpsSlider" type="range" min="30" max="144" step="1" value="60" aria-label="Frame-rate cap">
+                  <div class="slider-ends"><span>30</span><span>144 fps</span></div>
+                </section>
+
+                <div class="section-head"><h2>GPU &amp; gaming</h2></div>
+                <div class="group">
+                  <button class="row" data-choice="graphics">
+                    <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
+                    <span class="row-main"><span class="row-title">Graphics preset</span></span>
+                    <span class="row-value accent" data-setting="graphics">Balanced</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_gpuCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Per-game GPU Cap</span>
+                      <span class="row-sub">Limit the GPU clock for this game only</span>
+                    </span>
+                    <span class="row-value" data-override-value="gpuCap">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_fpsgo">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Per-game FPSGO</span>
+                      <span class="row-sub">Override frame-rate boosting for this game</span>
+                    </span>
+                    <span class="row-value" data-override-value="fpsgo">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-action="preset">
+                    <span class="row-icon accent"><svg class="i"><use href="#i-sparkles"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Heavy UE4 Preset</span>
+                      <span class="row-sub">A tested 60 fps starting point for Unreal Engine 4</span>
+                    </span>
+                    <span class="row-value accent">Review</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+
+                <div class="info-note">
+                  <svg class="i"><use href="#i-info"/></svg>
+                  <span>Rows left on <b>Default</b> follow the global setting. Per-app values apply only while this app is in the foreground.</span>
+                </div>
+
+                <div class="group danger-group">
+                  <button class="row danger" data-action="uninstall-app">
+                    <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
+                    <span class="row-main"><span class="row-title" id="uninstallLabel">Uninstall Moonlight</span></span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== TWEAKS ============================== -->
+          <section class="screen" id="screen-tweaks" data-screen="tweaks" aria-label="Tweaks">
+            <div class="page-body">
+              <header class="top-head">
+                <div class="head-row">
+                  <div>
+                    <h1 class="display head-title">Tweaks</h1>
+                  </div>
+                  <div class="head-actions">
+                    <button class="icon-btn" data-action="reset-tweaks" aria-label="Reset tweaks" title="Reset tweaks"><svg class="i"><use href="#i-rotate"/></svg></button>
+                  </div>
+                </div>
+              </header>
+
+              <div class="info-note tweaks-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>These settings apply to all enabled apps by default. Configure per-app overrides inside each app.</span>
+              </div>
+
+              <div class="section-head"><h2>Quick access</h2></div>
+              <div class="quick-grid">
+                <button class="quick-card" data-choice="cpu">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-cpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">CPU governor</span>
+                    <span class="quick-value" data-tweak-value="cpu">Schedutil</span>
+                    <span class="quick-sub" data-tweak-sub="cpu">Balanced · 8 cores</span>
+                  </span>
+                </button>
+                <button class="quick-card" data-choice="gpu">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-gpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">GPU governor</span>
+                    <span class="quick-value" data-tweak-value="gpu">Mali</span>
+                    <span class="quick-sub" data-tweak-sub="gpu">simple_ondemand · 1.0 GHz</span>
+                  </span>
+                </button>
+                <button class="quick-card" data-choice="io">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-drive"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">I/O scheduler</span>
+                    <span class="quick-value" data-tweak-value="io">Kyber</span>
+                    <span class="quick-sub" data-tweak-sub="io">Low-latency queueing</span>
+                  </span>
+                </button>
+                <button class="quick-card" data-choice="thermal">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-thermometer"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">Thermal profile</span>
+                    <span class="quick-value" data-tweak-value="thermal">Balanced</span>
+                    <span class="quick-sub" data-tweak-sub="thermal">41°C · no throttling</span>
+                  </span>
+                </button>
+              </div>
+
+              <button class="row governor-row" data-nav="governor">
+                <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
+                <span class="row-main">
+                  <span class="row-title">Governor Settings</span>
+                  <span class="row-sub">Configure CPU, GPU and I/O policies</span>
+                </span>
+                <span class="row-value">Full</span>
+                <svg class="chev"><use href="#i-chevron-right"/></svg>
+              </button>
+
+              <div class="section-head"><h2>Performance</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Performance Lite</div>
+                    <p class="row-sub">Limit CPU max frequency under performance mode</p>
+                  </div>
+                  <button class="switch" data-toggle="performanceLite" role="switch" aria-checked="false" aria-label="Toggle performance lite">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-nav="fpsgo">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">FPSGO Settings</span>
+                    <span class="row-sub">MediaTek frame-rate governor</span>
+                  </span>
+                  <span class="row-value" id="fpsgoSummary">Performance</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Game Preloading</div>
+                    <p class="row-sub">Preload runtime libraries when a game starts</p>
+                  </div>
+                  <button class="switch" data-toggle="gamePreloading" role="switch" aria-checked="true" aria-label="Toggle game preloading">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-droplet"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Memory Cleaner</div>
+                    <p class="row-sub">Free RAM memory when a game starts</p>
+                  </div>
+                  <button class="switch" data-toggle="memoryCleaner" role="switch" aria-checked="false" aria-label="Toggle memory cleaner">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="clear-background">
+                  <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Clear background apps now</span>
+                    <span class="row-sub">Force-stop hidden background apps immediately</span>
+                  </span>
+                  <span class="row-tail">Run</span>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-sort"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">App Priority Control</div>
+                    <p class="row-sub">Boost I/O priority of the foreground game</p>
+                  </div>
+                  <button class="switch" data-toggle="appPriorityControl" role="switch" aria-checked="true" aria-label="Toggle app priority control">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Do Not Disturb While Gaming</div>
+                    <p class="row-sub">Silence notifications while a game is in front</p>
+                  </div>
+                  <button class="switch" data-toggle="dndGaming" role="switch" aria-checked="false" aria-label="Toggle do not disturb while gaming">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Filesystem Trim</div>
+                    <p class="row-sub">Reclaim unused flash blocks on system partitions</p>
+                  </div>
+                  <button class="switch" data-toggle="filesystemTrim" role="switch" aria-checked="true" aria-label="Toggle filesystem trim">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="trim-now">
+                  <span class="row-icon"><svg class="i"><use href="#i-wrench"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Trim filesystem now</span>
+                    <span class="row-sub">Run fstrim immediately instead of the next boot</span>
+                  </span>
+                  <span class="row-tail">Run</span>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Display &amp; render</h2></div>
+              <div class="group">
+                <button class="row" data-choice="refresh">
+                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                  <span class="row-main"><span class="row-title">Refresh rate</span></span>
+                  <span class="row-value accent" id="tweakRefreshValue">120 Hz</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="renderEngine">
+                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Current Render Engine</span>
+                    <span class="row-sub">Default, Skia, OpenGL ES or Vulkan</span>
+                  </span>
+                  <span class="row-value" id="tweakRendererValue">Default</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Power &amp; thermal</h2></div>
+              <div class="group">
+                <button class="row" data-nav="bypass">
+                  <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Bypass Charging</span>
+                    <span class="row-sub">Configure AZenith bypass charging</span>
+                  </span>
+                  <span class="row-value" id="bypassSummary">20% / 80%</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">ThermalCore Service</div>
+                    <p class="row-sub">Regulate thermal policy without overheating</p>
+                  </div>
+                  <button class="switch" data-toggle="thermalCore" role="switch" aria-checked="true" aria-label="Toggle ThermalCore service">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Add-ons</h2></div>
+              <div class="group">
+                <button class="row" data-nav="color">
+                  <span class="row-icon"><svg class="i"><use href="#i-palette"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Color Scheme</span>
+                    <span class="row-sub">Screen saturation and RGB channel intensity</span>
+                  </span>
+                  <span class="row-value" id="colorSchemeValue">Default</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-nav="preferences">
+                  <span class="row-icon"><svg class="i"><use href="#i-wrench"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Preferences</span>
+                    <span class="row-sub">Additional configurations applied on boot</span>
+                  </span>
+                  <span class="row-value">19</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-nav="advanced">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Advanced kernel</span>
+                    <span class="row-sub">Scheduler, swappiness and developer controls</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Memory &amp; power</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">ZRAM</div>
+                  </div>
+                  <button class="switch" data-toggle="zram" role="switch" aria-checked="true" aria-label="Toggle ZRAM">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row" id="zramWritebackRow">
+                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">ZRAM writeback</div>
+                    <p class="row-sub" id="zramWritebackSub">Flush idle pages</p>
+                  </div>
+                  <button class="switch" data-toggle="zramWriteback" role="switch" aria-checked="true" aria-label="Toggle ZRAM writeback">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Battery saver</div>
+                  </div>
+                  <button class="switch" data-toggle="batterySaver" role="switch" aria-checked="false" aria-label="Toggle battery saver">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== SETTINGS ============================== -->
+          <section class="screen" id="screen-more" data-screen="more" aria-label="Settings">
+            <div class="page-body">
+              <header class="top-head">
+                <div class="head-row">
+                  <div>
+                    <h1 class="display head-title">Settings</h1>
+                  </div>
+                </div>
+              </header>
+
+              <button class="identity-card" data-action="profile">
+                <span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+                <span class="identity-copy">
+                  <span class="identity-name">Stellarium <span class="chip chip-accent">Full parity</span></span>
+                  <span class="identity-sub">v5.7.1 · Infinix Note 30</span>
+                </span>
+                <svg class="chev"><use href="#i-chevron-right"/></svg>
+              </button>
+
+              <div class="settings-meta" aria-label="App and device information">
+                <div class="settings-meta-cell"><span>Package</span><b>zx.azenith</b></div>
+                <div class="settings-meta-cell"><span>Device uptime</span><b id="deviceUptime">0h 42m 19s</b></div>
+                <div class="settings-meta-cell"><span>Build date</span><b>2026-12-04</b></div>
+                <div class="settings-meta-cell"><span>Author</span><b>ArchHaven</b><small class="meta-fork">forked by <span>VzXen</span></small></div>
+                <div class="settings-meta-cell"><span>Version code</span><b>2829</b></div>
+                <div class="settings-meta-cell"><span>Channel</span><b>MoonShot Beta</b></div>
+              </div>
+
+              <div class="section-head"><h2>Profile</h2></div>
+              <div class="group">
+                <button class="row" data-action="edit-name">
+                  <span class="row-icon"><svg class="i"><use href="#i-user"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Display name</span>
+                    <span class="row-sub">Shown in the Home greeting</span>
+                  </span>
+                  <span class="row-value" id="moreNameValue">Rina</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>App</h2></div>
+              <div class="group">
+                <button class="row" data-nav="appearance">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-palette"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Personalization</span>
+                    <span class="row-sub">Accent color, banner image and interface effects</span>
+                  </span>
+                  <span class="row-value" id="moreAppearanceValue">Dark · Periwinkle</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-nav="banner">
+                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Banner studio</span>
+                    <span class="row-sub">Photo, movable labels and visibility</span>
+                  </span>
+                  <span class="row-value">Edit</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="displayColor">
+                  <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
+                  <span class="row-main"><span class="row-title">Display color</span></span>
+                  <span class="row-value" id="displayColorValue">Natural</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="haptics">
+                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                  <span class="row-main"><span class="row-title">Haptics strength</span></span>
+                  <span class="row-value" id="hapticsValue">Medium</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Features</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Haptic Feedback</div>
+                  </div>
+                  <button class="switch" data-toggle="hapticFeedback" role="switch" aria-checked="true" aria-label="Toggle haptic feedback">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Show Toast Notifications</div>
+                  </div>
+                  <button class="switch" data-toggle="toastNotifications" role="switch" aria-checked="true" aria-label="Toggle toast notifications">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-user"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Show Current Profile Notifications</div>
+                  </div>
+                  <button class="switch" data-toggle="profileNotifications" role="switch" aria-checked="true" aria-label="Toggle current profile notifications">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-sparkles"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Disable Auto Mode</div>
+                    <p class="row-sub">Set the profile yourself from the Home page.</p>
+                  </div>
+                  <button class="switch" data-toggle="disableAutoMode" role="switch" aria-checked="false" aria-label="Toggle auto mode">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Disable Tweaks</div>
+                    <p class="row-sub">Stop applying governor and I/O settings to profiles.</p>
+                  </div>
+                  <button class="switch" data-toggle="disableTweaks" role="switch" aria-checked="false" aria-label="Toggle tweaks">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Performance Profile Timeout</div>
+                    <p class="row-sub">Exit performance mode 30 seconds after the game goes to background.</p>
+                  </div>
+                  <button class="switch" data-toggle="profileTimeout" role="switch" aria-checked="false" aria-label="Toggle performance profile timeout">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Other</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-apps"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Show App Icon on Home Screen</div>
+                  </div>
+                  <button class="switch" data-toggle="showAppIcon" role="switch" aria-checked="true" aria-label="Toggle app icon on home screen">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="restart-service">
+                  <span class="row-icon"><svg class="i"><use href="#i-refresh"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Restart Service</span>
+                    <span class="row-sub">Reinitialize the daemon</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="save-log">
+                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Save Log</span>
+                    <span class="row-sub">Export debug logs to /sdcard</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Daemon verbose logging</div>
+                  </div>
+                  <button class="switch" data-toggle="verboseLogging" role="switch" aria-checked="false" aria-label="Toggle daemon verbose logging">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="experimental">
+                  <span class="row-icon"><svg class="i"><use href="#i-star"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Experimental</span>
+                    <span class="row-sub">Try preview features that are still in development</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="uninstall-app">
+                  <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
+                  <span class="row-main"><span class="row-title">Uninstall</span></span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Device</h2></div>
+              <div class="group">
+                <button class="row" data-action="device-info">
+                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Device information</span>
+                    <span class="row-sub">Infinix Note 30 · Android 14</span>
+                  </span>
+                  <span class="row-value">Helio G99</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Root access</div>
+                    <p class="row-sub">Required for governor and thermal controls</p>
+                  </div>
+                  <span class="chip chip-green">Granted</span>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Maintenance</h2></div>
+              <div class="group">
+                <button class="row" data-action="backup">
+                  <span class="row-icon"><svg class="i"><use href="#i-cloud"/></svg></span>
+                  <span class="row-main"><span class="row-title">Back up profiles</span></span>
+                  <span class="row-tail">Export</span>
+                </button>
+                <button class="row" data-action="clear-cache">
+                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                  <span class="row-main"><span class="row-title">Clear app cache</span></span>
+                  <span class="row-value" id="cacheValue">218 MB</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Support</h2></div>
+              <div class="group">
+                <button class="row" data-action="guide">
+                  <span class="row-icon"><svg class="i"><use href="#i-book"/></svg></span>
+                  <span class="row-main"><span class="row-title">Field guide</span></span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-nav="about">
+                  <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                  <span class="row-main"><span class="row-title">About Stellarium</span></span>
+                  <span class="row-value">5.7.1</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="changelog">
+                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                  <span class="row-main"><span class="row-title">Changelog</span></span>
+                  <span class="row-tail">5.7.1</span>
+                </button>
+                <button class="row" data-action="social" data-social="Telegram">
+                  <span class="row-icon"><svg class="i"><use href="#i-telegram"/></svg></span>
+                  <span class="row-main"><span class="row-title">Telegram channel</span></span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="social" data-social="GitHub">
+                  <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
+                  <span class="row-main"><span class="row-title">Report a bug</span></span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="group danger-group">
+                <button class="row danger" data-action="reset-all">
+                  <span class="row-icon"><svg class="i"><use href="#i-rotate"/></svg></span>
+                  <span class="row-main"><span class="row-title">Reset all profiles</span></span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== ADVANCED ============================== -->
+          <section class="screen is-detail" id="screen-advanced" data-screen="advanced" aria-label="Advanced settings">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Settings"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Advanced</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="text-btn" data-action="reset-advanced">Defaults</button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="section-head"><h2>Kernel scheduler</h2></div>
+              <div class="group">
+                <button class="row" data-choice="scheduler">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <span class="row-main"><span class="row-title">CPU scheduler</span></span>
+                  <span class="row-value" data-advanced-value="scheduler">CFS</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">CPU boost</div>
+                  </div>
+                  <button class="switch" data-toggle="boost" role="switch" aria-checked="true" aria-label="Toggle CPU boost">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Core isolation</div>
+                  </div>
+                  <button class="switch" data-toggle="coreIsolation" role="switch" aria-checked="false" aria-label="Toggle core isolation">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Kernel feature support</h2></div>
+              <div class="group parent-card">
+                <div class="row is-unsupported">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">WALT</div>
+                  </div>
+                  <span class="chip chip-dim">Not supported</span>
+                </div>
+              </div>
+              <p class="unsupported-note">WALT is unavailable on this kernel.</p>
+
+              <div class="section-head"><h2>Memory</h2></div>
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Swappiness</span>
+                  <span class="slider-value" id="swappinessValue">60%</span>
+                </div>
+                <p class="slider-help" id="swappinessHelp">Balanced reclaim.</p>
+                <input id="swappinessSlider" type="range" min="0" max="100" step="5" value="60" aria-label="Swappiness">
+                <div class="slider-ends"><span>Keep in RAM</span><span>Reclaim early</span></div>
+              </section>
+
+              <div class="section-head"><h2>Developer</h2><span class="section-note">Requires root</span></div>
+              <div class="group">
+                <button class="row" data-choice="gpuDriver">
+                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                  <span class="row-main"><span class="row-title">GPU driver</span></span>
+                  <span class="row-value" data-advanced-value="gpuDriver">Turnip 24.1</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-link"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">ADB over network</div>
+                  </div>
+                  <button class="switch" data-toggle="adb" role="switch" aria-checked="false" aria-label="Toggle ADB over network">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Force GPU rendering</div>
+                  </div>
+                  <button class="switch" data-toggle="forceGpu" role="switch" aria-checked="true" aria-label="Toggle force GPU rendering">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="info-note advanced-footer">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Changes apply directly to the kernel. Reboot to restore stock values.</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== FPSGO ============================== -->
+          <section class="screen is-detail" id="screen-fpsgo" data-screen="fpsgo" aria-label="FPSGO settings">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Tweaks"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>FPSGO Settings</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="text-btn" data-action="reset-fpsgo">Defaults</button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>FPSGO frames the second CPU of a MediaTek device. These options only take effect while the Performance profile is active.</span>
+              </div>
+
+              <div class="section-head"><h2>Performance mode</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Enable FPSGO in performance mode</div>
+                    <p class="row-sub">Enable the frame-rate governor while Performance is active.</p>
+                  </div>
+                  <button class="switch" data-toggle="fpsgoEnabled" role="switch" aria-checked="true" aria-label="Enable FPSGO in performance mode">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row" id="fpsgoPrefRow">
+                  <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Preference Tweaks</div>
+                    <p class="row-sub">Allow FPSGO to adjust scheduling preferences.</p>
+                  </div>
+                  <button class="switch" data-toggle="fpsgoPrefTweaks" role="switch" aria-checked="true" aria-label="Toggle FPSGO preference tweaks">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row" id="fpsgoGedRow">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">FPSGO &amp; GED Parameters</div>
+                    <p class="row-sub">Expose additional boost and frame-pacing parameters.</p>
+                  </div>
+                  <button class="switch" data-toggle="fpsgoGed" role="switch" aria-checked="false" aria-label="Toggle FPSGO and GED parameters">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Status</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <span class="row-main"><span class="row-title">Frame-rate boost</span></span>
+                  <span class="chip chip-green">Active</span>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                  <span class="row-main"><span class="row-title">Boost margin</span></span>
+                  <span class="row-value">+8 fps</span>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                  <span class="row-main"><span class="row-title">GED hint</span></span>
+                  <span class="row-value">Balanced</span>
+                </div>
+              </div>
+
+              <p class="unsupported-note">FPSGO is only available on MediaTek kernels. The current kernel exposes it.</p>
+            </div>
+          </section>
+
+          <!-- ============================== GOVERNOR SETTINGS ============================== -->
+          <section class="screen is-detail" id="screen-governor" data-screen="governor" aria-label="Governor settings">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Tweaks"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Governor Settings</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="text-btn" data-action="reset-governor">Defaults</button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Configure default, performance, and powersave policies. Frequency offset scales the target clock for every CPU policy.</span>
+              </div>
+
+              <div class="section-head"><h2>CPU settings</h2></div>
+              <div class="group">
+                <button class="row" data-choice="govCpuDefault">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <span class="row-main"><span class="row-title">Default CPU Governor</span></span>
+                  <span class="row-value accent" data-governor-value="cpuDefault">schedutil</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="govCpuPerformance">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <span class="row-main"><span class="row-title">Performance CPU Governor</span></span>
+                  <span class="row-value" data-governor-value="cpuPerformance">performance</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="govCpuPowersave">
+                  <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                  <span class="row-main"><span class="row-title">Powersave CPU Governor</span></span>
+                  <span class="row-value" data-governor-value="cpuPowersave">powersave</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Frequency offset</span>
+                  <span class="slider-value" id="govOffsetValue">100%</span>
+                </div>
+                <p class="slider-help" id="govOffsetHelp">Use the full frequency table.</p>
+                <input id="govOffset" type="range" min="60" max="100" step="1" value="100" aria-label="Frequency offset">
+                <div class="slider-ends"><span>60%</span><span>100%</span></div>
+              </section>
+
+              <div class="section-head"><h2>I/O settings</h2></div>
+              <div class="group">
+                <button class="row" data-choice="govIoBalanced">
+                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                  <span class="row-main"><span class="row-title">Balanced I/O Scheduler</span></span>
+                  <span class="row-value" data-governor-value="ioBalanced">none</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="govIoPerformance">
+                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                  <span class="row-main"><span class="row-title">Performance I/O Scheduler</span></span>
+                  <span class="row-value" data-governor-value="ioPerformance">bfq</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="govIoPowersave">
+                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                  <span class="row-main"><span class="row-title">Powersave I/O Scheduler</span></span>
+                  <span class="row-value" data-governor-value="ioPowersave">none</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>GPU settings</h2></div>
+              <div class="group">
+                <button class="row" data-choice="govGpuBalanced">
+                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                  <span class="row-main"><span class="row-title">Balanced GPU Governor</span></span>
+                  <span class="row-value" data-governor-value="gpuBalanced">simple_ondemand</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="govGpuPerformance">
+                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                  <span class="row-main"><span class="row-title">Performance GPU Governor</span></span>
+                  <span class="row-value" data-governor-value="gpuPerformance">performance</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-choice="govGpuPowersave">
+                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                  <span class="row-main"><span class="row-title">Powersave GPU Governor</span></span>
+                  <span class="row-value" data-governor-value="gpuPowersave">powersave</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <p class="unsupported-note">Changing governors does not disable thermal protection. Values are applied on the next profile switch.</p>
+            </div>
+          </section>
+
+          <!-- ============================== BYPASS CHARGING ============================== -->
+          <section class="screen is-detail" id="screen-bypass" data-screen="bypass" aria-label="Bypass charging">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Tweaks"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Bypass Charging</h1>
+              </div>
+              <div class="detail-actions">
+                <span class="chip chip-green"><span class="dot green"></span> Supported</span>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Bypass charging powers the device directly while gaming, reducing battery heat and extending battery life.</span>
+              </div>
+
+              <section class="bypass-hero">
+                <div class="bypass-battery" aria-hidden="true">
+                  <span class="bypass-fill" id="bypassFill"></span>
+                  <span class="bypass-bolt"><svg class="i"><use href="#i-zap"/></svg></span>
+                </div>
+                <div class="bypass-copy">
+                  <span class="banner-kicker">Charging threshold</span>
+                  <strong id="bypassHeroValue">20%</strong>
+                  <span>Cut-off at <b id="bypassCutOffHero">80%</b></span>
+                </div>
+              </section>
+
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Enable Bypass Charging</div>
+                    <p class="row-sub">Power the device without charging the battery.</p>
+                  </div>
+                  <button class="switch" data-toggle="bypassEnabled" role="switch" aria-checked="true" aria-label="Toggle bypass charging">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Use charging threshold</div>
+                    <p class="row-sub">Start bypass only after the battery passes the threshold.</p>
+                  </div>
+                  <button class="switch" data-toggle="bypassUseThreshold" role="switch" aria-checked="true" aria-label="Toggle charging threshold">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Charging threshold</span>
+                  <span class="slider-value" id="bypassThresholdValue">20%</span>
+                </div>
+                <p class="slider-help">The battery level after which bypass mode can start.</p>
+                <input id="bypassThreshold" type="range" min="20" max="80" step="5" value="20" aria-label="Charging threshold">
+                <div class="slider-ends"><span>20%</span><span>80%</span></div>
+              </section>
+
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Cut-off level</span>
+                  <span class="slider-value" id="cutOffLevelValue">80%</span>
+                </div>
+                <p class="slider-help">Stop the bypass session when the battery reaches this level.</p>
+                <input id="cutOffLevel" type="range" min="50" max="100" step="5" value="80" aria-label="Cut-off level">
+                <div class="slider-ends"><span>50%</span><span>100%</span></div>
+              </section>
+
+              <div class="section-head"><h2>Automation</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Auto Cut-Off Charging</div>
+                    <p class="row-sub">End bypass automatically at the cut-off level.</p>
+                  </div>
+                  <button class="switch" data-toggle="autoCutOff" role="switch" aria-checked="true" aria-label="Toggle auto cut-off charging">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="bypass-check">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Compatibility Check</span>
+                    <span class="row-sub">Verify charger and kernel support</span>
+                  </span>
+                  <span class="chip chip-green">Passed</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <p class="unsupported-note">Bypass charging is hardware-dependent. The prototype reflects the controls, not a live charging session.</p>
+            </div>
+          </section>
+
+          <!-- ============================== COLOR SCHEME ============================== -->
+          <section class="screen is-detail" id="screen-color" data-screen="color" aria-label="Color scheme">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Tweaks"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Color Scheme</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="text-btn" data-action="reset-color">Defaults</button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Adjust screen color saturation and RGB channel intensity for the panel preview.</span>
+              </div>
+
+              <section class="color-preview-card">
+                <div class="color-fan" id="colorFan" aria-hidden="true"></div>
+                <div class="color-preview-meta">
+                  <span class="banner-kicker">Panel preview</span>
+                  <strong id="colorPresetLabel">Default</strong>
+                  <span>RGB balance · saturation</span>
+                </div>
+              </section>
+
+              <div class="color-presets" id="colorPresets" role="group" aria-label="Color presets">
+                <button class="seg-btn is-active" data-color-preset="Default" aria-pressed="true">Default</button>
+                <button class="seg-btn" data-color-preset="Vivid" aria-pressed="false">Vivid</button>
+                <button class="seg-btn" data-color-preset="Warm" aria-pressed="false">Warm</button>
+                <button class="seg-btn" data-color-preset="Cool" aria-pressed="false">Cool</button>
+                <button class="seg-btn" data-color-preset="AMOLED" aria-pressed="false">AMOLED</button>
+                <button class="seg-btn" data-color-preset="Custom" aria-pressed="false">Custom</button>
+              </div>
+
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Red</span>
+                  <span class="slider-value" id="colorRValue">1000</span>
+                </div>
+                <input id="colorR" type="range" min="0" max="2000" step="10" value="1000" aria-label="Red channel">
+                <div class="slider-ends"><span>Min (0)</span><span>Default (1000)</span><span>Max (2000)</span></div>
+              </section>
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Green</span>
+                  <span class="slider-value" id="colorGValue">1000</span>
+                </div>
+                <input id="colorG" type="range" min="0" max="2000" step="10" value="1000" aria-label="Green channel">
+                <div class="slider-ends"><span>Min (0)</span><span>Default (1000)</span><span>Max (2000)</span></div>
+              </section>
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Blue</span>
+                  <span class="slider-value" id="colorBValue">1000</span>
+                </div>
+                <input id="colorB" type="range" min="0" max="2000" step="10" value="1000" aria-label="Blue channel">
+                <div class="slider-ends"><span>Min (0)</span><span>Default (1000)</span><span>Max (2000)</span></div>
+              </section>
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Saturation</span>
+                  <span class="slider-value" id="colorSatValue">1000</span>
+                </div>
+                <input id="colorSat" type="range" min="0" max="2000" step="10" value="1000" aria-label="Saturation">
+                <div class="slider-ends"><span>Min (0)</span><span>Default (1000)</span><span>Max (2000)</span></div>
+              </section>
+
+              <p class="unsupported-note">Color changes are shown on the preview only. A rooted device applies them to the display pipeline.</p>
+            </div>
+          </section>
+
+          <!-- ============================== PREFERENCES ============================== -->
+          <section class="screen is-detail" id="screen-preferences" data-screen="preferences" aria-label="Preferences">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Tweaks"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Preferences</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="text-btn" data-action="reset-preferences">Defaults</button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Apply additional optimization configurations tailored to the device. If a game experiences performance drops, try disabling the corresponding optimization.</span>
+              </div>
+
+              <div class="section-head"><h2>Preference tweaks</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Scheduler Tuning</div>
+                    <p class="row-sub">Optimize frequency scaling for all CPU clusters.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefSchedulerTuning" role="switch" aria-checked="true" aria-label="Toggle scheduler tuning">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row is-unsupported">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">WALT Governor Tuning</div>
+                    <p class="row-sub">Only available on supported Qualcomm kernels.</p>
+                  </div>
+                  <span class="chip chip-dim">MediaTek</span>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">SurfaceFlinger Latency</div>
+                    <p class="row-sub">Reduce display latency and improve touch response.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefSurfaceFlingerLatency" role="switch" aria-checked="true" aria-label="Toggle SurfaceFlinger latency">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">SurfaceFlinger Image Pipeline</div>
+                    <p class="row-sub">Tune composition and render presentation for smoother frames.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefSurfaceFlingerImage" role="switch" aria-checked="false" aria-label="Toggle SurfaceFlinger image pipeline">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">High Touch Polling Rate</div>
+                    <p class="row-sub">Enable the highest touch sampling rate available.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefHighTouchPolling" role="switch" aria-checked="false" aria-label="Toggle high touch polling rate">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">JIT Compilation</div>
+                    <p class="row-sub">Enable JIT compilation to improve app performance.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefJitCompilation" role="switch" aria-checked="true" aria-label="Toggle JIT compilation">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Disable Tracing</div>
+                    <p class="row-sub">Disable kernel and Android framework tracing.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefDisableTracing" role="switch" aria-checked="true" aria-label="Toggle disable tracing">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Disable System Logging</div>
+                    <p class="row-sub">Disable system log services to reduce background load.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefDisableSystemLogging" role="switch" aria-checked="true" aria-label="Toggle system logging">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">GPU Mali Scheduling</div>
+                    <p class="row-sub">Force the GPU to process tasks in series for frame-rate stability.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefGpuScheduling" role="switch" aria-checked="true" aria-label="Toggle GPU Mali scheduling">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-choice="gpuPowerCap">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">GPU Power Cap</span>
+                    <span class="row-sub">Pick an exact clock from the device GPU OPP table.</span>
+                  </span>
+                  <span class="row-value" id="gpuPowerCapValue">Disabled</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Dynamic GPU Cap</div>
+                    <p class="row-sub">Let ThermalCore lower the GPU OPP from temperature.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefDynamicGpuCap" role="switch" aria-checked="true" aria-label="Toggle dynamic GPU cap">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">UE4 Thread Affinity (Experimental)</div>
+                    <p class="row-sub">Pin known UE4 game threads to the big CPU cluster.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefUe4ThreadAffinity" role="switch" aria-checked="false" aria-label="Toggle UE4 thread affinity">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Disable Anisotropic Filtering</div>
+                    <p class="row-sub">Raise GPU fill rate at the cost of texture sharpness.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefDisableAnisotropic" role="switch" aria-checked="true" aria-label="Toggle anisotropic filtering">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Kernel Samepage Merging</div>
+                    <p class="row-sub">Deduplicate identical memory pages to free RAM.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefKsm" role="switch" aria-checked="false" aria-label="Toggle kernel samepage merging">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Game Memory Preset</div>
+                    <p class="row-sub">Tune zram swappiness and pause KSM while Performance is active.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefGameMemoryPreset" role="switch" aria-checked="false" aria-label="Toggle game memory preset">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Game I/O Preset</div>
+                    <p class="row-sub">Raise block read-ahead and queue depth while gaming.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefGameIoPreset" role="switch" aria-checked="false" aria-label="Toggle game I/O preset">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Disable Thermal Control</div>
+                    <p class="row-sub">Stop the thermal control service.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefDisableThermal" role="switch" aria-checked="false" aria-label="Toggle thermal control">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">External Thermal Controller</div>
+                    <p class="row-sub">Another module owns thermal policy; Stellarium only reads temperatures.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefExternalThermal" role="switch" aria-checked="true" aria-label="Toggle external thermal controller">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Thermal &amp; Battery Guard</h2><span class="section-note">Protection</span></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Thermal &amp; Battery Guard</div>
+                    <p class="row-sub">Pause boost and step clocks down when the guard trips.</p>
+                  </div>
+                  <button class="switch" data-toggle="thermalGuard" role="switch" aria-checked="true" aria-label="Toggle thermal and battery guard">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Sustained Gaming</div>
+                    <p class="row-sub">Cap CPU and GPU clocks to a sustainable level.</p>
+                  </div>
+                  <button class="switch" data-toggle="prefSustainedGaming" role="switch" aria-checked="false" aria-label="Toggle sustained gaming">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <section class="slider-card" data-guard-card>
+                <div class="slider-head">
+                  <span class="slider-title">Guard temperature</span>
+                  <span class="slider-value" id="guardTempVal">45°C</span>
+                </div>
+                <p class="slider-help">Pause the boost and drop the GPU OPP when the SoC reaches this temperature.</p>
+                <input id="guardTemp" type="range" min="35" max="55" step="1" value="45" aria-label="Guard temperature">
+                <div class="slider-ends"><span>35°C</span><span>45°C</span><span>55°C</span></div>
+              </section>
+
+              <section class="slider-card" data-guard-card>
+                <div class="slider-head">
+                  <span class="slider-title">Guard battery level</span>
+                  <span class="slider-value" id="guardBatteryVal">15%</span>
+                </div>
+                <p class="slider-help">Stop the launch boost and lower sustained clocks at this battery level.</p>
+                <input id="guardBattery" type="range" min="5" max="30" step="1" value="15" aria-label="Guard battery level">
+                <div class="slider-ends"><span>5%</span><span>15%</span><span>30%</span></div>
+              </section>
+
+              <div class="section-head"><h2>Game launch boost</h2><span class="section-note">Launch</span></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Game launch boost</div>
+                    <p class="row-sub">Lift CPU and GPU ceilings briefly when a game opens.</p>
+                  </div>
+                  <button class="switch" data-toggle="gameLaunchBoost" role="switch" aria-checked="true" aria-label="Toggle game launch boost">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Launch memory &amp; I/O boost</div>
+                    <p class="row-sub">Compact memory and burst storage I/O during launch.</p>
+                  </div>
+                  <button class="switch" data-toggle="launchMemoryBoost" role="switch" aria-checked="true" aria-label="Toggle launch memory and I/O boost">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Game session summary</div>
+                    <p class="row-sub">Show frame rate, temperature, and power after a session.</p>
+                  </div>
+                  <button class="switch" data-toggle="gameSessionSummary" role="switch" aria-checked="true" aria-label="Toggle game session summary">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <section class="slider-card" data-boost-card>
+                <div class="slider-head">
+                  <span class="slider-title">Boost duration</span>
+                  <span class="slider-value" id="boostDurationVal">25s</span>
+                </div>
+                <p class="slider-help">How long the raised CPU and GPU ceilings stay in place after launch.</p>
+                <input id="boostDuration" type="range" min="10" max="60" step="5" value="25" aria-label="Boost duration">
+                <div class="slider-ends"><span>10s</span><span>25s</span><span>60s</span></div>
+              </section>
+
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>The guard always wins over boost. If battery temperature or charge level crosses a limit, Stellarium drops the raised ceilings immediately.</span>
+              </div>
+
+              <p class="unsupported-note">Preference tweaks are applied automatically on boot. Disable one at a time if a game misbehaves.</p>
+            </div>
+          </section>
+
+          <!-- ============================== EXPERIMENTAL ============================== -->
+          <section class="screen is-detail" id="screen-experimental" data-screen="experimental" aria-label="Experimental">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Settings"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Experimental</h1>
+              </div>
+              <div class="detail-actions">
+                <span class="chip chip-accent">Preview</span>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Preview features that are still in development. They may change, break, or disappear without notice.</span>
+              </div>
+
+              <div class="section-head"><h2>Game Space</h2><span class="section-note">Overlay</span></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Game Space shortcut</div>
+                    <p class="row-sub">Add a Game Space shortcut to the home screen and app list.</p>
+                  </div>
+                  <button class="switch" data-toggle="gameSpaceShortcut" role="switch" aria-checked="false" aria-label="Toggle Game Space shortcut">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Sidepanel</div>
+                    <p class="row-sub">Open an in-game sidepanel overlay while a game is running.</p>
+                  </div>
+                  <button class="switch" data-toggle="sidePanel" role="switch" aria-checked="false" aria-label="Toggle sidepanel overlay">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="enter-game-space">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-external"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Enter Game Space</span>
+                    <span class="row-sub">Jump to the Game Space dashboard.</span>
+                  </span>
+                  <svg class="chev" style="color:var(--accent-text)"><use href="#i-external"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>How it works</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Home screen shortcut</div>
+                    <p class="row-sub">The shortcut opens Game Space directly from the launcher.</p>
+                  </div>
+                  <span class="chip chip-dim" id="shortcutStateChip">Off</span>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Sidepanel overlay</div>
+                    <p class="row-sub">Swipe in from the edge to open performance controls over the game.</p>
+                  </div>
+                  <span class="chip chip-dim" id="sidePanelStateChip">Off</span>
+                </div>
+              </div>
+
+              <p class="unsupported-note">Game Space features require the Stellarium foreground service and may not appear on every launcher.</p>
+            </div>
+          </section>
+
+          <!-- ============================== APPEARANCE ============================== -->
+          <section class="screen is-detail" id="screen-appearance" data-screen="appearance" aria-label="Personalization">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Settings"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Personalization</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="icon-btn" data-action="reset-appearance" aria-label="Reset appearance"><svg class="i"><use href="#i-rotate"/></svg></button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <section class="preview-card">
+                <div class="preview-phone" id="previewPhone" aria-hidden="true">
+                  <div class="preview-status"><span id="previewTime">21:40</span><span class="preview-camera"></span><span>5G ▮</span></div>
+                  <div class="preview-banner"><span class="pb-kicker">Active profile</span><span class="pb-title"><span class="pb-word">MoonShot</span><span class="pb-beta">Beta</span></span></div>
+                  <div class="preview-body">
+                    <p class="preview-title" id="previewGreeting">Good evening,</p>
+                    <div class="preview-cards">
+                      <div class="preview-mini accent"></div>
+                      <div class="preview-mini"></div>
+                      <div class="preview-mini wide"></div>
+                    </div>
+                  </div>
+                  <div class="preview-nav">
+                    <span class="preview-tab active"><i></i>Home</span>
+                    <span class="preview-tab"><i></i>Apps</span>
+                    <span class="preview-tab"><i></i>Tweaks</span>
+                    <span class="preview-tab"><i></i>Settings</span>
+                  </div>
+                </div>
+                <span class="preview-label"><span class="dot green"></span> Live preview</span>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Theme</h2></div>
+                <div class="segmented theme-seg" id="themeSeg" role="group" aria-label="Theme">
+                  <button class="seg-btn is-active" data-theme-choice="dark" aria-pressed="true"><svg class="i"><use href="#i-moon"/></svg>Dark</button>
+                  <button class="seg-btn" data-theme-choice="light" aria-pressed="false"><svg class="i"><use href="#i-sun"/></svg>Light</button>
+                  <button class="seg-btn" data-theme-choice="system" aria-pressed="false"><svg class="i"><use href="#i-contrast"/></svg>System</button>
+                  <button class="seg-btn" data-theme-choice="black" aria-pressed="false"><svg class="i"><use href="#i-circle-fill"/></svg>Black</button>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Color engine</h2></div>
+                <div class="segmented theme-seg" id="colorEngineSeg" role="group" aria-label="Color engine">
+                  <button class="seg-btn" data-color-engine="material-you" aria-pressed="false">Material You</button>
+                  <button class="seg-btn is-active" data-color-engine="expressive" aria-pressed="true">Material Expressive</button>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Accent palette</h2><span id="paletteName">Periwinkle</span></div>
+                <div class="palette-grid" id="paletteGrid" role="group" aria-label="Accent palette">
+                  <button class="swatch is-active" data-palette="periwinkle" style="--sw:#bcc7ff" aria-pressed="true">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Periwinkle</span>
+                  </button>
+                  <button class="swatch" data-palette="mint" style="--sw:#9fe8c4" aria-pressed="false">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Mint</span>
+                  </button>
+                  <button class="swatch" data-palette="peach" style="--sw:#ffc9b8" aria-pressed="false">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Peach</span>
+                  </button>
+                  <button class="swatch" data-palette="rose" style="--sw:#ffb7c9" aria-pressed="false">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Rose</span>
+                  </button>
+                  <button class="swatch" data-palette="sky" style="--sw:#a8d8f5" aria-pressed="false">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Sky</span>
+                  </button>
+                  <button class="swatch" data-palette="gold" style="--sw:#f4d68c" aria-pressed="false">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Gold</span>
+                  </button>
+                </div>
+                <section class="slider-card slider-block" style="margin-top:14px">
+                  <div class="slider-head">
+                    <span class="slider-title">Accent intensity</span>
+                    <span class="slider-value" id="accentIntensityVal">100%</span>
+                  </div>
+                  <input id="accentIntensity" type="range" min="0" max="200" step="5" value="100" aria-label="Accent intensity">
+                  <div class="slider-ends"><span>Muted</span><span>Default</span><span>Vivid</span></div>
+                </section>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Roundness</h2><span id="cornerName">Rounded</span></div>
+                <div class="segmented" id="cornerSeg" role="group" aria-label="Roundness">
+                  <button class="seg-btn is-active" data-corner="rounded" aria-pressed="true">Rounded</button>
+                  <button class="seg-btn" data-corner="smooth" aria-pressed="false">Smooth</button>
+                  <button class="seg-btn" data-corner="soft" aria-pressed="false">Soft</button>
+                </div>
+                <section class="slider-card slider-block" style="margin-top:14px">
+                  <div class="slider-head">
+                    <span class="slider-title">Text size</span>
+                    <span class="slider-value" id="textSizeVal">100%</span>
+                  </div>
+                  <input id="textSize" type="range" min="85" max="125" step="5" value="100" aria-label="Text size">
+                  <div class="slider-ends"><span>Small</span><span>100%</span><span>Large</span></div>
+                </section>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Navigation</h2></div>
+                <div class="setting-block">
+                  <div class="setting-head"><span>Navbar corners</span></div>
+                  <section class="slider-card slider-block" style="margin-top:0">
+                    <div class="slider-head">
+                      <span class="slider-title">Corner radius</span>
+                      <span class="slider-value" id="navCornerVal">20 px</span>
+                    </div>
+                    <input id="navCorner" type="range" min="0" max="28" step="1" value="20" aria-label="Navbar corner radius">
+                    <div class="slider-ends"><span>Square</span><span>Pill</span></div>
+                  </section>
+                </div>
+                <div class="setting-block">
+                  <div class="setting-head"><span>Navbar spacing</span></div>
+                  <section class="slider-card slider-block" style="margin-top:0">
+                    <div class="slider-head">
+                      <span class="slider-title">Tab gap</span>
+                      <span class="slider-value" id="navSpacingVal">100%</span>
+                    </div>
+                    <input id="navSpacing" type="range" min="0" max="200" step="5" value="100" aria-label="Navbar spacing">
+                    <div class="slider-ends"><span>Tight</span><span>Default</span><span>Wide</span></div>
+                  </section>
+                </div>
+                <div class="setting-block">
+                  <div class="setting-head"><span>Navbar size</span></div>
+                  <section class="slider-card slider-block" style="margin-top:0">
+                    <div class="slider-head">
+                      <span class="slider-title">Icon and label scale</span>
+                      <span class="slider-value" id="navSizeVal">100%</span>
+                    </div>
+                    <input id="navSize" type="range" min="80" max="140" step="5" value="100" aria-label="Navbar size">
+                    <div class="slider-ends"><span>80%</span><span>100%</span><span>140%</span></div>
+                  </section>
+                </div>
+                <div class="setting-block">
+                  <div class="setting-head"><span>Bar style</span></div>
+                  <div class="segmented" id="navStyleSeg" role="group" aria-label="Navigation bar style">
+                    <button class="seg-btn is-active" data-nav-style="floating" aria-pressed="true"><svg class="i"><use href="#i-smartphone"/></svg>Floating</button>
+                    <button class="seg-btn" data-nav-style="docked" aria-pressed="false"><svg class="i"><use href="#i-chevron-down"/></svg>Docked</button>
+                  </div>
+                </div>
+                <div class="setting-block">
+                  <div class="setting-head"><span>Tab labels</span></div>
+                  <div class="segmented" id="tabLabelsSeg" role="group" aria-label="Tab labels">
+                    <button class="seg-btn" data-tab-labels-choice="always" aria-pressed="false">Always</button>
+                    <button class="seg-btn is-active" data-tab-labels-choice="selected" aria-pressed="true">Selected only</button>
+                    <button class="seg-btn" data-tab-labels-choice="never" aria-pressed="false">Never</button>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-palette"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Navbar vibrant colors</div>
+                      <p class="row-sub">Tint the bar with the accent color.</p>
+                    </div>
+                    <button class="switch" data-toggle="navVibrant" role="switch" aria-checked="false" aria-label="Toggle navbar vibrant colors">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Interface</h2></div>
+                <div class="group">
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-droplet"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Expressive Blur</div>
+                      <p class="row-sub">Enable interface blur effect.</p>
+                    </div>
+                    <button class="switch" data-toggle="blurEffects" role="switch" aria-checked="true" aria-label="Toggle expressive blur">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Use Scroll Animation</div>
+                      <p class="row-sub">Enable swipe animation between pages.</p>
+                    </div>
+                    <button class="switch is-on" data-toggle="scrollAnimation" role="switch" aria-checked="true" aria-label="Toggle scroll animation">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Enable Banner Image</div>
+                    </div>
+                    <button class="switch is-on" data-toggle="bannerImage" role="switch" aria-checked="true" aria-label="Toggle banner image">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+                <div class="segmented" role="group" aria-label="Banner image actions" style="margin-top:10px">
+                  <button class="seg-btn" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
+                  <button class="seg-btn" data-action="banner-default"><svg class="i"><use href="#i-rotate"/></svg>Default</button>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Adjust Gradient</h2><span id="bannerGradientVal">50%</span></div>
+                <section class="slider-card slider-block" style="margin-top:0">
+                  <div class="slider-head">
+                    <span class="slider-title">Gradient opacity</span>
+                  </div>
+                  <input id="bannerGradient" type="range" min="0" max="100" step="1" value="50" aria-label="Banner gradient opacity">
+                  <div class="slider-ends"><span>Clear</span><span>50%</span><span>Deep</span></div>
+                </section>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Banner layout</h2><span>Home</span></div>
+                <div class="group">
+                  <button class="row" data-nav="banner">
+                    <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Customize banner</span>
+                      <span class="row-sub">Drag elements, hide labels and set a photo</span>
+                    </span>
+                    <span class="row-value">Open</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <!-- ============================== BANNER STUDIO ============================== -->
+          <section class="screen is-detail" id="screen-banner" data-screen="banner" aria-label="Banner studio">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>Banner studio</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="icon-btn" data-action="banner-reset" aria-label="Reset banner layout" title="Reset layout"><svg class="i"><use href="#i-rotate"/></svg></button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <section class="control-section">
+                <div class="control-head"><h2>Home banner</h2><span>Drag to move</span></div>
+                <div class="studio-frame" id="bannerStudioPreview">
+                  <div class="studio-art" aria-hidden="true"></div>
+                  <div class="banner-photo" data-banner-photo aria-hidden="true"></div>
+                  <div class="banner-layer">
+                    <div class="banner-el" data-banner-el="kernel" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Kernel active">
+                      <span class="chip chip-glass"><svg class="i"><use href="#i-shield"/></svg>Kernel active</span>
+                    </div>
+                    <div class="banner-el" data-banner-el="alive" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Alive PID">
+                      <span class="chip chip-glass"><span class="dot green"></span>Alive · PID 3329</span>
+                    </div>
+                    <div class="banner-el" data-banner-el="word" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move MoonShot title">
+                      <span class="banner-word">MoonShot</span>
+                    </div>
+                    <div class="banner-el" data-banner-el="beta" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Beta label">
+                      <span class="banner-beta">Beta</span>
+                    </div>
+                    <div class="banner-el" data-banner-el="status" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Balanced SOT status">
+                      <span class="banner-status"><span class="dot green"></span> Balanced <span class="sep"></span> 2h 14m SOT</span>
+                    </div>
+                    <div class="banner-custom-layer" data-banner-custom-layer></div>
+                  </div>
+                </div>
+                <p class="studio-hint" id="bannerStudioHint"><svg class="i"><use href="#i-info"/></svg> Drag any element to place it freely. Arrow keys nudge, Shift moves faster.</p>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Visible elements</h2><span id="bannerVisibilityCount">5 shown</span></div>
+                <div class="group">
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <span class="row-main"><span class="row-title">Kernel active</span><span class="row-sub">Status chip</span></span>
+                    <button class="switch is-on" data-banner-toggle="kernel" role="switch" aria-checked="true" aria-label="Show Kernel active"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                    <span class="row-main"><span class="row-title">Alive · PID</span><span class="row-sub">Kernel heartbeat chip</span></span>
+                    <button class="switch is-on" data-banner-toggle="alive" role="switch" aria-checked="true" aria-label="Show Alive PID"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                    <span class="row-main"><span class="row-title">MoonShot</span><span class="row-sub">Banner title</span></span>
+                    <button class="switch is-on" data-banner-toggle="word" role="switch" aria-checked="true" aria-label="Show MoonShot title"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-star"/></svg></span>
+                    <span class="row-main"><span class="row-title">Beta</span><span class="row-sub">Build label</span></span>
+                    <button class="switch is-on" data-banner-toggle="beta" role="switch" aria-checked="true" aria-label="Show Beta label"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main"><span class="row-title">Balanced · SOT</span><span class="row-sub">Profile and screen-on time</span></span>
+                    <button class="switch is-on" data-banner-toggle="status" role="switch" aria-checked="true" aria-label="Show Balanced SOT status"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Custom text</h2><span id="bannerCustomCount">0 labels</span></div>
+                <div class="studio-add">
+                  <input id="bannerCustomInput" type="text" maxlength="32" placeholder="Type a label..." autocomplete="off" aria-label="Custom banner text">
+                  <button class="btn btn-primary" data-action="banner-text-add" aria-label="Add custom text"><svg class="i"><use href="#i-plus"/></svg>Add</button>
+                </div>
+                <div class="custom-list" id="bannerCustomList" aria-live="polite"></div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Typography</h2><span id="bannerFontCount">3 built-in</span></div>
+                <div class="type-card">
+                  <div class="type-grid">
+                    <label class="type-field">
+                      <span class="type-label">Text element</span>
+                      <span class="type-select-wrap">
+                        <select id="bannerTextTarget" aria-label="Choose banner text element"></select>
+                        <svg class="chev"><use href="#i-chevron-down"/></svg>
+                      </span>
+                    </label>
+                    <label class="type-field">
+                      <span class="type-label">Font</span>
+                      <span class="type-select-wrap">
+                        <select id="bannerFontSelect" aria-label="Choose font for selected banner text"></select>
+                        <svg class="chev"><use href="#i-chevron-down"/></svg>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="type-actions">
+                    <button class="btn btn-ghost" data-action="banner-font-add" title="TTF, OTF, WOFF or WOFF2 · max 5 MB"><svg class="i"><use href="#i-plus"/></svg>Add font</button>
+                    <button class="text-btn" data-action="banner-type-reset">Reset text</button>
+                  </div>
+                  <div class="slider-card type-size">
+                    <div class="slider-head">
+                      <span class="slider-title">Text size</span>
+                      <span class="slider-value" id="bannerTextSizeVal">100%</span>
+                    </div>
+                    <input id="bannerTextSize" type="range" min="60" max="180" step="5" value="100" aria-label="Selected banner text size">
+                    <div class="slider-ends"><span>Smaller</span><span>Larger</span></div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Background</h2><span id="bannerPhotoValue">Default art</span></div>
+                <div class="group">
+                  <button class="row" data-action="banner-theme-picker" aria-expanded="false" aria-controls="bannerThemeChoices">
+                    <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Banner theme</span>
+                      <span class="row-sub" id="bannerThemeSub">Following your local clock.</span>
+                    </span>
+                    <span class="row-value accent" id="bannerThemeValue">Night</span>
+                    <svg class="chev"><use href="#i-chevron-down"/></svg>
+                  </button>
+                  <div class="theme-panel" id="bannerThemeChoices" hidden role="group" aria-label="Choose a banner theme">
+                    <button class="theme-choice" data-banner-theme-choice="morning" aria-pressed="false">
+                      <span class="theme-swatch" data-theme-swatch="morning"></span>
+                      <span class="theme-choice-copy"><strong>Morning</strong><span>05 – 11</span></span>
+                      <svg class="i theme-check"><use href="#i-check"/></svg>
+                    </button>
+                    <button class="theme-choice" data-banner-theme-choice="afternoon" aria-pressed="false">
+                      <span class="theme-swatch" data-theme-swatch="afternoon"></span>
+                      <span class="theme-choice-copy"><strong>Afternoon</strong><span>12 – 16</span></span>
+                      <svg class="i theme-check"><use href="#i-check"/></svg>
+                    </button>
+                    <button class="theme-choice" data-banner-theme-choice="evening" aria-pressed="false">
+                      <span class="theme-swatch" data-theme-swatch="evening"></span>
+                      <span class="theme-choice-copy"><strong>Evening</strong><span>17 – 20</span></span>
+                      <svg class="i theme-check"><use href="#i-check"/></svg>
+                    </button>
+                    <button class="theme-choice" data-banner-theme-choice="night" aria-pressed="false">
+                      <span class="theme-swatch" data-theme-swatch="night"></span>
+                      <span class="theme-choice-copy"><strong>Night</strong><span>21 – 04</span></span>
+                      <svg class="i theme-check"><use href="#i-check"/></svg>
+                    </button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Follow time of day</span>
+                      <span class="row-sub" id="bannerFollowSub">On. The banner follows morning, afternoon, evening, and night.</span>
+                    </span>
+                    <button class="switch is-on" data-banner-follow role="switch" aria-checked="true" aria-label="Follow time of day"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Banner photo</span>
+                      <span class="row-sub" id="bannerPhotoSub">Using the default MoonShot artwork.</span>
+                    </span>
+                  </div>
+                </div>
+                <div class="segmented" role="group" aria-label="Banner photo actions" style="margin-top:10px">
+                  <button class="seg-btn" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
+                  <button class="seg-btn" data-action="banner-default"><svg class="i"><use href="#i-rotate"/></svg>Default</button>
+                </div>
+              </section>
+
+              <button class="btn btn-ghost btn-block" data-action="banner-reset"><svg class="i"><use href="#i-rotate"/></svg>Reset layout</button>
+            </div>
+          </section>
+
+          <!-- ============================== STELLAR ARCHIVE ============================== -->
+          <section class="screen is-detail" id="screen-archive" data-screen="archive" aria-label="Stellar Archive">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to About"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <p class="eyebrow"><span class="eyebrow-dot"></span> Extras</p>
+                <h1>Stellar Archive</h1>
+              </div>
+              <div class="detail-actions">
+                <span class="chip chip-accent" id="archiveCount">0/6</span>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <p class="page-intro">Some things are found, not installed. Six secrets live in the app; twenty-six more wait on the shelf.</p>
+
+              <div class="archive-meter">
+                <div class="archive-meter-copy">
+                  <span id="archiveMeterLabel">0 of 6 found</span>
+                  <span id="archiveMeterPct">0%</span>
+                </div>
+                <div class="archive-meter-track" role="progressbar" aria-labelledby="archiveMeterLabel" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="archiveMeter">
+                  <span id="archiveMeterFill"></span>
+                </div>
+              </div>
+
+              <div class="section-head"><h2>Live secrets</h2><span class="section-note" id="archiveLiveNote">0 / 6</span></div>
+              <div class="archive-grid" id="archiveLiveGrid"></div>
+
+              <div class="section-head"><h2>Concept shelf</h2><span class="section-note">26 ideas</span></div>
+              <p class="archive-note">Concept previews are demos. They do not change any setting or add a live trigger.</p>
+              <div class="archive-grid" id="archiveConceptGrid"></div>
+
+              <div class="section-head"><h2>Archive tools</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-sparkles"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Demo mode</span>
+                    <span class="row-sub">Reveal preview buttons for the concept shelf.</span>
+                  </span>
+                  <button class="switch" id="archiveDemoSwitch" data-egg-demo role="switch" aria-checked="false" aria-label="Toggle demo mode">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row danger" id="archiveResetRow" data-action="egg-reset" hidden>
+                  <span class="row-icon"><svg class="i"><use href="#i-rotate"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Reset progress</span>
+                    <span class="row-sub">Hide found secrets again. The archive stays unlocked.</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <p class="archive-foot">Progress lives in this session only. Nothing here changes device settings.</p>
+            </div>
+          </section>
+
+          <!-- ============================== ABOUT ============================== -->
+          <section class="screen is-detail" id="screen-about" data-screen="about" aria-label="About Stellarium">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Settings"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>About</h1>
+              </div>
+              <div class="detail-actions">
+                <button class="icon-btn" data-action="guide" aria-label="Open field guide"><svg class="i"><use href="#i-book"/></svg></button>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <section class="about-hero">
+                <button class="about-avatar" type="button" data-egg="stella-tickle" aria-label="Stella mascot"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></button>
+                <h2 class="about-name">Stellarium</h2>
+                <button class="about-version" type="button" data-egg="stellar-archive">Version 5.7.1 (2847-10c5fd3c-MoonShot-Beta)</button>
+                <p class="about-secret" id="aboutSecret" hidden>made with moonlight</p>
+                <div class="about-actions">
+                  <button class="btn btn-primary" data-action="social" data-social="Telegram"><svg class="i"><use href="#i-telegram"/></svg>Support Group</button>
+                  <button class="btn btn-ghost" data-action="update"><svg class="i"><use href="#i-telegram"/></svg>Update channel</button>
+                </div>
+              </section>
+
+              <div class="section-head"><h2>Open Source</h2></div>
+              <div class="group">
+                <button class="row" data-action="licenses">
+                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Licenses</span>
+                    <span class="row-sub">Apache License, Version 2.0</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="libraries">
+                  <span class="row-icon"><svg class="i"><use href="#i-book"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Open Source Libraries</span>
+                    <span class="row-sub">All third-party libraries used by this app</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="social" data-social="GitHub">
+                  <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Source Code</span>
+                    <span class="row-sub">View source code on GitHub</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head" id="archiveSectionHead" hidden><h2>Extras</h2></div>
+              <div class="group" id="archiveRowGroup" hidden>
+                <button class="row" data-nav="archive">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-sparkles"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Stellar Archive</span>
+                    <span class="row-sub">Secrets found, and the ones still out there.</span>
+                  </span>
+                  <span class="row-value accent" id="archiveNavCount">0/6</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Maintainer</h2></div>
+              <section class="maint-card">
+                <span class="avatar sm"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+                <div class="maint-main">
+                  <div class="maint-name">Rina Aoyama</div>
+                  <div class="maint-role">Design &amp; front-end</div>
+                </div>
+                <div class="socials">
+                  <button class="social-btn" data-action="social" data-social="GitHub" aria-label="GitHub"><svg class="i"><use href="#i-github"/></svg></button>
+                  <button class="social-btn" data-action="social" data-social="Telegram" aria-label="Telegram"><svg class="i"><use href="#i-telegram"/></svg></button>
+                  <button class="social-btn" data-action="social" data-social="X" aria-label="X"><svg class="i"><use href="#i-x"/></svg></button>
+                </div>
+              </section>
+
+              <div class="section-head"><h2>With thanks</h2></div>
+              <div class="group">
+                <div class="collab-row">
+                  <span class="avatar-letter">KP</span>
+                  <div class="collab-main"><div class="collab-name">Kernel profiles</div><div class="collab-role">@lumen · 46 presets</div></div>
+                </div>
+                <div class="collab-row">
+                  <span class="avatar-letter green">QA</span>
+                  <div class="collab-main"><div class="collab-name">QA &amp; testing</div><div class="collab-role">@kite · 9 devices</div></div>
+                </div>
+                <div class="collab-row">
+                  <span class="avatar-letter" style="background:linear-gradient(145deg,#ffc9b8,#b97b68);color:#3a1a10">DC</span>
+                  <div class="collab-main"><div class="collab-name">Documentation</div><div class="collab-role">@mori</div></div>
+                </div>
+              </div>
+
+              <p class="about-foot">INDEPENDENT UI CONCEPT · NOT AN OFFICIAL <b>MOONSHOT</b> RELEASE</p>
+            </div>
+          </section>
+
+          <!-- ============================== BOTTOM TABS ============================== -->
+          <nav class="tabbar" id="tabbar" aria-label="Primary navigation">
+            <button class="tab-item is-active" data-tab="home" aria-current="page">
+              <svg class="i tab-icon"><use href="#i-home"/></svg><span class="tab-label">Home</span>
+            </button>
+            <button class="tab-item" data-tab="apps">
+              <svg class="i tab-icon"><use href="#i-apps"/></svg><span class="tab-label">Apps</span>
+            </button>
+            <button class="tab-item" data-tab="tweaks">
+              <svg class="i tab-icon"><use href="#i-sliders"/></svg><span class="tab-label">Tweaks</span>
+            </button>
+            <button class="tab-item" data-tab="more">
+              <svg class="i tab-icon"><use href="#i-more"/></svg><span class="tab-label">Settings</span>
+            </button>
+          </nav>
+
+          <!-- ============================== OVERLAYS ============================== -->
+          <div class="overlay-layer" id="sheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="sheet"></div>
+            <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-describedby="sheetSubtitle">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <h2 class="sheet-title" id="sheetTitle">Choose an option</h2>
+                  <p class="sheet-sub" id="sheetSubtitle"></p>
+                </div>
+                <button class="icon-btn sm" data-close="sheet" aria-label="Close options"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="sheet-options" id="sheetOptions" role="group" aria-label="Options"></div>
+              <p class="sheet-foot" id="sheetFoot">Choosing an option applies it immediately.</p>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="bannerMenuLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="banner-menu"></div>
+            <div class="sheet banner-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="bannerMenuTitle" aria-describedby="bannerMenuSub">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <h2 class="sheet-title" id="bannerMenuTitle">Home banner</h2>
+                  <p class="sheet-sub" id="bannerMenuSub">MoonShot active profile</p>
+                </div>
+                <button class="icon-btn sm" data-close="banner-menu" aria-label="Close banner menu"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="banner-menu-actions">
+                <button class="banner-menu-btn" data-action="banner-menu-change">
+                  <span class="banner-menu-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                  <span class="banner-menu-copy">
+                    <span class="banner-menu-title">Change banner</span>
+                    <span class="banner-menu-sub">Pick a photo from your gallery.</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="banner-menu-btn" data-action="banner-menu-edit">
+                  <span class="banner-menu-icon"><svg class="i"><use href="#i-palette"/></svg></span>
+                  <span class="banner-menu-copy">
+                    <span class="banner-menu-title">Edit / Customize banner</span>
+                    <span class="banner-menu-sub">Theme, labels, fonts, and layout.</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+              <p class="sheet-foot">Changes apply instantly. Tap the banner once to reopen this menu.</p>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="eggSheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="egg-sheet"></div>
+            <div class="sheet egg-sheet" role="dialog" aria-modal="true" aria-labelledby="eggSheetTitle" aria-describedby="eggSheetBody">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow" id="eggSheetKicker">Stellar Archive</p>
+                  <h2 class="sheet-title" id="eggSheetTitle">Preview</h2>
+                  <p class="sheet-sub" id="eggSheetSub">Demo · not wired</p>
+                </div>
+                <button class="icon-btn sm" data-close="egg-sheet" aria-label="Close preview"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="egg-stage" id="eggStage" data-visual="stars" aria-hidden="true">
+                <span class="egg-stage-glow"></span>
+                <span class="egg-stage-icon"><svg class="i"><use href="#i-star" id="eggStageIcon"/></svg></span>
+                <span class="egg-stage-star s1"></span>
+                <span class="egg-stage-star s2"></span>
+                <span class="egg-stage-star s3"></span>
+                <span class="egg-stage-star s4"></span>
+                <span class="egg-stage-star s5"></span>
+                <span class="egg-stage-star s6"></span>
+                <span class="egg-stage-streak"></span>
+              </div>
+              <p class="egg-sheet-body" id="eggSheetBody"></p>
+              <div class="egg-sheet-meta" id="eggSheetMeta"></div>
+              <div class="egg-sheet-actions">
+                <button class="btn btn-ghost" data-close="egg-sheet">Close</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="powerLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="power"></div>
+            <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="powerTitle" aria-describedby="powerSubtitle">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <h2 class="sheet-title" id="powerTitle">Power menu</h2>
+                  <p class="sheet-sub" id="powerSubtitle">Restart Android or boot into a lower-level mode.</p>
+                </div>
+                <button class="icon-btn sm" data-close="power" aria-label="Close power menu"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="group power-group">
+                <button class="row" data-power="reboot">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-refresh"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Reboot</span>
+                    <span class="row-sub">Restart Android normally</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="recovery">
+                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Recovery mode</span>
+                    <span class="row-sub">Boot into the recovery environment</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="bootloader">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Bootloader</span>
+                    <span class="row-sub">Fastboot and firmware flashing</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="download">
+                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Download mode</span>
+                    <span class="row-sub">Firmware restore and flashing</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="edl">
+                  <span class="row-icon"><svg class="i"><use href="#i-link"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">EDL mode</span>
+                    <span class="row-sub">Emergency download over USB</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay-layer modal-layer" id="modalLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="modal"></div>
+            <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+              <div class="modal-icon" id="modalIcon"><svg class="i"><use href="#i-info"/></svg></div>
+              <h2 id="modalTitle">Title</h2>
+              <p id="modalBody">Body</p>
+              <input class="modal-input" id="modalInput" type="text" hidden maxlength="24" autocomplete="off" spellcheck="false" aria-label="Value">
+              <ul class="modal-list" id="modalList" hidden></ul>
+              <div class="modal-actions">
+                <button class="btn btn-ghost" id="modalCancel">Cancel</button>
+                <button class="btn btn-danger" id="modalConfirm">Confirm</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay-layer search-layer" id="searchLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="search"></div>
+            <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search Stellarium">
+              <div class="search-field">
+                <svg class="i"><use href="#i-search"/></svg>
+                <input id="globalSearch" type="search" placeholder="Search apps, screens, settings" autocomplete="off" spellcheck="false" aria-label="Search Stellarium">
+                <button class="search-esc" data-close="search" aria-label="Close search">Esc</button>
+              </div>
+              <div class="search-results" id="searchResults"></div>
+              <div class="search-foot">Enter to open · Esc to close</div>
+            </div>
+          </div>
+
+          <input type="file" id="bannerFileInput" accept="image/*" hidden aria-label="Select banner image">
+          <input type="file" id="bannerFontInput" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden aria-label="Add a custom banner font">
+
+          <div class="toast" id="toast" role="status" aria-live="polite">
+            <svg class="i"><use href="#i-check" id="toastIcon"/></svg>
+            <span id="toastText"></span>
+          </div>
+
+        </div><!-- /app -->
+      </div><!-- /device-screen -->
+    </div><!-- /device -->
+  </div><!-- /device-space -->
+  <p class="stage-caption"><b>Stellarium</b> · prototype</p>
+</main>
+
+</body>
+</html>

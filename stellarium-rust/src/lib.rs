@@ -1,0 +1,1183 @@
+mod banner;
+mod choices;
+mod data;
+mod dom;
+mod eggs;
+mod modals;
+mod render;
+mod search;
+mod state;
+
+use std::cell::RefCell;
+
+use gloo_timers::callback::{Interval, Timeout};
+use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
+use web_sys::{
+    Element, Event, HtmlElement, HtmlInputElement, HtmlSelectElement, KeyboardEvent, PointerEvent,
+};
+
+use state::App;
+
+thread_local! {
+    static APP: RefCell<App> = RefCell::new(App::new());
+}
+
+pub fn with_app<R>(f: impl FnOnce(&App) -> R) -> R {
+    APP.with(|cell| f(&cell.borrow()))
+}
+
+pub fn with_app_mut<R>(f: impl FnOnce(&mut App) -> R) -> R {
+    APP.with(|cell| f(&mut cell.borrow_mut()))
+}
+
+#[wasm_bindgen(start)]
+pub fn start() -> Result<(), JsValue> {
+    console_error_panic_hook::set_once();
+    let document = web_sys::window()
+        .ok_or_else(|| JsValue::from_str("no window"))?
+        .document()
+        .ok_or_else(|| JsValue::from_str("no document"))?;
+    if let Some(root) = document.document_element() {
+        let _ = root.class_list().add_1("rust-ready");
+    }
+    with_app_mut(|app| app.boot());
+    Ok(())
+}
+
+impl App {
+    pub fn boot(&mut self) {
+        self.inject_search_buttons();
+        self.init_banner_studio();
+        self.render_everything();
+        self.update_update_card();
+        self.update_egg_badges();
+        self.update_clock();
+        self.update_uptime();
+        self.fit_stage();
+        self.go("home");
+
+        self.wire_events();
+
+        let clock = Interval::new(30_000, || {
+            with_app_mut(|app| app.update_clock());
+        });
+        clock.forget();
+        let uptime = Interval::new(1_000, || {
+            with_app_mut(|app| app.update_uptime());
+        });
+        uptime.forget();
+        self.schedule_banner_whisper(8_000);
+    }
+
+    fn wire_events(&self) {
+        dom::on_document("click", |event| {
+            with_app_mut(|app| app.handle_click(&event));
+        });
+        dom::on_document("pointerdown", |event| {
+            if let Some(pointer) = event.dyn_ref::<PointerEvent>() {
+                with_app_mut(|app| app.handle_pointerdown(pointer));
+            }
+        });
+        dom::on_document("pointermove", |event| {
+            if let Some(pointer) = event.dyn_ref::<PointerEvent>() {
+                with_app_mut(|app| app.handle_pointermove(pointer));
+            }
+        });
+        dom::on_document("pointerup", |_event| {
+            with_app_mut(|app| app.handle_pointerup());
+        });
+        dom::on_document("pointercancel", |_event| {
+            with_app_mut(|app| app.handle_pointerup());
+        });
+        dom::on_document("input", |event| {
+            if let Some(input) = event
+                .target()
+                .and_then(|target| target.dyn_into::<HtmlInputElement>().ok())
+            {
+                with_app_mut(|app| app.handle_input(&input));
+            }
+        });
+        dom::on_document("change", |event| {
+            let Some(target) = event.target() else {
+                return;
+            };
+            if let Some(input) = target.dyn_ref::<HtmlInputElement>() {
+                with_app_mut(|app| app.handle_change(input));
+            } else if let Some(select) = target.dyn_ref::<HtmlSelectElement>() {
+                with_app_mut(|app| app.handle_select_change(select));
+            }
+        });
+        dom::on_document("keydown", |event| {
+            if let Some(keyboard) = event.dyn_ref::<KeyboardEvent>() {
+                with_app_mut(|app| app.handle_keydown(keyboard));
+            }
+        });
+        dom::on_window("resize", |_event| {
+            with_app_mut(|app| app.fit_stage());
+        });
+    }
+
+    fn handle_click(&mut self, event: &Event) {
+        let Some(target) = dom::target_element(event) else {
+            return;
+        };
+
+        if let Some(egg_target) = dom::closest(&target, "[data-egg]") {
+            let id = dom::get_attr_el(&egg_target, "data-egg").unwrap_or_default();
+            self.handle_egg_tap(&id, &egg_target);
+            return;
+        }
+        if let Some(preview) = dom::closest(&target, "[data-egg-preview]") {
+            let id = dom::get_attr_el(&preview, "data-egg-preview").unwrap_or_default();
+            self.open_egg_preview(&id);
+            return;
+        }
+        if dom::closest(&target, "[data-egg-result]").is_some() {
+            self.open_observatory();
+            return;
+        }
+        if dom::closest(&target, "[data-egg-demo]").is_some() {
+            self.toggle_archive_demo(None);
+            return;
+        }
+        if let Some(hit) = dom::closest(&target, "[data-search-index]") {
+            if let Some(raw) = dom::get_attr_el(&hit, "data-search-index") {
+                if let Ok(index) = raw.parse::<usize>() {
+                    self.open_search_entry(index);
+                }
+            }
+            return;
+        }
+        if let Some(chip) = dom::closest(&target, "[data-filter]") {
+            self.filter = dom::get_attr_el(&chip, "data-filter").unwrap_or_else(|| "all".into());
+            self.render_apps();
+            return;
+        }
+        if let Some(tab) = dom::closest(&target, "[data-tab]") {
+            let screen = dom::get_attr_el(&tab, "data-tab").unwrap_or_else(|| "home".into());
+            self.go(&screen);
+            return;
+        }
+        if let Some(app_row) = dom::closest(&target, "[data-app]") {
+            let id = dom::get_attr_el(&app_row, "data-app").unwrap_or_default();
+            self.open_app(&id);
+            return;
+        }
+        if dom::closest(&target, "[data-back]").is_some() {
+            self.go_back();
+            return;
+        }
+        if let Some(nav) = dom::closest(&target, "[data-nav]") {
+            let screen = dom::get_attr_el(&nav, "data-nav").unwrap_or_else(|| "home".into());
+            self.go(&screen);
+            return;
+        }
+        if let Some(rail) = dom::closest(&target, "[data-rail]") {
+            let screen = dom::get_attr_el(&rail, "data-rail").unwrap_or_else(|| "home".into());
+            self.go_rail(&screen);
+            return;
+        }
+        if let Some(choice) = dom::closest(&target, "[data-choice]") {
+            let key = dom::get_attr_el(&choice, "data-choice").unwrap_or_default();
+            self.open_choice(&key);
+            return;
+        }
+        if let Some(choice) = dom::closest(&target, "[data-banner-theme-choice]") {
+            let theme = dom::get_attr_el(&choice, "data-banner-theme-choice").unwrap_or_default();
+            self.choose_banner_theme(&theme);
+            return;
+        }
+        if dom::closest(&target, "[data-banner-follow]").is_some() {
+            self.set_banner_follow(!self.banner_follows_clock());
+            return;
+        }
+        if let Some(toggle) = dom::closest(&target, "[data-banner-toggle]") {
+            let key = dom::get_attr_el(&toggle, "data-banner-toggle").unwrap_or_default();
+            self.toggle_banner_element(&key);
+            return;
+        }
+        if let Some(delete) = dom::closest(&target, "[data-banner-text-delete]") {
+            let id = dom::get_attr_el(&delete, "data-banner-text-delete").unwrap_or_default();
+            self.remove_banner_custom_text(&id);
+            return;
+        }
+        if let Some(toggle) = dom::closest(&target, "[data-toggle]") {
+            let key = dom::get_attr_el(&toggle, "data-toggle").unwrap_or_default();
+            self.toggle_switch(&key);
+            return;
+        }
+        if let Some(power) = dom::closest(&target, "[data-power]") {
+            let key = dom::get_attr_el(&power, "data-power").unwrap_or_default();
+            self.close_power_menu();
+            let (toast, icon) = match key.as_str() {
+                "reboot" => ("Reboot requested · prototype only", "power"),
+                "recovery" => ("Booting into recovery · prototype only", "refresh"),
+                "bootloader" => ("Booting into bootloader · prototype only", "wrench"),
+                "download" => ("Switching to download mode · prototype only", "download"),
+                "edl" => ("Entering EDL mode · prototype only", "link"),
+                _ => ("", "check"),
+            };
+            if !toast.is_empty() {
+                self.toast(toast, icon);
+            }
+            return;
+        }
+        if let Some(close) = dom::closest(&target, "[data-close]") {
+            let kind = dom::get_attr_el(&close, "data-close").unwrap_or_default();
+            match kind.as_str() {
+                "sheet" => self.close_sheet(),
+                "modal" => self.close_modal(),
+                "power" => self.close_power_menu(),
+                "search" => self.close_search(),
+                "banner-menu" => self.close_banner_menu(),
+                "egg-sheet" => self.close_egg_sheet(),
+                _ => {}
+            }
+            return;
+        }
+        if dom::closest(&target, "#modalConfirm").is_some() {
+            self.confirm_modal();
+            return;
+        }
+        if dom::closest(&target, "#modalCancel").is_some() {
+            self.close_modal();
+            return;
+        }
+        if dom::closest(&target, "#sortBtn").is_some() {
+            self.open_choice("sort");
+            return;
+        }
+        if let Some(option) = dom::closest(&target, "[data-sheet-value]") {
+            let value = dom::get_attr_el(&option, "data-sheet-value").unwrap_or_default();
+            self.apply_sheet_choice(&value);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-color-preset]") {
+            let preset = dom::get_attr_el(&button, "data-color-preset").unwrap_or_default();
+            self.apply_color_preset(&preset);
+            self.toast(&format!("{preset} color scheme"), "palette");
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-color-engine]") {
+            let engine = dom::get_attr_el(&button, "data-color-engine").unwrap_or_default();
+            self.set_color_engine(&engine);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-theme-choice]") {
+            let theme = dom::get_attr_el(&button, "data-theme-choice").unwrap_or_default();
+            self.appearance.theme = theme.clone();
+            self.apply_appearance();
+            self.toast(
+                &format!("{} theme", data::theme_label(&theme)),
+                if theme == "light" { "sun" } else { "moon" },
+            );
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-palette]") {
+            let palette_key = dom::get_attr_el(&button, "data-palette").unwrap_or_default();
+            self.appearance.palette = palette_key.clone();
+            self.apply_appearance();
+            self.toast(
+                &format!("{} accent", data::palette(&palette_key).name),
+                "palette",
+            );
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-corner]") {
+            let corners = dom::get_attr_el(&button, "data-corner").unwrap_or_default();
+            self.appearance.corners = corners.clone();
+            self.apply_appearance();
+            self.toast(
+                &format!("{} corners", data::corner_label(&corners)),
+                "smartphone",
+            );
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-nav-style]") {
+            let style = dom::get_attr_el(&button, "data-nav-style").unwrap_or_default();
+            self.appearance.nav_style = style.clone();
+            self.apply_appearance();
+            self.toast(&format!("Navigation bar {style}"), "smartphone");
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-tab-labels-choice]") {
+            let labels = dom::get_attr_el(&button, "data-tab-labels-choice").unwrap_or_default();
+            self.appearance.tab_labels = labels.clone();
+            self.apply_appearance();
+            self.toast(&format!("Tab labels · {labels}"), "apps");
+            return;
+        }
+
+        let Some(action_el) = dom::closest(&target, "[data-action]") else {
+            return;
+        };
+        let action = dom::get_attr_el(&action_el, "data-action").unwrap_or_default();
+        match action.as_str() {
+            "power" => self.open_power_menu(),
+            "update" => self.show_update_modal(),
+            "rescan" => {
+                self.render_apps();
+                self.toast(
+                    &format!("Rescan complete · {} profiles found", self.apps.len()),
+                    "refresh",
+                );
+            }
+            "guide" => self.show_guide(),
+            "profile" => self.show_profile(),
+            "edit-name" => self.prompt_display_name(),
+            "device-info" => self.show_device_info(),
+            "changelog" => self.show_changelog(),
+            "licenses" => self.show_licenses(),
+            "libraries" => self.show_libraries(),
+            "backup" => self.toast("Profiles exported to Stellarium/backups", "cloud"),
+            "clear-cache" => self.confirm_clear_cache(),
+            "reset-all" => self.confirm_reset_all(),
+            "preset" => self.confirm_preset(),
+            "uninstall-app" => self.confirm_uninstall(),
+            "app-more" => self.show_app_info(),
+            "reset-tweaks" => self.confirm_reset_tweaks(),
+            "reset-advanced" => self.confirm_reset_advanced(),
+            "reset-appearance" => self.confirm_reset_appearance(),
+            "reset-fpsgo" => self.reset_fpsgo(),
+            "reset-governor" => self.reset_governor(),
+            "reset-preferences" => self.reset_preferences(),
+            "reset-color" => self.reset_color(),
+            "bypass-check" => self.toast("Charger and kernel checks passed · demo", "shield"),
+            "banner-select" => self.pick_banner_photo(),
+            "banner-default" => self.use_default_banner(),
+            "banner-reset" => self.reset_banner_layout(),
+            "banner-text-add" => self.add_banner_custom_text(),
+            "banner-menu" => {
+                if self.suppress_banner_menu_once {
+                    self.suppress_banner_menu_once = false;
+                } else {
+                    self.open_banner_menu();
+                }
+            }
+            "egg-reset" => self.confirm_egg_reset(),
+            "banner-menu-change" => {
+                self.close_banner_menu();
+                self.pick_banner_photo();
+            }
+            "banner-menu-edit" => {
+                self.close_banner_menu();
+                self.go("banner");
+            }
+            "banner-theme-picker" => self.toggle_banner_theme_panel(),
+            "banner-font-add" => self.pick_banner_font(),
+            "banner-type-reset" => {
+                let key = self.banner_type_target();
+                self.reset_banner_text_style(&key);
+            }
+            "clear-background" => self.toast("Background apps cleared · prototype only", "trash"),
+            "trim-now" => self.toast("Filesystem trim queued · prototype only", "check"),
+            "restart-service" => self.toast("Stellarium service restarted · demo", "refresh"),
+            "save-log" => self.toast("Debug log exported · demo", "download"),
+            "experimental" => self.go("experimental"),
+            "search" => self.open_search(),
+            "enter-game-space" => self.toast("Opening Game Space · prototype only", "external"),
+            "share" => self.share_app(),
+            "social" => {
+                let social = dom::get_attr_el(&action_el, "data-social").unwrap_or_else(|| "link".into());
+                self.toast(&format!("Opening {social} · demo only"), "external");
+            }
+            _ => {}
+        }
+    }
+
+    fn handle_pointerdown(&mut self, event: &PointerEvent) {
+        self.start_banner_drag(event);
+        self.start_egg_press(event);
+    }
+
+    fn handle_pointermove(&mut self, event: &PointerEvent) {
+        self.move_banner_drag(event);
+        self.move_egg_press(event);
+    }
+
+    fn handle_pointerup(&mut self) {
+        self.end_banner_drag();
+        self.end_egg_press();
+    }
+
+    fn handle_input(&mut self, input: &HtmlInputElement) {
+        let id = input.id();
+        match id.as_str() {
+            "appSearch" => self.render_apps(),
+            "globalSearch" => self.render_search(),
+            "resSlider" => {
+                if let Some(app) = self.current_app_mut() {
+                    app.res = input.value().parse().unwrap_or(100.0);
+                    let res = app.res;
+                    dom::set_text("#resValue", &format!("{res}%"));
+                    dom::set_text(
+                        "#resHelp",
+                        if res == 100.0 {
+                            "Native 1080p".to_string()
+                        } else {
+                            format!(
+                                "Renders at {} × {}",
+                                (1080.0 * res / 100.0).round(),
+                                (2460.0 * res / 100.0).round()
+                            )
+                        }
+                        .as_str(),
+                    );
+                }
+                dom::paint_range(input);
+            }
+            "fpsSlider" => {
+                if let Some(app) = self.current_app_mut() {
+                    app.fps = input.value().parse().unwrap_or(60.0);
+                    dom::set_text("#fpsValue", &format!("{} fps", app.fps));
+                }
+                dom::paint_range(input);
+            }
+            "govOffset" => {
+                let value = input.value().parse().unwrap_or(100.0);
+                self.parity
+                    .governor
+                    .insert("offset".into(), value.to_string());
+                self.render_governor();
+            }
+            "bypassThreshold" => {
+                let limit: f64 = input.value().parse().unwrap_or(20.0);
+                self.parity.bypass.threshold = limit.min(self.parity.bypass.cutoff - 5.0);
+                self.render_bypass();
+            }
+            "cutOffLevel" => {
+                let limit: f64 = input.value().parse().unwrap_or(80.0);
+                self.parity.bypass.cutoff = limit.max(self.parity.bypass.threshold + 5.0);
+                self.render_bypass();
+            }
+            "guardTemp" => {
+                self.parity.guard_temp = input.value().parse().unwrap_or(45.0);
+                self.render_guard_controls();
+            }
+            "guardBattery" => {
+                self.parity.guard_battery = input.value().parse().unwrap_or(15.0);
+                self.render_guard_controls();
+            }
+            "boostDuration" => {
+                self.parity.boost_duration = input.value().parse().unwrap_or(25.0);
+                self.render_guard_controls();
+            }
+            "colorR" => self.set_color_channel("red", input.value().parse().unwrap_or(1000.0)),
+            "colorG" => self.set_color_channel("green", input.value().parse().unwrap_or(1000.0)),
+            "colorB" => self.set_color_channel("blue", input.value().parse().unwrap_or(1000.0)),
+            "colorSat" => {
+                self.set_color_channel("saturation", input.value().parse().unwrap_or(1000.0))
+            }
+            "swappinessSlider" => {
+                self.advanced.swappiness = input.value().parse().unwrap_or(60.0);
+                self.render_advanced();
+            }
+            "navCorner" => {
+                self.appearance.nav_radius = input.value().parse().unwrap_or(20.0);
+                self.apply_appearance();
+            }
+            "navSpacing" => {
+                self.appearance.nav_spacing = input.value().parse().unwrap_or(100.0);
+                self.apply_appearance();
+            }
+            "navSize" => {
+                self.appearance.nav_size = input.value().parse().unwrap_or(100.0);
+                self.apply_appearance();
+            }
+            "accentIntensity" => {
+                self.appearance.accent_intensity = input.value().parse().unwrap_or(100.0);
+                self.apply_appearance();
+            }
+            "textSize" => {
+                self.appearance.text_size = input.value().parse().unwrap_or(100.0);
+                self.apply_appearance();
+            }
+            "bannerGradient" => {
+                self.appearance.gradient = input.value().parse().unwrap_or(50.0);
+                self.apply_appearance();
+            }
+            "bannerTextSize" => {
+                let key = self.banner_type_target();
+                let size = input.value().parse().unwrap_or(100.0);
+                self.set_banner_text_style(&key, None, Some(size));
+            }
+            "bannerCustomInput" => self.sync_banner_composer(),
+            _ => {}
+        }
+    }
+
+    fn handle_change(&mut self, input: &HtmlInputElement) {
+        match input.id().as_str() {
+            "resSlider" | "fpsSlider" => self.render_apps(),
+            "bannerTextSize" => {
+                let key = self.banner_type_target();
+                let size = self.banner_text_style(&key).size;
+                self.toast(&format!("Text size · {size}%"), "sliders");
+            }
+            "bannerTextTarget" => self.sync_banner_type_controls(),
+            "bannerFontSelect" => {
+                let value = input.value();
+                self.apply_banner_font_choice(&value);
+            }
+            "bannerFileInput" => self.handle_banner_file_input(),
+            "bannerFontInput" => self.handle_banner_font_input(),
+            _ => {}
+        }
+    }
+
+    fn handle_select_change(&mut self, select: &HtmlSelectElement) {
+        match select.id().as_str() {
+            "bannerFontSelect" => {
+                let value = select.value();
+                self.apply_banner_font_choice(&value);
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_banner_font_choice(&mut self, value: &str) {
+        let key = self.banner_type_target();
+        self.set_banner_text_style(&key, Some(value.to_string()), None);
+        let label = if let Some(id) = value.strip_prefix("font:") {
+            self.appearance
+                .banner_fonts
+                .iter()
+                .find(|font| font.id == id)
+                .map(|font| font.name.clone())
+                .unwrap_or_else(|| "Custom font".into())
+        } else {
+            match value {
+                "sans" => "Google Sans".to_string(),
+                "serif" => "Instrument Serif".to_string(),
+                "mono" => "JetBrains Mono".to_string(),
+                _ => "Default".to_string(),
+            }
+        };
+        self.toast(&format!("Font · {label}"), "file-lines");
+    }
+
+    fn handle_keydown(&mut self, event: &KeyboardEvent) {
+        let key = event.key();
+        let modal_open = self.layer_open("modalLayer");
+        let sheet_open = self.layer_open("sheetLayer");
+        let power_open = self.layer_open("powerLayer");
+        let search_open = self.layer_open("searchLayer");
+        let banner_menu_open = self.layer_open("bannerMenuLayer");
+        let egg_open = self.layer_open("eggSheetLayer");
+
+        if (event.ctrl_key() || event.meta_key()) && key.eq_ignore_ascii_case("k")
+            && !modal_open && !sheet_open && !power_open && !banner_menu_open && !egg_open
+        {
+            event.prevent_default();
+            if search_open {
+                self.close_search();
+            } else {
+                self.open_search();
+            }
+            return;
+        }
+
+        if key == "Escape" {
+            if search_open {
+                event.prevent_default();
+                self.close_search();
+                return;
+            }
+            if modal_open {
+                event.prevent_default();
+                self.close_modal();
+                return;
+            }
+            if sheet_open {
+                event.prevent_default();
+                self.close_sheet();
+                return;
+            }
+            if egg_open {
+                event.prevent_default();
+                self.close_egg_sheet();
+                return;
+            }
+            if power_open {
+                event.prevent_default();
+                self.close_power_menu();
+                return;
+            }
+            if banner_menu_open {
+                event.prevent_default();
+                self.close_banner_menu();
+                return;
+            }
+            if self.active_screen == "apps" {
+                if let Some(search) = dom::by_id("appSearch") {
+                    if let Some(input) = search.dyn_ref::<HtmlInputElement>() {
+                        if !input.value().is_empty() {
+                            input.set_value("");
+                            self.render_apps();
+                            return;
+                        }
+                    }
+                }
+            }
+            if !self.is_main_screen() {
+                event.prevent_default();
+                self.go_back();
+            }
+            return;
+        }
+
+        if search_open && (key == "ArrowDown" || key == "ArrowUp") {
+            event.prevent_default();
+            self.move_search(if key == "ArrowDown" { 1 } else { -1 });
+            return;
+        }
+        if search_open && key == "Enter" {
+            if let Some(active) = dom::document().active_element() {
+                if active.id() == "globalSearch" {
+                    event.prevent_default();
+                    self.open_search_entry(self.search_index);
+                    return;
+                }
+            }
+        }
+
+        if key == "Enter" {
+            if let Some(active) = dom::document().active_element() {
+                if active.id() == "modalInput" {
+                    event.prevent_default();
+                    self.confirm_modal();
+                    return;
+                }
+            }
+        }
+
+        if key == "Enter" || key == " " {
+            if let Some(target) = event
+                .target()
+                .and_then(|target| target.dyn_into::<Element>().ok())
+            {
+                if let Some(banner) = dom::closest(&target, ".hero-banner") {
+                    event.prevent_default();
+                    let hour = js_sys::Date::new_0().get_hours();
+                    if event.shift_key() && (hour >= 21 || hour < 4) {
+                        self.trigger_wish_star(&banner);
+                    } else {
+                        self.open_banner_menu();
+                    }
+                    return;
+                }
+            }
+        }
+
+        if key != "Tab" {
+            return;
+        }
+        let layer = if search_open {
+            "searchLayer"
+        } else if modal_open {
+            "modalLayer"
+        } else if egg_open {
+            "eggSheetLayer"
+        } else if power_open {
+            "powerLayer"
+        } else if sheet_open {
+            "sheetLayer"
+        } else if banner_menu_open {
+            "bannerMenuLayer"
+        } else {
+            return;
+        };
+        let Some(root) = dom::by_id(layer) else {
+            return;
+        };
+        let focusables: Vec<Element> = dom::qsa_within(
+            &root,
+            "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])",
+        )
+        .into_iter()
+        .filter(|el| !dom::has_class(el, "is-hidden") && !el.has_attribute("hidden"))
+        .collect();
+        if focusables.is_empty() {
+            return;
+        }
+        let first = focusables.first().unwrap();
+        let last = focusables.last().unwrap();
+        let active = dom::document().active_element();
+        if active.as_ref().map(|el| !root.contains(Some(el))).unwrap_or(true) {
+            event.prevent_default();
+            dom::focus_el(first);
+        } else if event.shift_key()
+            && active.as_ref().map(|el| el == first).unwrap_or(false)
+        {
+            event.prevent_default();
+            dom::focus_el(last);
+        } else if !event.shift_key()
+            && active.as_ref().map(|el| el == last).unwrap_or(false)
+        {
+            event.prevent_default();
+            dom::focus_el(first);
+        }
+    }
+
+    fn is_main_screen(&self) -> bool {
+        matches!(
+            self.active_screen.as_str(),
+            "home" | "apps" | "tweaks" | "more"
+        )
+    }
+
+    fn inject_search_buttons(&self) {
+        for screen in dom::qsa(".screen") {
+            let actions = dom::qs_within(&screen, ".head-actions, .detail-actions").or_else(|| {
+                let head = dom::qs_within(&screen, ".head-row")?;
+                let div = dom::document().create_element("div").ok()?;
+                let _ = div.set_attribute("class", "head-actions");
+                head.append_child(&div).ok()?;
+                Some(div)
+            });
+            let Some(actions) = actions else {
+                continue;
+            };
+            if dom::qs_within(&actions, "[data-action='search']").is_some() {
+                continue;
+            }
+            let Ok(button) = dom::document().create_element("button") else {
+                continue;
+            };
+            let _ = button.set_attribute("type", "button");
+            let _ = button.set_attribute("class", "icon-btn");
+            let _ = button.set_attribute("data-action", "search");
+            let _ = button.set_attribute("title", "Search (Ctrl K)");
+            let _ = button.set_attribute("aria-label", "Search apps and settings");
+            button.set_inner_html("<svg class=\"i\"><use href=\"#i-search\"></use></svg>");
+            let _ = actions.insert_before(&button, actions.first_child().as_ref());
+        }
+    }
+
+    pub fn go(&mut self, screen_id: &str) {
+        if dom::by_id(&format!("screen-{screen_id}")).is_none() {
+            return;
+        }
+        if screen_id == "archive" && !self.egg.archive_unlocked {
+            return;
+        }
+        if screen_id == "banner" && self.active_screen != "banner" {
+            self.banner_return = self.active_screen.clone();
+        }
+        self.active_screen = screen_id.to_string();
+        let detail = !matches!(
+            screen_id,
+            "home" | "apps" | "tweaks" | "more"
+        );
+
+        for screen in dom::qsa(".screen") {
+            let data_screen = dom::get_attr_el(&screen, "data-screen").unwrap_or_default();
+            dom::toggle_class(&screen, "is-active", data_screen == screen_id);
+        }
+        for tab in dom::qsa(".tab-item") {
+            let active = dom::get_attr_el(&tab, "data-tab").as_deref() == Some(screen_id);
+            dom::toggle_class(&tab, "is-active", active);
+            if active {
+                dom::set_attr_el(&tab, "aria-current", "page");
+            } else {
+                let _ = tab.remove_attribute("aria-current");
+            }
+        }
+        if let Some(tabbar) = dom::by_id("tabbar") {
+            dom::toggle_class(&tabbar, "is-detail-hidden", detail);
+            dom::set_attr_el(&tabbar, "aria-hidden", if detail { "true" } else { "false" });
+            if let Some(html) = tabbar.dyn_ref::<HtmlElement>() {
+                html.set_inert(detail);
+            }
+        }
+        if let Some(app) = dom::by_id("app") {
+            dom::toggle_class(&app, "detail-mode", detail);
+        }
+        for rail in dom::qsa(".rail-item") {
+            let active = dom::get_attr_el(&rail, "data-rail").as_deref() == Some(screen_id);
+            dom::toggle_class(&rail, "is-active", active);
+        }
+        if let Some(screen) = dom::by_id(&format!("screen-{screen_id}")) {
+            screen.set_scroll_top(0);
+        }
+        if screen_id == "apps" {
+            self.render_apps();
+        }
+        if screen_id == "banner" {
+            self.sync_banner_controls();
+        }
+        if screen_id == "archive" {
+            self.render_archive();
+        }
+    }
+
+    pub fn go_back(&mut self) {
+        if self.active_screen == "banner" {
+            let target = self.banner_return.clone();
+            self.go(&target);
+            return;
+        }
+        let parent = match self.active_screen.as_str() {
+            "app" => "apps",
+            "advanced" | "appearance" | "about" | "experimental" => "more",
+            "banner" => "appearance",
+            "archive" => "about",
+            "fpsgo" | "governor" | "bypass" | "color" | "preferences" => "tweaks",
+            _ => "home",
+        };
+        self.go(parent);
+    }
+
+    pub fn go_rail(&mut self, screen_id: &str) {
+        if screen_id == "app" {
+            if let Some(app) = self.current_app() {
+                let id = app.id.clone();
+                self.open_app(&id);
+            } else {
+                self.go("apps");
+            }
+            return;
+        }
+        self.go(screen_id);
+    }
+
+    pub fn open_app(&mut self, id: &str) {
+        if !self.apps.iter().any(|app| app.id == id) {
+            return;
+        }
+        self.current_app_id = Some(id.to_string());
+        self.use_counter += 1;
+        let counter = self.use_counter;
+        self.last_used.insert(id.to_string(), counter);
+        self.populate_app();
+        self.render_apps();
+        self.go("app");
+    }
+
+    pub fn toast(&mut self, message: &str, icon: &str) {
+        dom::set_text("#toastText", message);
+        dom::set_attr("#toastIcon", "href", &format!("#i-{icon}"));
+        if let Some(toast) = dom::by_id("toast") {
+            dom::add_class(&toast, "is-visible");
+        }
+        if let Some(timer) = self.toast_timer.take() {
+            timer.cancel();
+        }
+        self.toast_timer = Timeout::new(2_500, || {
+            if let Some(toast) = dom::by_id("toast") {
+                dom::remove_class(&toast, "is-visible");
+            }
+        })
+        .into();
+    }
+
+    fn update_clock(&mut self) {
+        let now = js_sys::Date::new_0();
+        let time = format!("{:02}:{:02}", now.get_hours(), now.get_minutes());
+        dom::set_text("#statusTime", &time);
+        dom::set_text("#previewTime", &time);
+        self.render_greeting();
+    }
+
+    fn update_uptime(&mut self) {
+        let elapsed = ((js_sys::Date::now() - self.boot_time) / 1000.0).floor() as u64;
+        let uptime = elapsed + 42 * 60 + 19;
+        let hours = uptime / 3600;
+        let minutes = (uptime % 3600) / 60;
+        let seconds = uptime % 60;
+        dom::set_text(
+            "#deviceUptime",
+            &format!("{hours}h {minutes}m {seconds}s"),
+        );
+    }
+
+    fn render_greeting(&self) {
+        let now = js_sys::Date::new_0();
+        let hour = now.get_hours();
+        self.apply_banner_theme(hour as f64);
+        let greeting = if (5..12).contains(&hour) {
+            "Morning"
+        } else if (12..17).contains(&hour) {
+            "Afternoon"
+        } else if (17..21).contains(&hour) {
+            "Evening"
+        } else {
+            "Night"
+        };
+        dom::set_text("#homeGreeting", greeting);
+        dom::set_text("#previewGreeting", &format!("Good {},", greeting.to_lowercase()));
+        dom::set_text("#homeUserName", &self.more.display_name);
+    }
+
+    fn fit_stage(&self) {
+        let Some(space) = dom::qs(".device-space") else {
+            return;
+        };
+        let window = dom::window();
+        let width = window.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(390.0);
+        let height = window.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(844.0);
+        let chrome = if width <= 720.0 { 140.0 } else { 176.0 };
+        let scale = 1.0_f64
+            .min((width - 30.0) / 410.0)
+            .min((height - chrome) / 864.0)
+            .max(0.42);
+        dom::set_style(&space, "--s", &format!("{scale:.3}"));
+    }
+
+    pub fn layer_open(&self, id: &str) -> bool {
+        dom::by_id(id)
+            .map(|el| dom::has_class(&el, "is-open"))
+            .unwrap_or(false)
+    }
+
+    fn open_layer(&mut self, id: &str) {
+        if let Some(timer) = self.layer_timers.remove(id) {
+            timer.cancel();
+        }
+        self.last_focus = dom::document().active_element();
+        let Some(layer) = dom::by_id(id) else {
+            return;
+        };
+        dom::remove_class(&layer, "is-open");
+        dom::set_hidden_el(&layer, false);
+        dom::set_attr_el(&layer, "aria-hidden", "false");
+        let layer_clone = layer.clone();
+        let timer = Timeout::new(16, move || {
+            dom::add_class(&layer_clone, "is-open");
+        });
+        self.layer_timers.insert(id.to_string(), timer);
+    }
+
+    fn close_layer(&mut self, id: &str) {
+        if let Some(timer) = self.layer_timers.remove(id) {
+            timer.cancel();
+        }
+        let Some(layer) = dom::by_id(id) else {
+            return;
+        };
+        dom::remove_class(&layer, "is-open");
+        dom::set_attr_el(&layer, "aria-hidden", "true");
+        let layer_clone = layer.clone();
+        let timer = Timeout::new(380, move || {
+            dom::set_hidden_el(&layer_clone, true);
+        });
+        self.layer_timers.insert(id.to_string(), timer);
+        if let Some(focus) = self.last_focus.take() {
+            if dom::is_connected(&focus) {
+                dom::focus_el(&focus);
+            }
+        }
+    }
+
+    pub fn close_sheet(&mut self) {
+        self.sheet_key = None;
+        self.close_layer("sheetLayer");
+    }
+
+    pub fn close_modal(&mut self) {
+        self.modal_action = None;
+        self.close_layer("modalLayer");
+    }
+
+    fn open_power_menu(&mut self) {
+        if self.layer_open("powerLayer") {
+            return;
+        }
+        self.open_layer("powerLayer");
+        if let Some(first) = dom::qs("#powerLayer .power-group .row") {
+            dom::focus_el(&first);
+        }
+    }
+
+    fn close_power_menu(&mut self) {
+        self.close_layer("powerLayer");
+    }
+
+    fn toggle_switch(&mut self, key: &str) {
+        match key {
+            "appService" => {
+                if let Some(app) = self.current_app_mut() {
+                    app.service = !app.service;
+                    let name = app.name.clone();
+                    let on = app.service;
+                    self.populate_app();
+                    self.render_apps();
+                    self.toast(
+                        if on {
+                            "Profile service active"
+                        } else {
+                            "Profile service paused"
+                        },
+                        "zap",
+                    );
+                    let _ = name;
+                }
+            }
+            "appBypass" => {
+                if let Some(app) = self.current_app_mut() {
+                    app.bypass = !app.bypass;
+                    let name = app.name.clone();
+                    let on = app.bypass;
+                    self.sync_switches();
+                    self.toast(&format!("Battery bypass {} for {name}", if on { "on" } else { "off" }), "battery");
+                }
+            }
+            "appBoot" => {
+                if let Some(app) = self.current_app_mut() {
+                    app.boot = !app.boot;
+                    let on = app.boot;
+                    self.sync_switches();
+                    self.toast(&format!("Start on boot {}", if on { "on" } else { "off" }), "power");
+                }
+            }
+            "zram" => {
+                self.tweaks.zram = !self.tweaks.zram;
+                if !self.tweaks.zram {
+                    self.tweaks.zram_writeback = false;
+                }
+                self.sync_switches();
+                self.toast(
+                    &format!("ZRAM {}", if self.tweaks.zram { "enabled" } else { "disabled" }),
+                    "layers",
+                );
+            }
+            "zramWriteback" => {
+                if !self.tweaks.zram {
+                    return;
+                }
+                self.tweaks.zram_writeback = !self.tweaks.zram_writeback;
+                self.sync_switches();
+                self.toast(
+                    &format!(
+                        "ZRAM writeback {}",
+                        if self.tweaks.zram_writeback { "on" } else { "off" }
+                    ),
+                    "download",
+                );
+            }
+            "batterySaver" => {
+                self.tweaks.battery_saver = !self.tweaks.battery_saver;
+                self.sync_switches();
+                self.toast(
+                    &format!(
+                        "Battery saver {}",
+                        if self.tweaks.battery_saver { "on" } else { "off" }
+                    ),
+                    "battery",
+                );
+            }
+            "boost" => {
+                self.advanced.boost = !self.advanced.boost;
+                self.sync_switches();
+                self.toast(
+                    &format!("CPU boost {}", if self.advanced.boost { "on" } else { "off" }),
+                    "gauge",
+                );
+            }
+            "coreIsolation" => {
+                self.advanced.core_isolation = !self.advanced.core_isolation;
+                self.sync_switches();
+                self.toast(
+                    &format!(
+                        "Core isolation {}",
+                        if self.advanced.core_isolation { "on" } else { "off" }
+                    ),
+                    "shield",
+                );
+            }
+            "adb" => {
+                self.advanced.adb = !self.advanced.adb;
+                self.sync_switches();
+                self.toast(
+                    &format!(
+                        "ADB over network {} · reboot required",
+                        if self.advanced.adb { "on" } else { "off" }
+                    ),
+                    "link",
+                );
+            }
+            "forceGpu" => {
+                self.advanced.force_gpu = !self.advanced.force_gpu;
+                self.sync_switches();
+                self.toast(
+                    &format!(
+                        "Force GPU rendering {}",
+                        if self.advanced.force_gpu { "on" } else { "off" }
+                    ),
+                    "image",
+                );
+            }
+            "blurEffects" => {
+                self.appearance.blur = !self.appearance.blur;
+                self.apply_appearance();
+                self.toast(
+                    &format!("Blur effects {}", if self.appearance.blur { "on" } else { "off" }),
+                    "droplet",
+                );
+            }
+            "motion" | "scrollAnimation" => {
+                self.appearance.reduce_motion = !self.appearance.reduce_motion;
+                self.apply_appearance();
+                self.toast(
+                    &format!(
+                        "Scroll animation {}",
+                        if self.appearance.reduce_motion { "off" } else { "on" }
+                    ),
+                    "wind",
+                );
+            }
+            "navVibrant" => {
+                self.appearance.nav_vibrant = !self.appearance.nav_vibrant;
+                self.apply_appearance();
+                self.toast(
+                    &format!(
+                        "Navbar vibrant colors {}",
+                        if self.appearance.nav_vibrant { "on" } else { "off" }
+                    ),
+                    "palette",
+                );
+            }
+            "bannerImage" => {
+                self.appearance.banner = !self.appearance.banner;
+                self.apply_appearance();
+                self.toast(
+                    &format!(
+                        "Banner image {}",
+                        if self.appearance.banner { "on" } else { "off" }
+                    ),
+                    "image",
+                );
+            }
+            _ => {
+                if let Some(value) = self.parity.toggles.get_mut(key) {
+                    *value = !*value;
+                    let on = *value;
+                    self.sync_switches();
+                    if key == "fpsgoEnabled" {
+                        self.render_parity_summaries();
+                    }
+                    if key == "gameSpaceShortcut" {
+                        self.render_apps();
+                    }
+                    if key == "thermalGuard" || key == "gameLaunchBoost" {
+                        self.render_guard_controls();
+                    }
+                    self.toast(
+                        &format!("{} {}", data::toggle_label(key), if on { "on" } else { "off" }),
+                        if on { "check" } else { "minus" },
+                    );
+                }
+            }
+        }
+    }
+
+    fn share_app(&self) {
+        let url = dom::window().location().href().unwrap_or_default();
+        modals::copy_text(
+            &url,
+            "Prototype link copied",
+            "The prototype URL is in your address bar",
+        );
+    }
+}

@@ -1,0 +1,470 @@
+use std::collections::{HashMap, HashSet};
+
+use gloo_timers::callback::Timeout;
+use serde::Deserialize;
+use web_sys::Element;
+
+use crate::data;
+
+#[derive(Clone, Debug)]
+pub struct BannerConf {
+    pub x: f64,
+    pub y: f64,
+    pub on: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct CustomText {
+    pub id: String,
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub base_x: f64,
+    pub base_y: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct TextStyle {
+    pub font: String,
+    pub size: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct BannerFont {
+    pub id: String,
+    pub family: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Appearance {
+    pub theme: String,
+    pub palette: String,
+    pub corners: String,
+    pub nav_style: String,
+    pub tab_labels: String,
+    pub nav_radius: f64,
+    pub nav_spacing: f64,
+    pub nav_size: f64,
+    pub accent_intensity: f64,
+    pub text_size: f64,
+    pub nav_vibrant: bool,
+    pub banner: bool,
+    pub banner_photo: String,
+    pub banner_theme_mode: String,
+    pub banner_theme: String,
+    pub gradient: f64,
+    pub blur: bool,
+    pub reduce_motion: bool,
+    pub banner_layout: HashMap<String, BannerConf>,
+    pub banner_custom_texts: Vec<CustomText>,
+    pub banner_text_styles: HashMap<String, TextStyle>,
+    pub banner_fonts: Vec<BannerFont>,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            theme: "dark".into(),
+            palette: "periwinkle".into(),
+            corners: "rounded".into(),
+            nav_style: "floating".into(),
+            tab_labels: "selected".into(),
+            nav_radius: 20.0,
+            nav_spacing: 100.0,
+            nav_size: 100.0,
+            accent_intensity: 100.0,
+            text_size: 100.0,
+            nav_vibrant: false,
+            banner: true,
+            banner_photo: String::new(),
+            banner_theme_mode: "auto".into(),
+            banner_theme: "night".into(),
+            gradient: 50.0,
+            blur: true,
+            reduce_motion: false,
+            banner_layout: data::default_banner_layout(),
+            banner_custom_texts: Vec::new(),
+            banner_text_styles: HashMap::new(),
+            banner_fonts: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Tweaks {
+    pub cpu: String,
+    pub gpu: String,
+    pub io: String,
+    pub thermal: String,
+    pub refresh: String,
+    pub charging: String,
+    pub zram: bool,
+    pub zram_writeback: bool,
+    pub battery_saver: bool,
+}
+
+impl Default for Tweaks {
+    fn default() -> Self {
+        Self {
+            cpu: "schedutil".into(),
+            gpu: "simple_ondemand".into(),
+            io: "mq-deadline".into(),
+            thermal: "balanced".into(),
+            refresh: "120".into(),
+            charging: "85".into(),
+            zram: true,
+            zram_writeback: true,
+            battery_saver: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Advanced {
+    pub scheduler: String,
+    pub boost: bool,
+    pub core_isolation: bool,
+    pub swappiness: f64,
+    pub gpu_driver: String,
+    pub adb: bool,
+    pub force_gpu: bool,
+}
+
+impl Default for Advanced {
+    fn default() -> Self {
+        Self {
+            scheduler: "CFS".into(),
+            boost: true,
+            core_isolation: false,
+            swappiness: 60.0,
+            gpu_driver: "Turnip 24.1".into(),
+            adb: false,
+            force_gpu: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct More {
+    pub display_color: String,
+    pub haptics: String,
+    pub display_name: String,
+}
+
+impl Default for More {
+    fn default() -> Self {
+        Self {
+            display_color: "Natural".into(),
+            haptics: "Medium".into(),
+            display_name: "Rina".into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Bypass {
+    pub threshold: f64,
+    pub cutoff: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct ColorState {
+    pub preset: String,
+    pub red: f64,
+    pub green: f64,
+    pub blue: f64,
+    pub saturation: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Parity {
+    pub toggles: HashMap<String, bool>,
+    pub gpu_power_cap: String,
+    pub guard_temp: f64,
+    pub guard_battery: f64,
+    pub boost_duration: f64,
+    pub governor: HashMap<String, String>,
+    pub render_engine: String,
+    pub bypass: Bypass,
+    pub color: ColorState,
+    pub color_engine: String,
+}
+
+impl Default for Parity {
+    fn default() -> Self {
+        Self {
+            toggles: data::default_toggles(),
+            gpu_power_cap: "Disabled".into(),
+            guard_temp: 45.0,
+            guard_battery: 15.0,
+            boost_duration: 25.0,
+            governor: data::default_governor(),
+            render_engine: "Default".into(),
+            bypass: Bypass {
+                threshold: 20.0,
+                cutoff: 80.0,
+            },
+            color: ColorState {
+                preset: "Default".into(),
+                red: 1000.0,
+                green: 1000.0,
+                blue: 1000.0,
+                saturation: 1000.0,
+            },
+            color_engine: "expressive".into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct AppProfile {
+    pub id: String,
+    pub name: String,
+    pub pkg: String,
+    pub version: String,
+    pub cat: String,
+    pub category: String,
+    pub icon: String,
+    pub initials: String,
+    pub fps: f64,
+    pub res: f64,
+    pub graphics: String,
+    pub texture: String,
+    pub bypass: bool,
+    pub boot: bool,
+    pub service: bool,
+    pub ue4: bool,
+    pub overrides: HashMap<String, String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct EggCatalogEntry {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    pub kind: String,
+    pub category: String,
+    pub surface: String,
+    pub selector: String,
+    pub trigger: String,
+    pub hint: String,
+    pub found: String,
+    pub preview: String,
+    pub notes: String,
+    pub effort: String,
+    pub phase: u32,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EggState {
+    pub found: HashSet<String>,
+    pub taps: HashMap<String, Vec<f64>>,
+    pub whisper_flags: HashSet<String>,
+    pub archive_unlocked: bool,
+    pub archive_built: bool,
+    pub demo: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SearchKind {
+    Shortcut,
+    Screen,
+    App,
+}
+
+#[derive(Clone, Debug)]
+pub struct SearchEntry {
+    pub kind: SearchKind,
+    pub screen: String,
+    pub app_id: Option<String>,
+    pub title: String,
+    pub sub: String,
+    pub icon: String,
+    pub initials: String,
+    pub keywords: String,
+    pub tone: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModalAction {
+    Update,
+    ProfileBackup,
+    DeviceCopy,
+    Preset,
+    Uninstall,
+    ClearCache,
+    ResetTweaks,
+    ResetAdvanced,
+    ResetAppearance,
+    ResetAll,
+    ResetEggs,
+    DisplayName,
+}
+
+pub struct EggPress {
+    pub id: String,
+    pub target: Element,
+    pub x: f64,
+    pub y: f64,
+    pub timer: Option<Timeout>,
+    pub fired: bool,
+}
+
+pub struct BannerDrag {
+    pub el: Element,
+    pub key: String,
+    pub pointer_id: i32,
+    pub offset_x: f64,
+    pub offset_y: f64,
+    pub half_w: f64,
+    pub half_h: f64,
+    pub moved: bool,
+}
+
+pub struct App {
+    pub appearance: Appearance,
+    pub tweaks: Tweaks,
+    pub advanced: Advanced,
+    pub more: More,
+    pub parity: Parity,
+    pub apps: Vec<AppProfile>,
+    pub active_screen: String,
+    pub banner_return: String,
+    pub current_app_id: Option<String>,
+    pub filter: String,
+    pub sort_mode: String,
+    pub use_counter: u64,
+    pub last_used: HashMap<String, u64>,
+    pub sheet_key: Option<String>,
+    pub modal_action: Option<ModalAction>,
+    pub modal_input_visible: bool,
+    pub last_focus: Option<Element>,
+    pub search_index: usize,
+    pub search_entries: Vec<SearchEntry>,
+    pub toast_timer: Option<Timeout>,
+    pub layer_timers: HashMap<String, Timeout>,
+    pub egg: EggState,
+    pub egg_press: Option<EggPress>,
+    pub suppress_banner_menu_once: bool,
+    pub banner_drag: Option<BannerDrag>,
+    pub banner_text_seq: u32,
+    pub banner_font_seq: u32,
+    pub banner_whisper_timer: Option<Timeout>,
+    pub boot_time: f64,
+    pub update_available: bool,
+    pub cache: String,
+    pub catalog: Vec<EggCatalogEntry>,
+}
+
+impl App {
+    pub fn new() -> Self {
+        let apps = data::seed_apps();
+        let mut last_used = HashMap::new();
+        for (index, app) in apps.iter().enumerate() {
+            last_used.insert(app.id.clone(), 100u64.saturating_sub(index as u64));
+        }
+        let catalog: Vec<EggCatalogEntry> =
+            serde_json::from_str(include_str!("catalog.json")).unwrap_or_default();
+        Self {
+            appearance: Appearance::default(),
+            tweaks: Tweaks::default(),
+            advanced: Advanced::default(),
+            more: More::default(),
+            parity: Parity::default(),
+            apps,
+            active_screen: "home".into(),
+            banner_return: "appearance".into(),
+            current_app_id: Some("ml".into()),
+            filter: "all".into(),
+            sort_mode: "name".into(),
+            use_counter: 1000,
+            last_used,
+            sheet_key: None,
+            modal_action: None,
+            modal_input_visible: false,
+            last_focus: None,
+            search_index: 0,
+            search_entries: Vec::new(),
+            toast_timer: None,
+            layer_timers: HashMap::new(),
+            egg: EggState::default(),
+            egg_press: None,
+            suppress_banner_menu_once: false,
+            banner_drag: None,
+            banner_text_seq: 0,
+            banner_font_seq: 0,
+            banner_whisper_timer: None,
+            boot_time: js_sys::Date::now(),
+            update_available: true,
+            cache: "218 MB".into(),
+            catalog,
+        }
+    }
+
+    pub fn current_app(&self) -> Option<&AppProfile> {
+        self.current_app_id
+            .as_ref()
+            .and_then(|id| self.apps.iter().find(|app| &app.id == id))
+            .or_else(|| self.apps.first())
+    }
+
+    pub fn current_app_mut(&mut self) -> Option<&mut AppProfile> {
+        let id = self.current_app_id.clone();
+        if let Some(id) = id {
+            if let Some(index) = self.apps.iter().position(|app| app.id == id) {
+                return self.apps.get_mut(index);
+            }
+        }
+        self.apps.first_mut()
+    }
+
+    pub fn live_eggs(&self) -> Vec<&EggCatalogEntry> {
+        self.catalog.iter().filter(|egg| egg.kind == "live").collect()
+    }
+
+    pub fn concept_eggs(&self) -> Vec<&EggCatalogEntry> {
+        self.catalog
+            .iter()
+            .filter(|egg| egg.kind == "concept")
+            .collect()
+    }
+
+    pub fn egg_entry(&self, id: &str) -> Option<&EggCatalogEntry> {
+        self.catalog.iter().find(|egg| egg.id == id)
+    }
+
+    pub fn found_count(&self) -> usize {
+        self.catalog
+            .iter()
+            .filter(|egg| egg.kind == "live" && self.egg.found.contains(&egg.id))
+            .count()
+    }
+
+    pub fn live_total(&self) -> usize {
+        let total = self.catalog.iter().filter(|egg| egg.kind == "live").count();
+        if total == 0 {
+            6
+        } else {
+            total
+        }
+    }
+
+    pub fn app_override(&self, key: &str) -> String {
+        self.current_app()
+            .and_then(|app| app.overrides.get(key).cloned())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "Default".into())
+    }
+
+    pub fn set_app_override(&mut self, key: &str, value: &str) {
+        if let Some(app) = self.current_app_mut() {
+            if value == "Default" {
+                app.overrides.remove(key);
+            } else {
+                app.overrides.insert(key.to_string(), value.to_string());
+            }
+        }
+    }
+}

@@ -1,0 +1,812 @@
+use wasm_bindgen::JsCast;
+use web_sys::{HtmlElement, HtmlInputElement};
+
+use crate::data;
+use crate::dom;
+use crate::state::{App, AppProfile};
+
+impl App {
+    pub fn render_everything(&self) {
+        self.render_apps();
+        self.populate_app();
+        self.render_tweaks();
+        self.render_advanced();
+        self.render_more();
+        self.render_governor();
+        self.render_bypass();
+        self.render_color();
+        self.render_parity_summaries();
+        self.render_guard_controls();
+        self.apply_appearance();
+    }
+
+    pub fn render_apps(&self) {
+        let term = dom::input_value("#appSearch").trim().to_lowercase();
+        let mut visible: Vec<&AppProfile> = self
+            .apps
+            .iter()
+            .filter(|app| {
+                let matches_filter = self.filter == "all" || app.category == self.filter;
+                let matches_search = term.is_empty()
+                    || app.name.to_lowercase().contains(&term)
+                    || app.pkg.to_lowercase().contains(&term);
+                matches_filter && matches_search
+            })
+            .collect();
+
+        visible.sort_by(|a, b| match self.sort_mode.as_str() {
+            "recent" => self
+                .last_used
+                .get(&b.id)
+                .copied()
+                .unwrap_or(0)
+                .cmp(&self.last_used.get(&a.id).copied().unwrap_or(0)),
+            "category" => a
+                .category
+                .cmp(&b.category)
+                .then_with(|| a.name.cmp(&b.name)),
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        });
+
+        let game_space_row = if self
+            .parity
+            .toggles
+            .get("gameSpaceShortcut")
+            .copied()
+            .unwrap_or(false)
+        {
+            r##"<button class="row app-row" data-action="enter-game-space" aria-label="Open Game Space">
+          <span class="app-icon gs"><svg class="i"><use href="#i-gamepad"></use></svg></span>
+          <span class="row-main">
+            <span class="row-title">Game Space</span>
+            <span class="pkg">com.stellarium.gamespace</span>
+            <span class="row-chips"><span class="chip chip-accent">Shortcut</span><span class="chip chip-dim">Overlay</span></span>
+          </span>
+          <svg class="chev" style="color:var(--accent-text)"><use href="#i-external"></use></svg>
+        </button>"##
+        } else {
+            ""
+        };
+
+        let egg_term = term == "moon" || term == "observatory";
+        let egg_row = if egg_term {
+            r##"<button class="row app-row egg-result" data-egg-result="observatory" aria-label="Open the hidden Observatory result">
+        <span class="app-icon egg-app-icon"><svg class="i"><use href="#i-moon"></use></svg></span>
+        <span class="row-main">
+          <span class="row-title">Observatory</span>
+          <span class="pkg">not.installed.sky</span>
+          <span class="row-chips"><span class="chip chip-accent">Secret</span><span class="chip chip-dim">Search</span></span>
+        </span>
+        <svg class="chev"><use href="#i-chevron-right"></use></svg>
+      </button>"##
+        } else {
+            ""
+        };
+
+        let rows: String = visible
+            .iter()
+            .map(|app| {
+                format!(
+                    r##"<button class="row app-row" data-app="{}" aria-label="Open {} settings">
+        <span class="app-icon {}">{}</span>
+        <span class="row-main">
+          <span class="row-title">{}</span>
+          <span class="pkg">{}</span>
+          <span class="row-chips">{}</span>
+        </span>
+        <svg class="chev"><use href="#i-chevron-right"></use></svg>
+      </button>"##,
+                    dom::html_escape(&app.id),
+                    dom::html_escape(&app.name),
+                    dom::html_escape(&app.icon),
+                    dom::html_escape(&app.initials),
+                    dom::html_escape(&app.name),
+                    dom::html_escape(&app.pkg),
+                    app_chips(app)
+                )
+            })
+            .collect();
+
+        dom::set_html("#appList", &format!("{egg_row}{game_space_row}{rows}"));
+        dom::set_hidden("#appEmpty", !visible.is_empty() || egg_term);
+
+        let shortcut_count = if self
+            .parity
+            .toggles
+            .get("gameSpaceShortcut")
+            .copied()
+            .unwrap_or(false)
+        {
+            1
+        } else {
+            0
+        };
+        let count = visible.len();
+        dom::set_text(
+            "#appCount",
+            &format!(
+                "{} {}{}{}",
+                count,
+                if count == 1 { "app" } else { "apps" },
+                if shortcut_count > 0 {
+                    " · 1 shortcut"
+                } else {
+                    ""
+                },
+                if egg_term { " · 1 hidden result" } else { "" }
+            ),
+        );
+        dom::set_text(
+            "#sortLabel",
+            match self.sort_mode.as_str() {
+                "recent" => "Recent",
+                "category" => "Grouped",
+                _ => "A–Z",
+            },
+        );
+
+        for chip in dom::qsa(".filter-chip") {
+            let active = dom::get_attr_el(&chip, "data-filter").as_deref() == Some(&self.filter);
+            dom::toggle_class(&chip, "is-active", active);
+        }
+        for counter in dom::qsa("[data-count-for]") {
+            let key = dom::get_attr_el(&counter, "data-count-for").unwrap_or_default();
+            let count = if key == "all" {
+                self.apps.len()
+            } else {
+                self.apps.iter().filter(|app| app.category == key).count()
+            };
+            dom::set_text_el(&counter, &count.to_string());
+        }
+    }
+
+    pub fn render_service(&self) {
+        if let Some(app) = self.current_app() {
+            if let Some(chip) = dom::qs("[data-app-service-chip]") {
+                let _ = chip.set_attribute(
+                    "class",
+                    &format!(
+                        "chip {}",
+                        if app.service { "chip-green" } else { "chip-red" }
+                    ),
+                );
+                chip.set_inner_html(if app.service {
+                    "<span class=\"dot green\"></span> Active"
+                } else {
+                    "<span class=\"dot\" style=\"background:var(--red)\"></span> Paused"
+                });
+            }
+        }
+        self.sync_switches();
+    }
+
+    pub fn populate_app(&self) {
+        let Some(app) = self.current_app() else {
+            return;
+        };
+        dom::set_text("#appName", &app.name);
+        dom::set_text("#appCardName", &app.name);
+        dom::set_text("#appPkg", &app.pkg);
+        dom::set_text("#appVersion", &format!("v{}", app.version));
+        if let Some(icon) = dom::by_id("appIcon") {
+            let _ = icon.set_attribute("class", &format!("app-icon xl {}", app.icon));
+            dom::set_text_el(&icon, &app.initials);
+        }
+        if let Some(chip) = dom::qs("[data-app-cat-chip]") {
+            dom::set_text_el(&chip, &app.cat);
+        }
+
+        dom::set_input_value("#resSlider", &app.res.to_string());
+        dom::set_input_value("#fpsSlider", &app.fps.to_string());
+        dom::set_text("#resValue", &format!("{}%", app.res));
+        dom::set_text("#fpsValue", &format!("{} fps", app.fps));
+        dom::set_text(
+            "#resHelp",
+            &if app.res == 100.0 {
+                "Native 1080p".to_string()
+            } else {
+                format!(
+                    "Renders at {} × {}",
+                    (1080.0 * app.res / 100.0).round(),
+                    (2460.0 * app.res / 100.0).round()
+                )
+            },
+        );
+        dom::paint_range_sel("#resSlider");
+        dom::paint_range_sel("#fpsSlider");
+
+        if let Some(graphics) = dom::qs("[data-setting='graphics']") {
+            dom::set_text_el(&graphics, &app.graphics);
+        }
+        if let Some(texture) = dom::qs("[data-setting='texture']") {
+            dom::set_text_el(&texture, &app.texture);
+        }
+        dom::set_text("#uninstallLabel", &format!("Uninstall {}", app.name));
+        self.render_service();
+        self.render_parity_summaries();
+    }
+
+    pub fn render_tweaks(&self) {
+        let tweaks = &self.tweaks;
+        for key in ["cpu", "gpu", "io", "thermal"] {
+            let value = match key {
+                "cpu" => &tweaks.cpu,
+                "gpu" => &tweaks.gpu,
+                "io" => &tweaks.io,
+                _ => &tweaks.thermal,
+            };
+            let (label, sub) = data::tweak_meta(key, value);
+            if let Some(el) = dom::qs(&format!("[data-tweak-value='{key}']")) {
+                dom::set_text_el(&el, label);
+            }
+            if let Some(el) = dom::qs(&format!("[data-tweak-sub='{key}']")) {
+                dom::set_text_el(&el, sub);
+            }
+        }
+        dom::set_text("#tweakRefreshValue", &format!("{} Hz", tweaks.refresh));
+        dom::set_text("#homeRefreshValue", &format!("{} Hz · LTPS", tweaks.refresh));
+        dom::set_text(
+            "#homeProfileValue",
+            match tweaks.thermal.as_str() {
+                "performance" => "Performance",
+                "battery" => "Battery saver",
+                _ => "Balanced",
+            },
+        );
+        dom::set_text("#homeProfileSub", data::tweak_meta("cpu", &tweaks.cpu).0);
+        self.sync_switches();
+    }
+
+    pub fn render_advanced(&self) {
+        if let Some(el) = dom::qs("[data-advanced-value='scheduler']") {
+            dom::set_text_el(&el, &self.advanced.scheduler);
+        }
+        if let Some(el) = dom::qs("[data-advanced-value='gpuDriver']") {
+            dom::set_text_el(&el, &self.advanced.gpu_driver);
+        }
+        dom::set_input_value("#swappinessSlider", &self.advanced.swappiness.to_string());
+        dom::set_text("#swappinessValue", &format!("{}%", self.advanced.swappiness));
+        dom::set_text(
+            "#swappinessHelp",
+            if self.advanced.swappiness <= 30.0 {
+                "Keeps pages in RAM. Good for heavy multitasking."
+            } else if self.advanced.swappiness <= 70.0 {
+                "Balanced reclaim. Lower keeps apps resident longer."
+            } else {
+                "Aggressive reclaim. Frees memory sooner, may relaunch apps."
+            },
+        );
+        dom::paint_range_sel("#swappinessSlider");
+        self.sync_switches();
+    }
+
+    pub fn render_more(&self) {
+        dom::set_text("#displayColorValue", &self.more.display_color);
+        dom::set_text("#hapticsValue", &self.more.haptics);
+        dom::set_text("#moreNameValue", &self.more.display_name);
+        dom::set_text("#cacheValue", &self.cache);
+    }
+
+    pub fn render_governor(&self) {
+        for (key, value) in &self.parity.governor {
+            if let Some(el) = dom::qs(&format!("[data-governor-value='{key}']")) {
+                dom::set_text_el(&el, value);
+            }
+        }
+        let offset = self
+            .parity
+            .governor
+            .get("offset")
+            .cloned()
+            .unwrap_or_else(|| "100".into());
+        dom::set_input_value("#govOffset", &offset);
+        dom::set_text("#govOffsetValue", &format!("{offset}%"));
+        dom::set_text(
+            "#govOffsetHelp",
+            if offset == "100" {
+                "Use the full frequency table."
+            } else {
+                "Cap each policy at a share of its maximum frequency."
+            },
+        );
+        dom::paint_range_sel("#govOffset");
+    }
+
+    pub fn render_bypass(&self) {
+        let threshold = self.parity.bypass.threshold;
+        let cutoff = self.parity.bypass.cutoff;
+        dom::set_input_value("#bypassThreshold", &threshold.to_string());
+        dom::set_input_value("#cutOffLevel", &cutoff.to_string());
+        dom::set_text("#bypassThresholdValue", &format!("{threshold}%"));
+        dom::set_text("#cutOffLevelValue", &format!("{cutoff}%"));
+        dom::set_text("#bypassHeroValue", &format!("{threshold}%"));
+        dom::set_text("#bypassCutOffHero", &format!("{cutoff}%"));
+        dom::set_text("#bypassSummary", &format!("{threshold}% / {cutoff}%"));
+        dom::set_style_sel("#bypassFill", "width", &format!("{threshold}%"));
+        dom::paint_range_sel("#bypassThreshold");
+        dom::paint_range_sel("#cutOffLevel");
+    }
+
+    pub fn render_color(&self) {
+        let color = &self.parity.color;
+        let pairs = [
+            ("colorR", "R", color.red),
+            ("colorG", "G", color.green),
+            ("colorB", "B", color.blue),
+            ("colorSat", "Sat", color.saturation),
+        ];
+        for (id, suffix, value) in pairs {
+            dom::set_input_value(&format!("#{id}"), &value.to_string());
+            dom::set_text(&format!("#color{suffix}Value"), &value.to_string());
+            dom::paint_range_sel(&format!("#{id}"));
+        }
+        dom::set_text("#colorPresetLabel", &color.preset);
+        dom::set_text("#colorSchemeValue", &color.preset);
+        if let Some(fan) = dom::by_id("colorFan") {
+            dom::set_style(&fan, "--r", &format!("{}", color.red / 1000.0));
+            dom::set_style(&fan, "--g", &format!("{}", color.green / 1000.0));
+            dom::set_style(&fan, "--b", &format!("{}", color.blue / 1000.0));
+            dom::set_style(&fan, "--sat", &format!("{}", color.saturation / 1000.0));
+        }
+        for button in dom::qsa("[data-color-preset]") {
+            let active = dom::get_attr_el(&button, "data-color-preset").as_deref()
+                == Some(color.preset.as_str());
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+    }
+
+    pub fn render_parity_summaries(&self) {
+        dom::set_text(
+            "#fpsgoSummary",
+            if self
+                .parity
+                .toggles
+                .get("fpsgoEnabled")
+                .copied()
+                .unwrap_or(false)
+            {
+                "Performance"
+            } else {
+                "Off"
+            },
+        );
+        dom::set_text(
+            "#tweakRendererValue",
+            if self.parity.render_engine == "Default" {
+                "Default (SkiaGL)"
+            } else {
+                &self.parity.render_engine
+            },
+        );
+        dom::set_text(
+            "#bypassSummary",
+            &format!(
+                "{}% / {}%",
+                self.parity.bypass.threshold, self.parity.bypass.cutoff
+            ),
+        );
+        dom::set_text("#colorSchemeValue", &self.parity.color.preset);
+        for target in dom::qsa("[data-override-value]") {
+            let key = dom::get_attr_el(&target, "data-override-value").unwrap_or_default();
+            dom::set_text_el(&target, &self.app_override(&key));
+        }
+    }
+
+    pub fn render_guard_controls(&self) {
+        let guard_locked = !self
+            .parity
+            .toggles
+            .get("thermalGuard")
+            .copied()
+            .unwrap_or(false);
+        let boost_locked = !self
+            .parity
+            .toggles
+            .get("gameLaunchBoost")
+            .copied()
+            .unwrap_or(false);
+        let rows = [
+            (
+                "guardTemp",
+                "guardTempVal",
+                format!("{}°C", self.parity.guard_temp),
+                self.parity.guard_temp,
+                guard_locked,
+            ),
+            (
+                "guardBattery",
+                "guardBatteryVal",
+                format!("{}%", self.parity.guard_battery),
+                self.parity.guard_battery,
+                guard_locked,
+            ),
+            (
+                "boostDuration",
+                "boostDurationVal",
+                format!("{}s", self.parity.boost_duration),
+                self.parity.boost_duration,
+                boost_locked,
+            ),
+        ];
+        for (id, label_id, label, value, locked) in rows {
+            dom::set_text(&format!("#{label_id}"), &label);
+            if let Some(input_el) = dom::by_id(id) {
+                if let Some(input) = input_el.dyn_ref::<HtmlInputElement>() {
+                    if dom::document().active_element().as_ref() != Some(&input_el) {
+                        input.set_value(&value.to_string());
+                    }
+                    input.set_disabled(locked);
+                    dom::paint_range(input);
+                }
+                if let Some(card) = dom::closest(&input_el, ".slider-card") {
+                    dom::toggle_class(&card, "is-locked", locked);
+                }
+            }
+        }
+        dom::set_text("#gpuPowerCapValue", &self.parity.gpu_power_cap);
+    }
+
+    pub fn read_toggle(&self, key: &str) -> bool {
+        match key {
+            "appService" => self.current_app().map(|app| app.service).unwrap_or(false),
+            "appBypass" => self.current_app().map(|app| app.bypass).unwrap_or(false),
+            "appBoot" => self.current_app().map(|app| app.boot).unwrap_or(false),
+            "zram" => self.tweaks.zram,
+            "zramWriteback" => self.tweaks.zram_writeback,
+            "batterySaver" => self.tweaks.battery_saver,
+            "boost" => self.advanced.boost,
+            "coreIsolation" => self.advanced.core_isolation,
+            "adb" => self.advanced.adb,
+            "forceGpu" => self.advanced.force_gpu,
+            "blurEffects" => self.appearance.blur,
+            "motion" => self.appearance.reduce_motion,
+            "navVibrant" => self.appearance.nav_vibrant,
+            "bannerImage" => self.appearance.banner,
+            "scrollAnimation" => !self.appearance.reduce_motion,
+            _ => self.parity.toggles.get(key).copied().unwrap_or(false),
+        }
+    }
+
+    pub fn sync_switches(&self) {
+        for button in dom::qsa("[data-toggle]") {
+            let key = dom::get_attr_el(&button, "data-toggle").unwrap_or_default();
+            let on = self.read_toggle(&key);
+            dom::toggle_class(&button, "is-on", on);
+            dom::set_attr_el(&button, "aria-checked", if on { "true" } else { "false" });
+        }
+
+        if let Some(row) = dom::by_id("zramWritebackRow") {
+            let locked = !self.tweaks.zram;
+            dom::toggle_class(&row, "is-locked", locked);
+            if let Some(switch) = dom::qs("[data-toggle='zramWriteback']") {
+                if let Some(html) = switch.dyn_ref::<HtmlElement>() {
+                    html.set_hidden(false);
+                }
+                if let Some(input) = switch.dyn_ref::<HtmlInputElement>() {
+                    input.set_disabled(locked);
+                }
+            }
+            dom::set_text(
+                "#zramWritebackSub",
+                if locked {
+                    "Requires ZRAM to be enabled."
+                } else {
+                    "Flush idle pages to storage."
+                },
+            );
+        }
+
+        let fpsgo_locked = !self
+            .parity
+            .toggles
+            .get("fpsgoEnabled")
+            .copied()
+            .unwrap_or(false);
+        for id in ["fpsgoPrefRow", "fpsgoGedRow"] {
+            if let Some(row) = dom::by_id(id) {
+                dom::toggle_class(&row, "is-locked", fpsgo_locked);
+                if let Some(control) = dom::qs_within(&row, ".switch") {
+                    if let Some(input) = control.dyn_ref::<HtmlInputElement>() {
+                        input.set_disabled(fpsgo_locked);
+                    }
+                }
+            }
+        }
+
+        if let Some(shortcut) = dom::by_id("gameSpaceShortcut") {
+            dom::set_hidden_el(
+                &shortcut,
+                !self
+                    .parity
+                    .toggles
+                    .get("gameSpaceShortcut")
+                    .copied()
+                    .unwrap_or(false),
+            );
+        }
+
+        let chips = [
+            (
+                "shortcutStateChip",
+                self.parity
+                    .toggles
+                    .get("gameSpaceShortcut")
+                    .copied()
+                    .unwrap_or(false),
+            ),
+            (
+                "sidePanelStateChip",
+                self.parity
+                    .toggles
+                    .get("sidePanel")
+                    .copied()
+                    .unwrap_or(false),
+            ),
+        ];
+        for (id, on) in chips {
+            if let Some(chip) = dom::by_id(id) {
+                let _ = chip.set_attribute(
+                    "class",
+                    &format!("chip {}", if on { "chip-green" } else { "chip-dim" }),
+                );
+                dom::set_text_el(&chip, if on { "On" } else { "Off" });
+            }
+        }
+
+        if let Some(app) = self.current_app() {
+            if let Some(body) = dom::by_id("appSettingsBody") {
+                dom::toggle_class(&body, "is-locked", !app.service);
+                if !app.service {
+                    let _ = body.set_attribute("inert", "");
+                } else {
+                    let _ = body.remove_attribute("inert");
+                }
+            }
+            dom::set_hidden("#serviceNote", app.service);
+            dom::set_html(
+                "#serviceMeta",
+                if app.service {
+                    "<span class=\"dot green\"></span> Active · foreground service"
+                } else {
+                    "<span class=\"dot\" style=\"background:var(--red)\"></span> Paused · profile saved"
+                },
+            );
+        }
+    }
+
+    pub fn apply_appearance(&self) {
+        let look = &self.appearance;
+        let palette = data::palette(&look.palette);
+        let system_prefers_dark = dom::window()
+            .match_media("(prefers-color-scheme: dark)")
+            .ok()
+            .flatten()
+            .map(|media| media.matches())
+            .unwrap_or(true);
+        let resolved_theme = if look.theme == "system" {
+            if system_prefers_dark {
+                "dark"
+            } else {
+                "light"
+            }
+        } else {
+            &look.theme
+        };
+        let light = resolved_theme == "light";
+        let Some(device) = dom::by_id("device") else {
+            return;
+        };
+        let _ = device.set_attribute("data-theme", resolved_theme);
+        let _ = device.set_attribute("data-tab-labels", &look.tab_labels);
+        dom::toggle_class(&device, "docked-nav", look.nav_style == "docked");
+        dom::toggle_class(&device, "no-blur", !look.blur);
+        dom::toggle_class(&device, "no-motion", look.reduce_motion);
+        dom::toggle_class(&device, "nav-vibrant", look.nav_vibrant);
+        dom::toggle_class(&device, "no-banner", !look.banner);
+
+        dom::set_style(&device, "--accent", palette.hex);
+        dom::set_style(&device, "--accent-2", palette.hex2);
+        dom::set_style(&device, "--accent-ink", palette.ink);
+        dom::set_style(
+            &device,
+            "--accent-text",
+            if light {
+                palette.light_text
+            } else {
+                palette.dark_text
+            },
+        );
+        dom::set_style(&device, "--accent-soft", &format!("rgba({}, .12)", palette.rgb));
+        dom::set_style(&device, "--accent-line", &format!("rgba({}, .30)", palette.rgb));
+        dom::set_style(&device, "--accent-wash", &format!("rgba({}, .18)", palette.rgb));
+        dom::set_style(
+            &device,
+            "--accent-sat",
+            &format!("{:.2}", look.accent_intensity / 100.0),
+        );
+        dom::set_style(&device, "--text-scale", &format!("{:.2}", look.text_size / 100.0));
+        dom::set_style(&device, "--nav-gap", &format!("{:.2}", look.nav_spacing / 100.0));
+        dom::set_style(&device, "--nav-scale", &format!("{:.2}", look.nav_size / 100.0));
+        dom::set_style(
+            &device,
+            "--banner-dim",
+            &format!("{:.3}", look.gradient / 100.0 * 0.55),
+        );
+
+        let radii = match look.corners.as_str() {
+            "smooth" => ["16px", "19px", "11px"],
+            "soft" => ["11px", "13px", "8px"],
+            _ => ["22px", "26px", "14px"],
+        };
+        dom::set_style(&device, "--radius-card", radii[0]);
+        dom::set_style(&device, "--radius-lg", radii[1]);
+        dom::set_style(&device, "--radius-sm", radii[2]);
+        dom::set_style(&device, "--nav-radius", &format!("{}px", look.nav_radius));
+
+        for button in dom::qsa("#themeSeg .seg-btn") {
+            let active =
+                dom::get_attr_el(&button, "data-theme-choice").as_deref() == Some(&look.theme);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        for button in dom::qsa("#paletteGrid .swatch") {
+            let active =
+                dom::get_attr_el(&button, "data-palette").as_deref() == Some(&look.palette);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        for button in dom::qsa("#cornerSeg .seg-btn") {
+            let active =
+                dom::get_attr_el(&button, "data-corner").as_deref() == Some(&look.corners);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        for button in dom::qsa("#navStyleSeg .seg-btn") {
+            let active =
+                dom::get_attr_el(&button, "data-nav-style").as_deref() == Some(&look.nav_style);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        for button in dom::qsa("#tabLabelsSeg .seg-btn") {
+            let active = dom::get_attr_el(&button, "data-tab-labels-choice").as_deref()
+                == Some(&look.tab_labels);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+
+        dom::set_text("#paletteName", palette.name);
+        dom::set_text("#cornerName", data::corner_label(&look.corners));
+        dom::set_text("#navCornerVal", &format!("{} px", look.nav_radius));
+        dom::set_input_value_if_unfocused("#navCorner", &look.nav_radius.to_string());
+        dom::paint_range_sel("#navCorner");
+
+        let ranges = [
+            ("navSpacing", "navSpacingVal", format!("{}%", look.nav_spacing), look.nav_spacing),
+            ("navSize", "navSizeVal", format!("{}%", look.nav_size), look.nav_size),
+            (
+                "accentIntensity",
+                "accentIntensityVal",
+                format!("{}%", look.accent_intensity),
+                look.accent_intensity,
+            ),
+            ("textSize", "textSizeVal", format!("{}%", look.text_size), look.text_size),
+            (
+                "bannerGradient",
+                "bannerGradientVal",
+                format!("{}%", look.gradient),
+                look.gradient,
+            ),
+        ];
+        for (id, label_id, text, value) in ranges {
+            dom::set_text(&format!("#{label_id}"), &text);
+            dom::set_input_value_if_unfocused(&format!("#{id}"), &value.to_string());
+            dom::paint_range_sel(&format!("#{id}"));
+        }
+
+        dom::set_text(
+            "#moreAppearanceValue",
+            &format!("{} · {}", data::theme_label(&look.theme), palette.name),
+        );
+        self.apply_banner_look();
+        self.sync_switches();
+    }
+
+    pub fn apply_color_preset(&mut self, preset: &str) {
+        self.parity.color.preset = preset.to_string();
+        if let Some(values) = data::color_preset(preset) {
+            self.parity.color.red = values[0];
+            self.parity.color.green = values[1];
+            self.parity.color.blue = values[2];
+            self.parity.color.saturation = values[3];
+        }
+        self.render_color();
+    }
+
+    pub fn set_color_channel(&mut self, key: &str, value: f64) {
+        match key {
+            "red" => self.parity.color.red = value,
+            "green" => self.parity.color.green = value,
+            "blue" => self.parity.color.blue = value,
+            "saturation" => self.parity.color.saturation = value,
+            _ => {}
+        }
+        self.parity.color.preset = "Custom".into();
+        self.render_color();
+    }
+
+    pub fn set_color_engine(&mut self, engine: &str) {
+        self.parity.color_engine = engine.to_string();
+        for button in dom::qsa("#colorEngineSeg .seg-btn") {
+            let active = dom::get_attr_el(&button, "data-color-engine").as_deref() == Some(engine);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        let label = dom::qs(&format!("#colorEngineSeg [data-color-engine='{engine}']"))
+            .map(|el| el.text_content().unwrap_or_default())
+            .unwrap_or_else(|| engine.to_string());
+        self.toast(&format!("Color engine · {}", label.trim()), "palette");
+    }
+
+    pub fn update_update_card(&self) {
+        if self.update_available {
+            return;
+        }
+        if let Some(card) = dom::by_id("updateCard") {
+            card.set_inner_html(
+                r##"<span class="icon-tile success"><svg class="i"><use href="#i-check-circle"></use></svg></span>
+      <span class="update-copy"><strong>You're up to date</strong><span>Stellarium 5.7.2 · latest build</span></span>
+      <span class="chip chip-green">Latest</span>"##,
+            );
+            let _ = card.set_attribute("aria-label", "Check for updates");
+        }
+    }
+
+    pub fn apply_heavy_preset(&mut self) {
+        let name = {
+            let Some(app) = self.current_app_mut() else {
+                return;
+            };
+            app.res = 85.0;
+            app.fps = 60.0;
+            app.graphics = "Performance".into();
+            app.texture = "High".into();
+            app.bypass = true;
+            app.name.clone()
+        };
+        self.tweaks.gpu = "performance".into();
+        self.tweaks.thermal = "balanced".into();
+        self.populate_app();
+        self.render_tweaks();
+        self.render_apps();
+        self.toast(&format!("Heavy UE4 preset applied to {name}"), "sparkles");
+    }
+
+    pub fn uninstall_current_app(&mut self) {
+        let Some(app) = self.current_app().cloned() else {
+            return;
+        };
+        self.apps.retain(|item| item.id != app.id);
+        if self.current_app_id.as_deref() == Some(app.id.as_str()) {
+            self.current_app_id = self.apps.first().map(|item| item.id.clone());
+        }
+        self.render_apps();
+        if self.current_app_id.is_some() {
+            self.populate_app();
+        }
+        self.go("apps");
+        self.toast(&format!("{} uninstalled", app.name), "trash");
+    }
+}
+
+fn app_chips(app: &AppProfile) -> String {
+    let mut chips = format!(
+        r#"<span class="chip chip-dim">{}</span><span class="chip chip-accent">{}</span>"#,
+        dom::html_escape(&app.cat),
+        dom::html_escape(&app.graphics)
+    );
+    if !app.service {
+        chips.push_str("<span class=\"chip chip-red\">Paused</span>");
+    }
+    chips
+}
