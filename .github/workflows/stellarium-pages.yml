@@ -1,4 +1,4 @@
-name: Stellarium Web
+name: Stellarium App
 
 on:
   push:
@@ -20,14 +20,14 @@ concurrency:
 
 jobs:
   build:
-    name: Build WASM and deploy
+    name: Build WASM, APK and module
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: stellarium-rust
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6.0.2
 
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -45,29 +45,122 @@ jobs:
           tool: trunk
 
       - name: Configure Pages
-        id: pages
         uses: actions/configure-pages@v5
 
-      - name: Build release
-        run: trunk build --release --public-url "${{ steps.pages.outputs.base_path }}/"
+      - name: Read app version
+        run: |
+          echo "STELLARIUM_VERSION=$(tr -d '\n\r ' < version)" >> "$GITHUB_ENV"
+          echo "STELLARIUM_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
 
-      - name: Package build
-        run: zip -r Stellarium-Web-Rust.zip dist
+      - name: Build release
+        run: trunk build --release --public-url ./
+
+      - name: Package web preview
+        run: zip -qr Stellarium-Web-Rust.zip dist
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: stellarium-rust/dist
 
-      - name: Send build to Telegram
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Decode keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p android/app
+            echo "$KEYSTORE" | base64 -d > android/app/stellarium.jks
+          else
+            echo "No KEYSTORE secret; building a debug-signed APK."
+          fi
+
+      - name: Build app manager APK
+        working-directory: ./stellarium-rust/android
+        env:
+          KS_PWD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Collect and verify APK
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+            echo "error: APK not found" >&2
+            exit 1
+          fi
+          OUT="Stellarium-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.apk"
+          cp "$APK" "$OUT"
+          BUILD_TOOLS=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
+            "$BUILD_TOOLS/apksigner" verify --verbose "$OUT"
+          fi
+          ls -lh "$OUT"
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f android/app/stellarium.jks
+
+      - name: Package flashable module
+        run: |
+          python3 scripts/package_module.py \
+            "Stellarium-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.apk" \
+            "$STELLARIUM_VERSION" "$STELLARIUM_VERSION_CODE"
+          unzip -l "Stellarium-App-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.zip"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: stellarium-app
+          path: |
+            stellarium-rust/Stellarium-*.apk
+            stellarium-rust/Stellarium-App-*.zip
+            stellarium-rust/Stellarium-Web-Rust.zip
+          if-no-files-found: error
+
+      - name: Send module zip to Telegram
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
-          TITLE: Stellarium Web
+          TITLE: Stellarium App
           VERSION: ${{ github.run_number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-        run: env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh Stellarium-Web-Rust.zip
+        run: |
+          if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
+            env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh \
+              "Stellarium-App-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.zip"
+          else
+            echo "Telegram bot token or chat id is undefined!"
+            exit 1
+          fi
+
+      - name: Send APK to Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          TITLE: Stellarium App
+          VERSION: ${{ github.run_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_MESSAGE: "Standalone APK - the flashable module zip installs this same build."
+        run: |
+          if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
+            env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh \
+              "Stellarium-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.apk"
+          else
+            echo "Telegram bot token or chat id is undefined!"
+            exit 1
+          fi
 
   deploy:
     name: Publish to GitHub Pages

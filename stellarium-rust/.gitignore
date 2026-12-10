@@ -1,2 +1,10 @@
 /target
 /dist
+/android/.gradle
+/android/build
+/android/app/build
+/android/app/stellarium.jks
+/android/local.properties
+/Stellarium-*.apk
+/Stellarium-App-*.zip
+/Stellarium-Web-Rust.zip

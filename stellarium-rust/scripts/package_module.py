@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Package Stellarium.apk into a flashable KernelSU/Magisk module zip.
+
+Usage: package_module.py <apk> [version] [version-code]
+
+The module metadata lives in ../module. The APK is copied to Stellarium.apk
+so customize.sh can install it on first flash and action.sh can reinstall it.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+META = ROOT / "module"
+STAGE = ROOT / "target" / "module-stage"
+
+
+def fail(message: str) -> "NoReturn":
+    raise SystemExit(f"error: {message}")
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        fail("usage: package_module.py <apk> [version] [version-code]")
+
+    apk = Path(sys.argv[1])
+    if not apk.is_absolute():
+        apk = (Path.cwd() / apk).resolve()
+    if not apk.is_file():
+        fail(f"APK not found: {apk}")
+
+    version = (
+        sys.argv[2]
+        if len(sys.argv) > 2
+        else (ROOT / "version").read_text(encoding="utf-8")
+    ).strip()
+    code = (
+        sys.argv[3]
+        if len(sys.argv) > 3
+        else os.environ.get("STELLARIUM_VERSION_CODE", "571")
+    ).strip()
+
+    if not (META / "module.prop").is_file():
+        fail(f"module metadata missing: {META}")
+
+    if STAGE.exists():
+        shutil.rmtree(STAGE)
+    shutil.copytree(META, STAGE)
+    shutil.copy2(apk, STAGE / "Stellarium.apk")
+
+    prop = STAGE / "module.prop"
+    text = prop.read_text(encoding="utf-8")
+    text = re.sub(r"^version=.*$", f"version={version}", text, flags=re.MULTILINE)
+    text = re.sub(r"^versionCode=.*$", f"versionCode={code}", text, flags=re.MULTILINE)
+    prop.write_text(text, encoding="utf-8", newline="\n")
+
+    out = ROOT / f"Stellarium-App-{version}-{code}.zip"
+    if out.exists():
+        out.unlink()
+
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for path in sorted(STAGE.rglob("*")):
+            if not path.is_file():
+                continue
+            arcname = path.relative_to(STAGE).as_posix()
+            info = zipfile.ZipInfo.from_file(path, arcname)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.date_time = (2026, 1, 1, 0, 0, 0)
+            mode = 0o755 if path.suffix == ".sh" or path.name == "update-binary" else 0o644
+            info.external_attr = (0o100000 | mode) << 16
+            zf.writestr(info, path.read_bytes())
+
+    print(f"{out} ({out.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    main()

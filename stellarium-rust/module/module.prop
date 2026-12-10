@@ -1,0 +1,6 @@
+id=stellarium_app
+name=Stellarium
+version=5.7.1
+versionCode=571
+author=VzXen
+description=MoonShot control surface in Rust/WASM. 16 screens, 6 live secrets, 26 archive concepts. Flashing this module installs the app; tap Action on the module card to open it.

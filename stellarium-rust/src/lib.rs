@@ -47,6 +47,7 @@ pub fn start() -> Result<(), JsValue> {
 
 impl App {
     pub fn boot(&mut self) {
+        self.apply_shell_mode();
         self.inject_search_buttons();
         self.init_banner_studio();
         self.render_everything();
@@ -68,6 +69,24 @@ impl App {
         });
         uptime.forget();
         self.schedule_banner_whisper(8_000);
+    }
+
+    /// The Android app manager wraps this same UI in a WebView and loads it
+    /// with `?app=1`. In that mode the presentation chrome is hidden and the
+    /// phone frame stretches to the native screen edge to edge.
+    fn apply_shell_mode(&self) {
+        let window = dom::window();
+        let search = window.location().search().unwrap_or_default();
+        let agent = window.navigator().user_agent().unwrap_or_default();
+        if !search.contains("app=1") && !agent.contains("StellariumApp") {
+            return;
+        }
+        if let Some(root) = dom::document().document_element() {
+            let _ = root.set_attribute("data-app", "1");
+        }
+        if let Some(body) = dom::document().body() {
+            dom::add_class(&body, "app-shell");
+        }
     }
 
     fn wire_events(&self) {

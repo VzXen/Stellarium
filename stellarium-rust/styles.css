@@ -4213,3 +4213,61 @@ button.about-version:focus-visible { outline: 2px solid var(--accent); outline-o
   .archive-grid { grid-template-columns: 1fr; }
   .egg-stage { height: 132px; }
 }
+
+/* =========================================================
+   ANDROID APP MANAGER SHELL
+   The same page is bundled in the Stellarium APK. The WebView
+   opens it with ?app=1, so drop the presentation chrome and
+   let the phone frame fill the real screen edge to edge.
+   ========================================================= */
+
+html[data-app] { background: #08080c; }
+html[data-app] body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #08080c;
+  overscroll-behavior: none;
+}
+html[data-app] body::before,
+html[data-app] body::after,
+html[data-app] .shell-glow,
+html[data-app] .shell-head,
+html[data-app] .screen-rail,
+html[data-app] .stage-caption { display: none !important; }
+
+html[data-app] .stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0;
+  display: block;
+}
+html[data-app] .device-space {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+}
+html[data-app] .device {
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+  transform: none;
+}
+html[data-app] .device::before,
+html[data-app] .device::after { display: none; }
+html[data-app] .device-screen { border-radius: 0; }
+
+/* The immersive activity hides the real system bars; pad the fake status
+   bar so a physical punch-hole never covers the clock or signal icons. */
+html[data-app] .statusbar {
+  height: calc(40px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+html[data-app] .status-camera {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
