@@ -3,10 +3,12 @@ mod choices;
 mod data;
 mod dom;
 mod eggs;
+mod host;
 mod modals;
 mod render;
 mod search;
 mod state;
+mod sync;
 
 use std::cell::RefCell;
 
@@ -51,6 +53,7 @@ impl App {
         self.inject_search_buttons();
         self.init_banner_studio();
         self.render_everything();
+        self.refresh_host(true);
         self.update_update_card();
         self.update_egg_badges();
         self.update_clock();
@@ -68,6 +71,10 @@ impl App {
             with_app_mut(|app| app.update_uptime());
         });
         uptime.forget();
+        let host_poll = Interval::new(10_000, || {
+            with_app_mut(|app| app.refresh_host(false));
+        });
+        host_poll.forget();
         self.schedule_banner_whisper(8_000);
     }
 
@@ -275,6 +282,7 @@ impl App {
         if let Some(button) = dom::closest(&target, "[data-color-preset]") {
             let preset = dom::get_attr_el(&button, "data-color-preset").unwrap_or_default();
             self.apply_color_preset(&preset);
+            self.push_color_scheme();
             self.toast(&format!("{preset} color scheme"), "palette");
             return;
         }
@@ -334,11 +342,13 @@ impl App {
         let action = dom::get_attr_el(&action_el, "data-action").unwrap_or_default();
         match action.as_str() {
             "power" => self.open_power_menu(),
+            "profile-choose" => self.open_choice("profile"),
             "update" => self.show_update_modal(),
             "rescan" => {
+                self.refresh_host(true);
                 self.render_apps();
                 self.toast(
-                    &format!("Rescan complete · {} profiles found", self.apps.len()),
+                    &format!("Rescan complete · {} profiles", self.apps.len()),
                     "refresh",
                 );
             }
@@ -528,7 +538,18 @@ impl App {
 
     fn handle_change(&mut self, input: &HtmlInputElement) {
         match input.id().as_str() {
-            "resSlider" | "fpsSlider" => self.render_apps(),
+            "resSlider" => {
+                self.push_app_resolution();
+                self.render_apps();
+            }
+            "fpsSlider" => {
+                self.push_app_fps();
+                self.render_apps();
+            }
+            "govOffset" => self.push_freq_offset(),
+            "bypassThreshold" | "cutOffLevel" => self.push_bypass(),
+            "guardTemp" | "guardBattery" | "boostDuration" => self.push_guard(),
+            "colorR" | "colorG" | "colorB" | "colorSat" => self.push_color_scheme(),
             "bannerTextSize" => {
                 let key = self.banner_type_target();
                 let size = self.banner_text_style(&key).size;
@@ -900,8 +921,11 @@ impl App {
     }
 
     fn update_uptime(&mut self) {
-        let elapsed = ((js_sys::Date::now() - self.boot_time) / 1000.0).floor() as u64;
-        let uptime = elapsed + 42 * 60 + 19;
+        let uptime = if self.host.connected && self.host.uptime > 0 {
+            self.host.uptime
+        } else {
+            ((js_sys::Date::now() - self.boot_time) / 1000.0).floor() as u64 + 42 * 60 + 19
+        };
         let hours = uptime / 3600;
         let minutes = (uptime % 3600) / 60;
         let seconds = uptime % 60;
@@ -1032,14 +1056,48 @@ impl App {
                     );
                     let _ = name;
                 }
+                if self.host.connected {
+                    if let Some(app) = self.current_app() {
+                        let pkg = app.pkg.clone();
+                        let on = app.service;
+                        let overrides = app.overrides.clone();
+                        if on {
+                            host::set_app_enabled(&pkg, true);
+                            for (ui_key, ui_value) in overrides {
+                                if let Some((config_key, config_value)) =
+                                    host::app_override_to_config(&ui_key, &ui_value)
+                                {
+                                    host::set_app_config(&pkg, config_key, &config_value);
+                                }
+                            }
+                        } else {
+                            host::set_app_enabled(&pkg, false);
+                        }
+                    }
+                }
             }
             "appBypass" => {
                 if let Some(app) = self.current_app_mut() {
                     app.bypass = !app.bypass;
                     let name = app.name.clone();
                     let on = app.bypass;
+                    app.overrides.insert(
+                        "bypass".to_string(),
+                        if on { "On" } else { "Off" }.to_string(),
+                    );
                     self.sync_switches();
                     self.toast(&format!("Battery bypass {} for {name}", if on { "on" } else { "off" }), "battery");
+                }
+                if self.host.connected {
+                    if let Some(app) = self.current_app() {
+                        let pkg = app.pkg.clone();
+                        let on = app.bypass;
+                        host::set_app_config(
+                            &pkg,
+                            "bypass_charging",
+                            if on { "true" } else { "false" },
+                        );
+                    }
                 }
             }
             "appBoot" => {
@@ -1172,6 +1230,7 @@ impl App {
                 if let Some(value) = self.parity.toggles.get_mut(key) {
                     *value = !*value;
                     let on = *value;
+                    self.push_toggle(key, on);
                     self.sync_switches();
                     if key == "fpsgoEnabled" {
                         self.render_parity_summaries();

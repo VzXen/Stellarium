@@ -235,25 +235,43 @@ impl App {
                 "io" => &tweaks.io,
                 _ => &tweaks.thermal,
             };
-            let (label, sub) = data::tweak_meta(key, value);
+            let (label, sub) = data::tweak_display(key, value);
             if let Some(el) = dom::qs(&format!("[data-tweak-value='{key}']")) {
-                dom::set_text_el(&el, label);
+                dom::set_text_el(&el, &label);
             }
             if let Some(el) = dom::qs(&format!("[data-tweak-sub='{key}']")) {
-                dom::set_text_el(&el, sub);
+                dom::set_text_el(&el, &sub);
             }
         }
         dom::set_text("#tweakRefreshValue", &format!("{} Hz", tweaks.refresh));
         dom::set_text("#homeRefreshValue", &format!("{} Hz · LTPS", tweaks.refresh));
         dom::set_text(
             "#homeProfileValue",
-            match tweaks.thermal.as_str() {
-                "performance" => "Performance",
-                "battery" => "Battery saver",
-                _ => "Balanced",
+            if self.host.connected {
+                match self.host.profile {
+                    1 => "Performance",
+                    3 => "Eco",
+                    _ => "Balanced",
+                }
+            } else {
+                match tweaks.thermal.as_str() {
+                    "performance" => "Performance",
+                    "battery" => "Eco",
+                    _ => "Balanced",
+                }
             },
         );
-        dom::set_text("#homeProfileSub", data::tweak_meta("cpu", &tweaks.cpu).0);
+        let active_cpu = if self.host.connected {
+            let slot = match self.host.profile {
+                1 => "cpuPerformance",
+                3 => "cpuPowersave",
+                _ => "cpuDefault",
+            };
+            self.parity.governor.get(slot).unwrap_or(&tweaks.cpu)
+        } else {
+            &tweaks.cpu
+        };
+        dom::set_text("#homeProfileSub", &data::tweak_display("cpu", active_cpu).0);
         self.sync_switches();
     }
 

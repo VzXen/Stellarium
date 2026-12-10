@@ -163,6 +163,53 @@ impl Default for More {
 }
 
 #[derive(Clone, Debug)]
+pub struct HostStatus {
+    pub connected: bool,
+    pub root: bool,
+    pub profile: u8,
+    pub battery: i32,
+    pub temperature: f64,
+    pub cpu: i32,
+    pub ram_used: f64,
+    pub ram_percent: i32,
+    pub uptime: u64,
+    pub fps: f64,
+    pub service: bool,
+    pub refresh: u32,
+    pub model: String,
+    pub android: String,
+    pub cores: u32,
+    pub available_cpu: Vec<String>,
+    pub available_io: Vec<String>,
+    pub available_mali: Vec<String>,
+}
+
+impl Default for HostStatus {
+    fn default() -> Self {
+        Self {
+            connected: false,
+            root: false,
+            profile: 2,
+            battery: -1,
+            temperature: 0.0,
+            cpu: 0,
+            ram_used: 0.0,
+            ram_percent: 0,
+            uptime: 0,
+            fps: 0.0,
+            service: false,
+            refresh: 0,
+            model: String::new(),
+            android: String::new(),
+            cores: 8,
+            available_cpu: Vec::new(),
+            available_io: Vec::new(),
+            available_mali: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct Bypass {
     pub threshold: f64,
     pub cutoff: f64,
@@ -329,6 +376,7 @@ pub struct App {
     pub advanced: Advanced,
     pub more: More,
     pub parity: Parity,
+    pub host: HostStatus,
     pub apps: Vec<AppProfile>,
     pub active_screen: String,
     pub banner_return: String,
@@ -373,6 +421,7 @@ impl App {
             advanced: Advanced::default(),
             more: More::default(),
             parity: Parity::default(),
+            host: HostStatus::default(),
             apps,
             active_screen: "home".into(),
             banner_return: "appearance".into(),

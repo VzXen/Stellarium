@@ -336,18 +336,18 @@
               <div class="telemetry" aria-label="Device telemetry">
                 <div class="metric">
                   <span class="metric-top"><svg class="i"><use href="#i-cpu"/></svg>CPU</span>
-                  <b>38%</b>
-                  <small>8 cores · 2.2 GHz</small>
+                  <b id="homeCpuValue">38%</b>
+                  <small id="homeCpuSub">8 cores · 2.2 GHz</small>
                 </div>
                 <div class="metric">
                   <span class="metric-top"><svg class="i"><use href="#i-thermometer"/></svg>Temp</span>
-                  <b>41°</b>
-                  <small>Cool · 0 throttle</small>
+                  <b id="homeTempValue">41°</b>
+                  <small id="homeTempSub">Cool · 0 throttle</small>
                 </div>
                 <div class="metric">
                   <span class="metric-top"><svg class="i"><use href="#i-layers"/></svg>RAM</span>
-                  <b>6.2 GB</b>
-                  <small>42% used</small>
+                  <b id="homeRamValue">6.2 GB</b>
+                  <small id="homeRamSub">42% used</small>
                 </div>
               </div>
 
@@ -362,7 +362,7 @@
               </button>
 
               <div class="split-cards">
-                <button class="profile-card" data-nav="tweaks">
+                <button class="profile-card" data-action="profile-choose">
                   <span class="profile-top">
                     <span>
                       <span class="card-kicker">Current profile</span>
@@ -387,9 +387,9 @@
               <section class="card device-card">
                 <div class="device-head">
                   <div>
-                    <p class="card-title">Infinix Note 30</p>
+                    <p class="card-title" id="homeDeviceName">Infinix Note 30</p>
                   </div>
-                  <span class="chip chip-green"><span class="dot green"></span> Connected</span>
+                  <span class="chip chip-green" id="homeServiceChip"><span class="dot green"></span> Connected</span>
                 </div>
                 <div class="device-grid">
                   <div class="device-cell"><span>SoC</span><b>MediaTek Helio G99</b><small>8 cores · 2.2 GHz</small></div>

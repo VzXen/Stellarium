@@ -1,0 +1,702 @@
+//! Host synchronisation: daemon config to UI state and back.
+//!
+//! Every function here is a no-op without the Android shell, so the web build
+//! keeps its local demo state. With the shell present the AZenith daemons are
+//! the source of truth for profiles, the 40 shared toggles, guard limits,
+//! bypass thresholds, governor choices, color calibration and the app list.
+
+use std::collections::HashMap;
+
+use serde_json::{Map, Value};
+
+use crate::data;
+use crate::dom;
+use crate::host;
+use crate::state::{App, AppProfile};
+
+impl App {
+    /// Read the daemon snapshot. `full` also loads config and app list; the
+    /// periodic poll only refreshes telemetry and the active profile.
+    pub fn refresh_host(&mut self, full: bool) {
+        if !host::present() {
+            return;
+        }
+        let Some(snapshot) = (if full {
+            host::snapshot()
+        } else {
+            host::telemetry()
+        }) else {
+            return;
+        };
+        let root = snapshot
+            .get("root")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.host.root = root;
+        self.host.connected = root;
+        if !root {
+            if full {
+                self.toast("Root access required", "lock");
+            }
+            self.render_host_telemetry();
+            return;
+        }
+        let previous_profile = self.host.profile;
+
+        if let Some(device) = snapshot.get("device") {
+            if let Some(model) = text(device.get("model")) {
+                self.host.model = model;
+            }
+            if let Some(android) = text(device.get("android")) {
+                self.host.android = android;
+            }
+            if let Some(cores) = number(device.get("cores")) {
+                self.host.cores = (cores as u32).max(1);
+            }
+        }
+        if let Some(available) = snapshot.get("available") {
+            self.host.available_cpu = strings(available.get("cpu"));
+            self.host.available_io = strings(available.get("io"));
+            self.host.available_mali = strings(available.get("mali"));
+        }
+
+        if let Some(status) = snapshot.get("status") {
+            if let Some(profile) = number(status.get("profile")) {
+                let profile = profile as i64;
+                if (1..=3).contains(&profile) {
+                    self.host.profile = profile as u8;
+                }
+            }
+            self.host.battery = number(status.get("battery"))
+                .map(|value| value as i32)
+                .unwrap_or(-1);
+            self.host.temperature = number(status.get("temperature")).unwrap_or(0.0);
+            self.host.cpu = number(status.get("cpu"))
+                .map(|value| value as i32)
+                .unwrap_or(0);
+            self.host.ram_used = number(status.get("ramUsedGb")).unwrap_or(0.0);
+            self.host.ram_percent = number(status.get("ramPercent"))
+                .map(|value| value as i32)
+                .unwrap_or(0);
+            self.host.uptime = number(status.get("uptime"))
+                .map(|value| value as u64)
+                .unwrap_or(0);
+            self.host.fps = number(status.get("fps")).unwrap_or(0.0);
+            self.host.refresh = number(status.get("refresh"))
+                .map(|value| value as u32)
+                .unwrap_or(0);
+            if self.host.refresh > 0 {
+                self.tweaks.refresh = self.host.refresh.to_string();
+            }
+            self.host.service = status
+                .get("service")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+        }
+
+        if full {
+            self.load_host_config(snapshot.get("config"));
+            self.load_host_applist(&snapshot);
+        }
+
+        let profile = self.host.profile;
+        self.tweaks.thermal = match profile {
+            1 => "performance".to_string(),
+            3 => "battery".to_string(),
+            _ => "balanced".to_string(),
+        };
+        if full || previous_profile != profile {
+            self.render_tweaks();
+        }
+        if full {
+            self.render_governor();
+            self.render_bypass();
+            self.render_color();
+            self.render_guard_controls();
+            self.render_parity_summaries();
+            self.render_apps();
+            self.populate_app();
+        }
+        self.render_host_telemetry();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Config to UI                                                        */
+    /* ------------------------------------------------------------------ */
+
+    fn load_host_config(&mut self, config: Option<&Value>) {
+        let Some(Value::Object(config)) = config else {
+            return;
+        };
+        if config.is_empty() {
+            return;
+        }
+
+        for ui in data::default_toggles().keys() {
+            let Some((key, inverted)) = host::toggle_key(ui) else {
+                continue;
+            };
+            if let Some(raw) = text(config.get(key)) {
+                if let Some(value) = bool_value(&raw) {
+                    self.parity
+                        .toggles
+                        .insert(ui.clone(), if inverted { !value } else { value });
+                }
+            }
+        }
+
+        if let Some(raw) = text(config.get("gpu_cap")) {
+            self.parity.gpu_power_cap = host::gpu_cap_from_config(&raw);
+        }
+        if let Some(value) = number(config.get("thermal_guard_temp")) {
+            self.parity.guard_temp = value;
+        }
+        if let Some(value) = number(config.get("thermal_guard_battery")) {
+            self.parity.guard_battery = value;
+        }
+        if let Some(value) = number(config.get("launch_boost_duration")) {
+            self.parity.boost_duration = value;
+        }
+        if let Some(value) = number(config.get("bypass_chg_threshold")) {
+            self.parity.bypass.threshold = value;
+        }
+        if let Some(value) = number(config.get("auto_cutoff_threshold")) {
+            self.parity.bypass.cutoff = value;
+        }
+        if let Some(raw) = text(config.get("scheme_config")) {
+            self.load_host_color(&raw);
+        }
+        if let Some(raw) = text(config.get("renderer")) {
+            self.parity.render_engine = host::renderer_from_config(&raw);
+        }
+
+        let default_cpu = text(config.get("default_cpu_gov")).unwrap_or_default();
+        let default_io = text(config.get("default_io")).unwrap_or_default();
+        let default_mali = text(config.get("default_mali_gov")).unwrap_or_default();
+        for (ui, custom_key, fallback) in [
+            ("cpuDefault", "custom_default_cpu_gov", default_cpu.as_str()),
+            ("cpuPerformance", "custom_performance_cpu_gov", ""),
+            ("cpuPowersave", "custom_powersave_cpu_gov", ""),
+            ("ioBalanced", "custom_default_io", default_io.as_str()),
+            ("ioPerformance", "custom_performance_io", ""),
+            ("ioPowersave", "custom_powersave_io", ""),
+            ("gpuBalanced", "custom_default_mali_gov", default_mali.as_str()),
+            ("gpuPerformance", "custom_performance_mali_gov", ""),
+            ("gpuPowersave", "custom_powersave_mali_gov", ""),
+        ] {
+            let value = text(config.get(custom_key))
+                .filter(|value| !value.is_empty())
+                .or_else(|| {
+                    if fallback.is_empty() {
+                        None
+                    } else {
+                        Some(fallback.to_string())
+                    }
+                });
+            if let Some(value) = value {
+                self.parity.governor.insert(ui.to_string(), value);
+            }
+        }
+
+        if let Some(raw) = text(config.get("freq_offset")) {
+            let offset = if raw.eq_ignore_ascii_case("disabled") {
+                100.0
+            } else {
+                raw.parse::<f64>().unwrap_or(100.0)
+            };
+            self.parity
+                .governor
+                .insert("offset".to_string(), offset.to_string());
+        }
+
+        self.tweaks.cpu = self
+            .parity
+            .governor
+            .get("cpuDefault")
+            .cloned()
+            .unwrap_or_else(|| "schedutil".into());
+        self.tweaks.gpu = self
+            .parity
+            .governor
+            .get("gpuBalanced")
+            .cloned()
+            .unwrap_or_else(|| "simple_ondemand".into());
+        self.tweaks.io = self
+            .parity
+            .governor
+            .get("ioBalanced")
+            .cloned()
+            .unwrap_or_else(|| "none".into());
+        if let Some(value) = number(config.get("auto_cutoff_threshold")) {
+            self.tweaks.charging = format!("{value}");
+        }
+    }
+
+    fn load_host_color(&mut self, raw: &str) {
+        let parts: Vec<f64> = raw
+            .split_whitespace()
+            .filter_map(|part| part.parse().ok())
+            .collect();
+        if parts.len() < 4 {
+            return;
+        }
+        self.parity.color.red = parts[0];
+        self.parity.color.green = parts[1];
+        self.parity.color.blue = parts[2];
+        self.parity.color.saturation = parts[3];
+        self.parity.color.preset = ["Default", "Vivid", "Warm", "Cool", "AMOLED"]
+            .iter()
+            .find(|preset| {
+                data::color_preset(preset)
+                    .map(|values| {
+                        (values[0] - parts[0]).abs() < 1.0
+                            && (values[1] - parts[1]).abs() < 1.0
+                            && (values[2] - parts[2]).abs() < 1.0
+                            && (values[3] - parts[3]).abs() < 1.0
+                    })
+                    .unwrap_or(false)
+            })
+            .map(|preset| preset.to_string())
+            .unwrap_or_else(|| "Custom".to_string());
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* App list                                                            */
+    /* ------------------------------------------------------------------ */
+
+    fn load_host_applist(&mut self, snapshot: &Value) {
+        let Some(Value::Object(applist)) = snapshot.get("applist") else {
+            return;
+        };
+        let labels = snapshot.get("labels").and_then(Value::as_object);
+        let versions = snapshot.get("versions").and_then(Value::as_object);
+
+        // Seed entries that are configured keep their artwork and names; every
+        // other seed is shown as paused until it is added.
+        for app in &mut self.apps {
+            app.service = false;
+            app.overrides.clear();
+        }
+        let mut known: HashMap<String, usize> = self
+            .apps
+            .iter()
+            .enumerate()
+            .map(|(index, app)| (app.pkg.clone(), index))
+            .collect();
+
+        for (pkg, value) in applist {
+            if !pkg.contains('.') {
+                continue;
+            }
+            let config = value.as_object();
+            let index = if let Some(index) = known.get(pkg).copied() {
+                index
+            } else {
+                let name = labels
+                    .and_then(|map| map.get(pkg))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| prettify_package(pkg));
+                let version = versions
+                    .and_then(|map| map.get(pkg))
+                    .and_then(Value::as_str)
+                    .unwrap_or("—")
+                    .to_string();
+                self.apps.push(AppProfile {
+                    id: pkg.clone(),
+                    name: name.clone(),
+                    pkg: pkg.clone(),
+                    version,
+                    cat: "Game".into(),
+                    category: "game".into(),
+                    icon: "gen".into(),
+                    initials: initials(&name),
+                    fps: 60.0,
+                    res: 100.0,
+                    graphics: "Balanced".into(),
+                    texture: "High".into(),
+                    bypass: false,
+                    boot: false,
+                    service: true,
+                    ue4: false,
+                    overrides: HashMap::new(),
+                });
+                let index = self.apps.len() - 1;
+                known.insert(pkg.clone(), index);
+                index
+            };
+
+            let Some(app) = self.apps.get_mut(index) else {
+                continue;
+            };
+            app.service = true;
+            if let Some(config) = config {
+                apply_app_config(app, config);
+            }
+        }
+
+        // The active app may have disappeared from the list.
+        let current = self.current_app_id.clone();
+        if current
+            .as_ref()
+            .map(|id| !self.apps.iter().any(|app| &app.id == id))
+            .unwrap_or(true)
+        {
+            self.current_app_id = self.apps.first().map(|app| app.id.clone());
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Telemetry                                                           */
+    /* ------------------------------------------------------------------ */
+
+    pub fn render_host_telemetry(&self) {
+        let host = &self.host;
+        if !host.connected {
+            dom::set_html(
+                "#homeServiceChip",
+                "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Root offline",
+            );
+            return;
+        }
+
+        dom::set_text("#homeCpuValue", &format!("{}%", host.cpu.max(0)));
+        dom::set_text(
+            "#homeCpuSub",
+            &format!(
+                "{} cores · {}",
+                host.cores,
+                if host.fps > 0.0 {
+                    format!("{:.0} fps", host.fps)
+                } else if host.cpu < 35 {
+                    "idle".to_string()
+                } else if host.cpu < 70 {
+                    "busy".to_string()
+                } else {
+                    "loaded".to_string()
+                }
+            ),
+        );
+        dom::set_text("#homeTempValue", &format!("{:.0}°", host.temperature));
+        dom::set_text(
+            "#homeTempSub",
+            if host.temperature >= 55.0 {
+                "Hot · throttling likely"
+            } else if host.temperature >= 45.0 {
+                "Warm · guard watching"
+            } else if host.temperature > 0.0 {
+                "Cool · no throttling"
+            } else {
+                "Sensor unavailable"
+            },
+        );
+        dom::set_text("#homeRamValue", &format!("{:.1} GB", host.ram_used));
+        dom::set_text("#homeRamSub", &format!("{}% used", host.ram_percent));
+        if host.battery >= 0 {
+            dom::set_style_sel(
+                ".status-battery span",
+                "width",
+                &format!("{}%", host.battery.clamp(0, 100)),
+            );
+        }
+        if host.refresh > 0 {
+            dom::set_text("#homeRefreshValue", &format!("{} Hz · active", host.refresh));
+        }
+        if !host.model.is_empty() {
+            dom::set_text("#homeDeviceName", &host.model);
+        }
+        dom::set_html(
+            "#homeServiceChip",
+            if host.service {
+                "<span class=\"dot green\"></span> Service active"
+            } else {
+                "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Service offline"
+            },
+        );
+
+        let profile = match host.profile {
+            1 => "Performance",
+            3 => "Eco",
+            _ => "Balanced",
+        };
+        let uptime = format_uptime(host.uptime);
+        if let Some(status) = dom::qs("[data-banner-el='status'] .banner-status") {
+            dom::set_html_el(
+                &status,
+                &format!(
+                    "<span class=\"dot green\"></span> {profile} <span class=\"sep\"></span> {uptime}"
+                ),
+            );
+        }
+        if let Some(alive) = dom::qs("[data-banner-el='alive'] .chip") {
+            dom::set_html_el(
+                &alive,
+                if host.service {
+                    "<span class=\"dot green\"></span>Alive · daemon"
+                } else {
+                    "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span>Daemon stopped"
+                },
+            );
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* UI to daemon pushes                                                 */
+    /* ------------------------------------------------------------------ */
+
+    pub fn push_toggle(&self, ui: &str, on: bool) {
+        if !self.host.connected {
+            return;
+        }
+        if let Some((key, inverted)) = host::toggle_key(ui) {
+            host::set_config_bool(key, if inverted { !on } else { on });
+        }
+        if let Some(command) = host::toggle_command(ui) {
+            host::profilesettings(command, if on { "1" } else { "0" });
+        }
+    }
+
+    pub fn push_app_resolution(&self) {
+        if !self.host.connected {
+            return;
+        }
+        let Some(app) = self.current_app() else {
+            return;
+        };
+        if !app.service {
+            return;
+        }
+        let value = if app.res >= 99.5 {
+            "default".to_string()
+        } else {
+            format!("{:.2}", app.res / 100.0)
+        };
+        host::set_app_config(&app.pkg, "resolution_downscale", &value);
+        host::set_app_config(&app.pkg, "resolution_fps", &format!("{:.0}", app.fps));
+    }
+
+    pub fn push_app_fps(&self) {
+        if !self.host.connected {
+            return;
+        }
+        let Some(app) = self.current_app() else {
+            return;
+        };
+        if !app.service {
+            return;
+        }
+        host::set_app_config(&app.pkg, "resolution_fps", &format!("{:.0}", app.fps));
+        let downscale = if app.res >= 99.5 {
+            "default".to_string()
+        } else {
+            format!("{:.2}", app.res / 100.0)
+        };
+        host::set_app_config(&app.pkg, "resolution_downscale", &downscale);
+    }
+
+    pub fn push_freq_offset(&self) {
+        if !self.host.connected {
+            return;
+        }
+        let offset = self
+            .parity
+            .governor
+            .get("offset")
+            .and_then(|value| value.parse::<f64>().ok())
+            .unwrap_or(100.0);
+        let value = if offset >= 99.5 {
+            "Disabled".to_string()
+        } else {
+            format!("{offset:.0}")
+        };
+        host::set_config("freq_offset", &value);
+    }
+
+    pub fn push_bypass(&self) {
+        if !self.host.connected {
+            return;
+        }
+        host::set_config(
+            "bypass_chg_threshold",
+            &format!("{:.0}", self.parity.bypass.threshold),
+        );
+        host::set_config(
+            "auto_cutoff_threshold",
+            &format!("{:.0}", self.parity.bypass.cutoff),
+        );
+    }
+
+    pub fn push_guard(&self) {
+        if !self.host.connected {
+            return;
+        }
+        host::set_config(
+            "thermal_guard_temp",
+            &format!("{:.0}", self.parity.guard_temp),
+        );
+        host::set_config(
+            "thermal_guard_battery",
+            &format!("{:.0}", self.parity.guard_battery),
+        );
+        host::set_config(
+            "launch_boost_duration",
+            &format!("{:.0}", self.parity.boost_duration),
+        );
+    }
+
+    pub fn push_color_scheme(&self) {
+        if !self.host.connected {
+            return;
+        }
+        let color = &self.parity.color;
+        let value = format!(
+            "{:.0} {:.0} {:.0} {:.0}",
+            color.red, color.green, color.blue, color.saturation
+        );
+        host::set_config("scheme_config", &value);
+        host::apply_color(
+            color.red.round() as i32,
+            color.green.round() as i32,
+            color.blue.round() as i32,
+            color.saturation.round() as i32,
+        );
+    }
+
+    /// Apply one of the three AZenith profiles. A manual pick leaves auto mode
+    /// first because the daemon rejects `--profile` while auto mode is on.
+    pub fn push_profile(&mut self, key: &str) -> bool {
+        let number = host::profile_number(key);
+        let mut applied = false;
+        if self.host.connected {
+            let manual = self
+                .parity
+                .toggles
+                .get("disableAutoMode")
+                .copied()
+                .unwrap_or(false);
+            if !manual {
+                if host::set_config_bool("auto_mode", false) {
+                    self.parity.toggles.insert("disableAutoMode".into(), true);
+                }
+            }
+            applied = host::apply_profile(number);
+            if applied {
+                self.host.profile = number;
+            }
+        } else {
+            self.host.profile = number;
+        }
+        self.tweaks.thermal = match number {
+            1 => "performance".to_string(),
+            3 => "battery".to_string(),
+            _ => "balanced".to_string(),
+        };
+        self.render_tweaks();
+        self.render_parity_summaries();
+        applied
+    }
+}
+
+fn apply_app_config(app: &mut AppProfile, config: &Map<String, Value>) {
+    for (config_key, value) in config {
+        let raw = text(Some(value)).unwrap_or_default();
+        if raws_default(&raw) {
+            continue;
+        }
+        if let Some((ui_key, ui_value)) = host::app_config_to_override(config_key, &raw) {
+            app.overrides.insert(ui_key.to_string(), ui_value);
+        }
+        match config_key.as_str() {
+            "resolution_downscale" => {
+                if let Ok(factor) = raw.parse::<f64>() {
+                    app.res = (factor * 100.0).clamp(10.0, 100.0);
+                }
+            }
+            "resolution_fps" => {
+                if let Ok(fps) = raw.parse::<f64>() {
+                    app.fps = fps.clamp(30.0, 165.0);
+                }
+            }
+            "bypass_charging" => {
+                app.bypass = bool_value(&raw).unwrap_or(false);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn raws_default(raw: &str) -> bool {
+    raw.trim().is_empty() || raw.eq_ignore_ascii_case("default")
+}
+
+fn text(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(value) => Some(value.clone()),
+        Value::Bool(value) => Some(if *value { "true" } else { "false" }.to_string()),
+        Value::Number(value) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+fn number(value: Option<&Value>) -> Option<f64> {
+    match value? {
+        Value::Number(value) => value.as_f64(),
+        Value::String(value) => value.trim().parse().ok(),
+        Value::Bool(value) => Some(if *value { 1.0 } else { 0.0 }),
+        _ => None,
+    }
+}
+
+fn strings(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn bool_value(raw: &str) -> Option<bool> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "on" | "yes" | "enabled" => Some(true),
+        "false" | "0" | "off" | "no" | "disabled" => Some(false),
+        _ => None,
+    }
+}
+
+fn prettify_package(pkg: &str) -> String {
+    let last = pkg.rsplit('.').next().unwrap_or(pkg);
+    let mut chars = last.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => pkg.to_string(),
+    }
+}
+
+fn initials(name: &str) -> String {
+    let mut out = String::new();
+    for word in name.split_whitespace().take(2) {
+        if let Some(first) = word.chars().next() {
+            out.extend(first.to_uppercase());
+        }
+    }
+    if out.is_empty() {
+        name.chars().take(2).collect::<String>().to_uppercase()
+    } else {
+        out
+    }
+}
+
+fn format_uptime(seconds: u64) -> String {
+    let hours = seconds / 3600;
+    let minutes = (seconds % 3600) / 60;
+    if hours > 0 {
+        format!("{hours}h {minutes}m")
+    } else {
+        format!("{minutes}m")
+    }
+}
+

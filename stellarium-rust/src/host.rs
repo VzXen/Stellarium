@@ -1,0 +1,384 @@
+//! Bridge to the native Android shell.
+//!
+//! The web build has no `StellariumHost` object and every function here then
+//! behaves as a no-op. In the APK, `RootBridge` exposes the AZenith daemon
+//! config and profile commands through this object.
+
+use js_sys::{Function, Reflect};
+use serde_json::Value;
+use wasm_bindgen::{JsCast, JsValue};
+
+fn host() -> Option<JsValue> {
+    let window = web_sys::window()?;
+    let host = Reflect::get(&window, &JsValue::from_str("StellariumHost")).ok()?;
+    if host.is_null() || host.is_undefined() {
+        None
+    } else {
+        Some(host)
+    }
+}
+
+fn call0(name: &str) -> Option<JsValue> {
+    let host = host()?;
+    let function = Reflect::get(&host, &JsValue::from_str(name))
+        .ok()?
+        .dyn_into::<Function>()
+        .ok()?;
+    function.call0(&host).ok()
+}
+
+fn call1(name: &str, a: &JsValue) -> Option<JsValue> {
+    let host = host()?;
+    let function = Reflect::get(&host, &JsValue::from_str(name))
+        .ok()?
+        .dyn_into::<Function>()
+        .ok()?;
+    function.call1(&host, a).ok()
+}
+
+fn call2(name: &str, a: &JsValue, b: &JsValue) -> Option<JsValue> {
+    let host = host()?;
+    let function = Reflect::get(&host, &JsValue::from_str(name))
+        .ok()?
+        .dyn_into::<Function>()
+        .ok()?;
+    function.call2(&host, a, b).ok()
+}
+
+pub fn present() -> bool {
+    host().is_some()
+}
+
+pub fn snapshot() -> Option<Value> {
+    let raw = call0("snapshot")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+pub fn telemetry() -> Option<Value> {
+    let raw = call0("telemetry")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+pub fn set_config(key: &str, value: &str) -> bool {
+    call2(
+        "setConfig",
+        &JsValue::from_str(key),
+        &JsValue::from_str(value),
+    )
+    .and_then(|value| value.as_bool())
+    .unwrap_or(false)
+}
+
+pub fn set_config_bool(key: &str, value: bool) -> bool {
+    set_config(key, if value { "true" } else { "false" })
+}
+
+pub fn set_config_int(key: &str, value: i64) -> bool {
+    set_config(key, &value.to_string())
+}
+
+pub fn apply_profile(profile: u8) -> bool {
+    call1("applyProfile", &JsValue::from_f64(profile as f64))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+pub fn profilesettings(command: &str, argument: &str) -> bool {
+    call2(
+        "profilesettings",
+        &JsValue::from_str(command),
+        &JsValue::from_str(argument),
+    )
+    .and_then(|value| value.as_bool())
+    .unwrap_or(false)
+}
+
+pub fn set_app_config(pkg: &str, key: &str, value: &str) -> bool {
+    call3(
+        "setAppConfig",
+        &JsValue::from_str(pkg),
+        &JsValue::from_str(key),
+        &JsValue::from_str(value),
+    )
+    .and_then(|value| value.as_bool())
+    .unwrap_or(false)
+}
+
+pub fn set_app_enabled(pkg: &str, enabled: bool) -> bool {
+    call2(
+        "setAppEnabled",
+        &JsValue::from_str(pkg),
+        &JsValue::from_bool(enabled),
+    )
+    .and_then(|value| value.as_bool())
+    .unwrap_or(false)
+}
+
+pub fn set_refresh_rate(hz: u32) -> bool {
+    call1("setRefreshRate", &JsValue::from_f64(hz as f64))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+pub fn apply_color(red: i32, green: i32, blue: i32, saturation: i32) -> bool {
+    let host = match host() {
+        Some(host) => host,
+        None => return false,
+    };
+    let function = match Reflect::get(&host, &JsValue::from_str("applyColor"))
+        .ok()
+        .and_then(|value| value.dyn_into::<Function>().ok())
+    {
+        Some(function) => function,
+        None => return false,
+    };
+    function
+        .call4(
+            &host,
+            &JsValue::from_f64(red as f64),
+            &JsValue::from_f64(green as f64),
+            &JsValue::from_f64(blue as f64),
+            &JsValue::from_f64(saturation as f64),
+        )
+        .ok()
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+fn call3(name: &str, a: &JsValue, b: &JsValue, c: &JsValue) -> Option<JsValue> {
+    let host = host()?;
+    let function = Reflect::get(&host, &JsValue::from_str(name))
+        .ok()?
+        .dyn_into::<Function>()
+        .ok()?;
+    function.call3(&host, a, b, c).ok()
+}
+
+/* ---------------------------------------------------------------------- */
+/* UI to daemon mappings                                                   */
+/* ---------------------------------------------------------------------- */
+
+/// Config key for a global toggle, and whether the UI value is inverted.
+pub fn toggle_key(ui: &str) -> Option<(&'static str, bool)> {
+    Some(match ui {
+        "performanceLite" => ("cpu_limit", false),
+        "gamePreloading" => ("app_preload", false),
+        "memoryCleaner" => ("clear_bg", false),
+        "appPriorityControl" => ("app_priority", false),
+        "dndGaming" => ("dnd", false),
+        "filesystemTrim" => ("fstrim", false),
+        "thermalCore" => ("thermalcore", false),
+        "toastNotifications" => ("show_toast", false),
+        "profileNotifications" => ("profile_notifications", false),
+        "disableAutoMode" => ("auto_mode", true),
+        "disableTweaks" => ("disable_tweak", false),
+        "profileTimeout" => ("drop_foreground", false),
+        "verboseLogging" => ("debug_mode", false),
+        "fpsgoEnabled" => ("use_fpsgo", false),
+        "fpsgoGed" => ("fpsged", false),
+        "bypassEnabled" => ("bypass_chg", false),
+        "autoCutOff" => ("auto_cutoff_charging", false),
+        "bypassUseThreshold" => ("bypass_chg_threshold_enabled", false),
+        "prefSchedulerTuning" => ("schedtunes", false),
+        "prefSurfaceFlingerLatency" => ("sfl", false),
+        "prefSurfaceFlingerImage" => ("sf_image", false),
+        "prefHighTouchPolling" => ("touch_rate", false),
+        "prefJitCompilation" => ("justintime", false),
+        "prefDisableTracing" => ("disable_trace", false),
+        "prefDisableSystemLogging" => ("kill_logd", false),
+        "prefGpuScheduling" => ("mali_sched", false),
+        "prefSustainedGaming" => ("sustained_gaming", false),
+        "prefDynamicGpuCap" => ("dynamic_gpu_cap", false),
+        "prefUe4ThreadAffinity" => ("ue4_affinity", false),
+        "prefDisableAnisotropic" => ("ged_aniso", false),
+        "prefKsm" => ("ksm", false),
+        "prefGameMemoryPreset" => ("gaming_memory", false),
+        "prefGameIoPreset" => ("gaming_io", false),
+        "prefDisableThermal" => ("disable_thermal", false),
+        "prefExternalThermal" => ("external_thermal", false),
+        "sidePanel" => ("force_sidepanel", false),
+        "thermalGuard" => ("thermal_guard", false),
+        "gameLaunchBoost" => ("launch_boost", false),
+        "launchMemoryBoost" => ("launch_mem_io", false),
+        "gameSessionSummary" => ("session_summary", false),
+        _ => return None,
+    })
+}
+
+/// An immediate daemon command for toggles that have one upstream.
+pub fn toggle_command(ui: &str) -> Option<&'static str> {
+    Some(match ui {
+        "thermalCore" => "setthermalcore",
+        "prefSustainedGaming" => "SetSustainedGaming",
+        "prefDynamicGpuCap" => "SetDynamicGpuCap",
+        "prefDisableAnisotropic" => "SetGedAniso",
+        "prefKsm" => "SetKsm",
+        "prefGameMemoryPreset" => "SetGamingMemory",
+        "prefGameIoPreset" => "SetGamingIo",
+        "prefSurfaceFlingerImage" => "applysfimage",
+        "prefHighTouchPolling" => "applytouchrate",
+        _ => return None,
+    })
+}
+
+pub fn governor_config_key(ui: &str) -> Option<&'static str> {
+    Some(match ui {
+        "cpuDefault" => "custom_default_cpu_gov",
+        "cpuPerformance" => "custom_performance_cpu_gov",
+        "cpuPowersave" => "custom_powersave_cpu_gov",
+        "ioBalanced" => "custom_default_io",
+        "ioPerformance" => "custom_performance_io",
+        "ioPowersave" => "custom_powersave_io",
+        "gpuBalanced" => "custom_default_mali_gov",
+        "gpuPerformance" => "custom_performance_mali_gov",
+        "gpuPowersave" => "custom_powersave_mali_gov",
+        _ => return None,
+    })
+}
+
+/// Profile (1/2/3) that owns this governor slot.
+pub fn governor_profile(ui: &str) -> Option<u8> {
+    Some(match ui {
+        "cpuPerformance" | "ioPerformance" | "gpuPerformance" => 1,
+        "cpuDefault" | "ioBalanced" | "gpuBalanced" => 2,
+        "cpuPowersave" | "ioPowersave" | "gpuPowersave" => 3,
+        _ => return None,
+    })
+}
+
+pub fn governor_command(ui: &str) -> Option<&'static str> {
+    Some(match ui {
+        "cpuDefault" | "cpuPerformance" | "cpuPowersave" => "setsgov",
+        "ioBalanced" | "ioPerformance" | "ioPowersave" => "setsIO",
+        "gpuBalanced" | "gpuPerformance" | "gpuPowersave" => "setsMaliGov",
+        _ => return None,
+    })
+}
+
+pub fn profile_number(key: &str) -> u8 {
+    match key {
+        "performance" => 1,
+        "battery" | "eco" => 3,
+        _ => 2,
+    }
+}
+
+pub fn profile_key(number: i64) -> &'static str {
+    match number {
+        1 => "performance",
+        3 => "battery",
+        _ => "balanced",
+    }
+}
+
+pub fn gpu_cap_from_config(value: &str) -> String {
+    let value = value.trim();
+    if value.is_empty()
+        || value.eq_ignore_ascii_case("default")
+        || value.eq_ignore_ascii_case("disabled")
+    {
+        "Disabled".to_string()
+    } else if value.ends_with(" MHz") {
+        value.to_string()
+    } else {
+        format!("{value} MHz")
+    }
+}
+
+pub fn gpu_cap_to_config(value: &str) -> String {
+    let value = value.trim();
+    if value.eq_ignore_ascii_case("disabled") || value.eq_ignore_ascii_case("default") {
+        "Disabled".to_string()
+    } else {
+        value.trim_end_matches(" MHz").to_string()
+    }
+}
+
+pub fn renderer_from_config(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "skiagl" => "SkiaGL".to_string(),
+        "skiavk" => "SkiaVK".to_string(),
+        "vulkan" => "Vulkan".to_string(),
+        _ => "Default".to_string(),
+    }
+}
+
+pub fn renderer_to_config(value: &str) -> &'static str {
+    match value {
+        "SkiaGL" | "SkiaGL (Threaded)" => "skiagl",
+        "SkiaVK" | "SkiaVK (Threaded)" => "skiavk",
+        "Vulkan" => "skiavk",
+        _ => "default",
+    }
+}
+
+pub fn refresh_to_config(value: &str) -> String {
+    value.trim().trim_end_matches(" Hz").to_string()
+}
+
+pub fn app_override_to_config(key: &str, value: &str) -> Option<(&'static str, String)> {
+    let default = value == "Default" || value.eq_ignore_ascii_case("default");
+    let (config_key, config_value) = match key {
+        "performanceLite" => ("perf_lite_mode", bool_value(value)),
+        "preload" => ("game_preload", bool_value(value)),
+        "priority" => ("app_priority", bool_value(value)),
+        "dnd" => ("dnd_on_gaming", bool_value(value)),
+        "refresh" => ("refresh_rate", refresh_to_config(value)),
+        "renderer" => ("renderer", renderer_to_config(value).to_string()),
+        "gpuCap" => ("gpu_cap", gpu_cap_to_config(value)),
+        "fpsgo" => ("fpsgo", bool_value(value)),
+        "bypass" => ("bypass_charging", bool_value(value)),
+        "launchBoost" => ("launch_boost", bool_value(value)),
+        "boostDuration" => (
+            "launch_boost_duration",
+            value.trim_end_matches('s').to_string(),
+        ),
+        "memBoost" => ("launch_mem_io", bool_value(value)),
+        _ => return None,
+    };
+    Some((
+        config_key,
+        if default { "default".to_string() } else { config_value },
+    ))
+}
+
+pub fn app_config_to_override(config_key: &str, value: &str) -> Option<(&'static str, String)> {
+    let value = value.trim();
+    if value.is_empty() || value.eq_ignore_ascii_case("default") {
+        return None;
+    }
+    Some(match config_key {
+        "perf_lite_mode" => ("performanceLite", bool_label(value)),
+        "game_preload" => ("preload", bool_label(value)),
+        "app_priority" => ("priority", bool_label(value)),
+        "dnd_on_gaming" => ("dnd", bool_label(value)),
+        "refresh_rate" => ("refresh", format!("{} Hz", refresh_to_config(value))),
+        "renderer" => ("renderer", renderer_from_config(value)),
+        "gpu_cap" => ("gpuCap", gpu_cap_from_config(value)),
+        "fpsgo" => ("fpsgo", bool_label(value)),
+        "bypass_charging" => ("bypass", bool_label(value)),
+        "launch_boost" => ("launchBoost", bool_label(value)),
+        "launch_boost_duration" => (
+            "boostDuration",
+            format!("{}s", value.trim_end_matches('s')),
+        ),
+        "launch_mem_io" => ("memBoost", bool_label(value)),
+        _ => return None,
+    })
+}
+
+fn bool_value(value: &str) -> String {
+    match value {
+        "On" | "on" | "true" | "1" => "true".to_string(),
+        "Off" | "off" | "false" | "0" => "false".to_string(),
+        _ => "default".to_string(),
+    }
+}
+
+fn bool_label(value: &str) -> String {
+    match value {
+        "true" | "1" | "on" | "yes" => "On".to_string(),
+        "false" | "0" | "off" | "no" => "Off".to_string(),
+        _ => "Default".to_string(),
+    }
+}

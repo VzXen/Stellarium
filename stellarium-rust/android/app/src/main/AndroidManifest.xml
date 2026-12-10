@@ -4,6 +4,8 @@
     <!-- The UI is entirely bundled; WebView only needs this for the https
          asset origin used to load the local WASM bundle. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Resolve labels and versions for apps configured in the daemon list. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <application
         android:allowBackup="true"

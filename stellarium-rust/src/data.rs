@@ -758,9 +758,9 @@ pub const MOON_PHASE_NAMES: [&str; 8] = [
 pub fn color_preset(preset: &str) -> Option<[f64; 4]> {
     match preset {
         "Default" => Some([1000.0, 1000.0, 1000.0, 1000.0]),
-        "Vivid" => Some([1000.0, 1000.0, 1000.0, 1180.0]),
-        "Warm" => Some([1000.0, 910.0, 780.0, 960.0]),
-        "Cool" => Some([840.0, 940.0, 1000.0, 960.0]),
+        "Vivid" => Some([1000.0, 1000.0, 1000.0, 1250.0]),
+        "Warm" => Some([1050.0, 1000.0, 950.0, 1100.0]),
+        "Cool" => Some([950.0, 950.0, 1050.0, 1000.0]),
         "AMOLED" => Some([1020.0, 1020.0, 1020.0, 1150.0]),
         _ => None,
     }
@@ -790,6 +790,42 @@ pub fn tweak_meta(kind: &str, value: &str) -> (&'static str, &'static str) {
         },
         _ => ("Default", ""),
     }
+}
+
+/// Human label for a live value. Known presets get their polished copy;
+/// arbitrary kernel governors are shown verbatim instead of pretending to be
+/// Schedutil.
+pub fn tweak_display(kind: &str, value: &str) -> (String, String) {
+    if value.is_empty() {
+        return ("Unavailable".into(), "Not reported by the kernel".into());
+    }
+    match kind {
+        "cpu" => match value {
+            "schedutil" => meta_pair(kind, value),
+            "performance" => meta_pair(kind, value),
+            "powersave" => meta_pair(kind, value),
+            other => (other.to_string(), "Kernel CPU governor".into()),
+        },
+        "gpu" => match value {
+            "simple_ondemand" => meta_pair(kind, value),
+            "performance" => meta_pair(kind, value),
+            "powersave" => meta_pair(kind, value),
+            other => (other.to_string(), "Mali GPU policy".into()),
+        },
+        "io" => match value {
+            "bfq" => meta_pair(kind, value),
+            "none" => meta_pair(kind, value),
+            "mq-deadline" => meta_pair(kind, value),
+            other => (other.to_string(), "Kernel I/O scheduler".into()),
+        },
+        "thermal" => meta_pair(kind, value),
+        _ => meta_pair(kind, value),
+    }
+}
+
+fn meta_pair(kind: &str, value: &str) -> (String, String) {
+    let (label, sub) = tweak_meta(kind, value);
+    (label.to_string(), sub.to_string())
 }
 
 pub fn toggle_label(key: &str) -> String {

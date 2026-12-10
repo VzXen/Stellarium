@@ -1652,6 +1652,7 @@ button.profile-card:hover { background: var(--surface-2); }
 .app-icon.lg { width: 58px; height: 58px; border-radius: 18px; font-size: 15px; }
 .app-icon.xl { width: 76px; height: 76px; border-radius: 24px; font-size: 20px; }
 .app-icon.ml { background: linear-gradient(145deg, #3e62c7, #203d93 62%, #16275f); }
+.app-icon.gen { background: linear-gradient(145deg, #5b6478, #2c3345 64%, #1a1f2b); }
 .app-icon.ww { background: linear-gradient(145deg, #4a5061, #1b1f2a 64%, #10131b); }
 .app-icon.gfn { background: linear-gradient(145deg, #9ddb3d, #5d9f13 64%, #2f5c05); color: #142407; text-shadow: none; }
 .app-icon.p5r { background: linear-gradient(145deg, #e04040, #a5181e 64%, #68090c); }

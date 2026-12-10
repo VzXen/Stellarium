@@ -78,6 +78,9 @@ public final class MainActivity extends Activity {
 
         view.setWebViewClient(new AssetClient());
         view.setWebChromeClient(new ChromeClient());
+        // The page is only ever loaded from the bundled asset origin, so the
+        // root bridge is not reachable from remote content.
+        view.addJavascriptInterface(new RootBridge(this), "StellariumHost");
         web = view;
         setContentView(view);
         view.loadUrl(START_URL);

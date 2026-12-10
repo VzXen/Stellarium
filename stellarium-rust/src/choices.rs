@@ -1,5 +1,6 @@
 use crate::data;
 use crate::dom;
+use crate::host;
 use crate::state::App;
 
 #[derive(Clone, Debug)]
@@ -108,6 +109,7 @@ impl App {
             "gpu" => self.tweaks.gpu.clone(),
             "io" => self.tweaks.io.clone(),
             "thermal" => self.tweaks.thermal.clone(),
+            "profile" => host::profile_key(self.host.profile as i64).to_string(),
             "refresh" => self.tweaks.refresh.clone(),
             "charging" => self.tweaks.charging.clone(),
             "graphics" => self
@@ -135,35 +137,71 @@ impl App {
                 title: "CPU governor".into(),
                 subtitle: "How the eight cores ramp under load.".into(),
                 foot: "The governor is applied immediately and saved to this device.".into(),
-                options: opts(&[
-                    ("schedutil", "Schedutil", "Balanced ramp · recommended"),
-                    ("performance", "Performance", "Holds peak clocks · more heat"),
-                    ("powersave", "Powersave", "Locks low clocks · best battery"),
-                ]),
+                options: self
+                    .governor_options("cpu")
+                    .iter()
+                    .map(|value| {
+                        ChoiceOption::new(
+                            value,
+                            value,
+                            if value == "schedutil" {
+                                "Balanced ramp · recommended"
+                            } else if value == "performance" {
+                                "Holds peak clocks · more heat"
+                            } else if value == "powersave" {
+                                "Locks low clocks · best battery"
+                            } else {
+                                "Read from this kernel"
+                            },
+                        )
+                    })
+                    .collect(),
             },
             "gpu" => ChoiceSpec {
                 title: "GPU governor".into(),
                 subtitle: "How the Mali GPU responds to load.".into(),
                 foot: "A per-device setting, not a per-app profile.".into(),
-                options: opts(&[
-                    (
-                        "simple_ondemand",
-                        "Mali balanced",
-                        "Dynamic scaling · recommended",
-                    ),
-                    ("performance", "Mali boost", "Highest clocks · runs hotter"),
-                    ("powersave", "Mali powersave", "Lower clocks · longer battery"),
-                ]),
+                options: self
+                    .governor_options("gpu")
+                    .iter()
+                    .map(|value| {
+                        ChoiceOption::new(
+                            value,
+                            value,
+                            if value == "simple_ondemand" {
+                                "Dynamic scaling · recommended"
+                            } else if value == "performance" {
+                                "Highest clocks · runs hotter"
+                            } else if value == "powersave" {
+                                "Lower clocks · longer battery"
+                            } else {
+                                "Read from this Mali driver"
+                            },
+                        )
+                    })
+                    .collect(),
             },
             "io" => ChoiceSpec {
                 title: "I/O scheduler".into(),
                 subtitle: "Queueing strategy for storage requests.".into(),
                 foot: "Changing this can briefly stutter heavy writes.".into(),
-                options: opts(&[
-                    ("mq-deadline", "MQ Deadline", "Low-latency · recommended"),
-                    ("bfq", "BFQ", "Fair queueing · desktop feel"),
-                    ("none", "None", "Minimal overhead · UFS friendly"),
-                ]),
+                options: self
+                    .governor_options("io")
+                    .iter()
+                    .map(|value| {
+                        ChoiceOption::new(
+                            value,
+                            value,
+                            if value == "bfq" {
+                                "Fair queueing · desktop feel"
+                            } else if value == "none" {
+                                "Minimal overhead · UFS friendly"
+                            } else {
+                                "Read from this kernel"
+                            },
+                        )
+                    })
+                    .collect(),
             },
             "thermal" => ChoiceSpec {
                 title: "Thermal profile".into(),
@@ -173,6 +211,17 @@ impl App {
                     ("balanced", "Balanced", "Comfortable skin temps · recommended"),
                     ("performance", "Performance", "Holds clocks longer · warmer"),
                     ("battery", "Battery first", "Lower clocks · quieter games"),
+                ]),
+            },
+            "profile" => ChoiceSpec {
+                title: "Stellarium profile".into(),
+                subtitle: "The daemon applies the same three profiles as AZenith.".into(),
+                foot: "Choosing a profile turns auto mode off so the daemon accepts the manual pick."
+                    .into(),
+                options: opts(&[
+                    ("performance", "Performance", "1 · Peak clocks, maximum frames"),
+                    ("balanced", "Balanced", "2 · Adaptive, recommended daily"),
+                    ("battery", "Eco", "3 · Battery first, lower ceilings"),
                 ]),
             },
             "refresh" => ChoiceSpec {
@@ -323,7 +372,7 @@ impl App {
                 title: "Default CPU Governor".into(),
                 subtitle: "Governor used by the Balanced profile.".into(),
                 foot: "Available values are representative of this MediaTek kernel.".into(),
-                options: data::parity_governors("cpu")
+                options: self.governor_options("cpu")
                     .iter()
                     .map(|value| {
                         ChoiceOption::new(
@@ -342,7 +391,7 @@ impl App {
                 title: "Performance CPU Governor".into(),
                 subtitle: "CPU policy while Performance mode is active.".into(),
                 foot: "Thermal protection remains enabled.".into(),
-                options: data::parity_governors("cpu")
+                options: self.governor_options("cpu")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "Performance profile policy"))
                     .collect(),
@@ -351,7 +400,7 @@ impl App {
                 title: "Powersave CPU Governor".into(),
                 subtitle: "CPU policy while Battery Saver is active.".into(),
                 foot: "Available values are representative of this MediaTek kernel.".into(),
-                options: data::parity_governors("cpu")
+                options: self.governor_options("cpu")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "Powersave profile policy"))
                     .collect(),
@@ -360,7 +409,7 @@ impl App {
                 title: "Balanced I/O Scheduler".into(),
                 subtitle: "Storage queue policy for Balanced mode.".into(),
                 foot: "Changing the scheduler may briefly interrupt heavy writes.".into(),
-                options: data::parity_governors("io")
+                options: self.governor_options("io")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "I/O queue policy"))
                     .collect(),
@@ -369,7 +418,7 @@ impl App {
                 title: "Performance I/O Scheduler".into(),
                 subtitle: "Storage queue policy for Performance mode.".into(),
                 foot: "Only schedulers exposed by the kernel are selectable.".into(),
-                options: data::parity_governors("io")
+                options: self.governor_options("io")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "I/O queue policy"))
                     .collect(),
@@ -378,7 +427,7 @@ impl App {
                 title: "Powersave I/O Scheduler".into(),
                 subtitle: "Storage queue policy for Battery Saver.".into(),
                 foot: "Only schedulers exposed by the kernel are selectable.".into(),
-                options: data::parity_governors("io")
+                options: self.governor_options("io")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "I/O queue policy"))
                     .collect(),
@@ -387,7 +436,7 @@ impl App {
                 title: "Balanced GPU Governor".into(),
                 subtitle: "Mali policy used by Balanced mode.".into(),
                 foot: "Available options depend on the GPU driver and kernel.".into(),
-                options: data::parity_governors("gpu")
+                options: self.governor_options("gpu")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "Mali GPU policy"))
                     .collect(),
@@ -396,7 +445,7 @@ impl App {
                 title: "Performance GPU Governor".into(),
                 subtitle: "Mali policy used by Performance mode.".into(),
                 foot: "Thermal protection remains enabled.".into(),
-                options: data::parity_governors("gpu")
+                options: self.governor_options("gpu")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "Mali GPU policy"))
                     .collect(),
@@ -405,7 +454,7 @@ impl App {
                 title: "Powersave GPU Governor".into(),
                 subtitle: "Mali policy used by Battery Saver.".into(),
                 foot: "Available options depend on the GPU driver and kernel.".into(),
-                options: data::parity_governors("gpu")
+                options: self.governor_options("gpu")
                     .iter()
                     .map(|value| ChoiceOption::new(value, value, "Mali GPU policy"))
                     .collect(),
@@ -483,6 +532,23 @@ impl App {
         Some(spec)
     }
 
+    fn governor_options(&self, kind: &str) -> Vec<String> {
+        let live = match kind {
+            "cpu" => &self.host.available_cpu,
+            "io" => &self.host.available_io,
+            "gpu" => &self.host.available_mali,
+            _ => return Vec::new(),
+        };
+        if live.is_empty() {
+            data::parity_governors(kind)
+                .iter()
+                .map(|value| value.to_string())
+                .collect()
+        } else {
+            live.clone()
+        }
+    }
+
     pub fn open_choice(&mut self, key: &str) {
         let Some(spec) = self.choice_spec(key) else {
             return;
@@ -558,38 +624,102 @@ impl App {
             {
                 dom::set_text_el(&target, value);
             }
+            if self.host.connected {
+                if let Some(app) = self.current_app() {
+                    if app.service {
+                        if let Some((config_key, config_value)) =
+                            host::app_override_to_config(override_key, value)
+                        {
+                            host::set_app_config(&app.pkg, config_key, &config_value);
+                        }
+                    }
+                }
+            }
             return;
         }
-        if let Some((governor_key, _)) = governor_key(key) {
+        if let Some((governor_key, kind)) = governor_key(key) {
             self.parity
                 .governor
                 .insert(governor_key.to_string(), value.to_string());
+            if kind == "cpu" {
+                self.tweaks.cpu = value.into();
+            } else if kind == "io" {
+                self.tweaks.io = value.into();
+            } else if kind == "gpu" {
+                self.tweaks.gpu = value.into();
+            }
+            if self.host.connected {
+                if let Some(config_key) = host::governor_config_key(governor_key) {
+                    host::set_config(config_key, value);
+                }
+                let current = self.host.profile;
+                if host::governor_profile(governor_key) == Some(current) {
+                    if let Some(command) = host::governor_command(governor_key) {
+                        host::profilesettings(command, value);
+                    }
+                }
+            }
             self.render_governor();
+            self.render_tweaks();
             return;
         }
         match key {
             "cpu" => {
                 self.tweaks.cpu = value.into();
+                self.parity
+                    .governor
+                    .insert("cpuDefault".into(), value.into());
+                if self.host.connected {
+                    host::set_config("custom_default_cpu_gov", value);
+                    if self.host.profile == 2 {
+                        host::profilesettings("setsgov", value);
+                    }
+                }
                 self.render_tweaks();
             }
             "gpu" => {
                 self.tweaks.gpu = value.into();
+                self.parity
+                    .governor
+                    .insert("gpuBalanced".into(), value.into());
+                if self.host.connected {
+                    host::set_config("custom_default_mali_gov", value);
+                    if self.host.profile == 2 {
+                        host::profilesettings("setsMaliGov", value);
+                    }
+                }
                 self.render_tweaks();
             }
             "io" => {
                 self.tweaks.io = value.into();
+                self.parity
+                    .governor
+                    .insert("ioBalanced".into(), value.into());
+                if self.host.connected {
+                    host::set_config("custom_default_io", value);
+                    if self.host.profile == 2 {
+                        host::profilesettings("setsIO", value);
+                    }
+                }
                 self.render_tweaks();
             }
-            "thermal" => {
-                self.tweaks.thermal = value.into();
-                self.render_tweaks();
+            "thermal" | "profile" => {
+                self.push_profile(value);
             }
             "refresh" => {
                 self.tweaks.refresh = value.into();
+                if let Ok(hz) = value.parse::<u32>() {
+                    host::set_refresh_rate(hz);
+                }
                 self.render_tweaks();
             }
             "charging" => {
                 self.tweaks.charging = value.into();
+                if self.host.connected {
+                    if let Ok(level) = value.parse::<i64>() {
+                        host::set_config_int("auto_cutoff_threshold", level);
+                    }
+                }
                 self.render_tweaks();
             }
             "graphics" => {
@@ -617,9 +747,19 @@ impl App {
             "gpuPowerCap" => {
                 self.parity.gpu_power_cap = value.into();
                 dom::set_text("#gpuPowerCapValue", value);
+                if self.host.connected {
+                    let config = host::gpu_cap_to_config(value);
+                    host::set_config("gpu_cap", &config);
+                    host::profilesettings("SetGpuCap", &config);
+                }
             }
             "renderEngine" => {
                 self.parity.render_engine = value.into();
+                if self.host.connected {
+                    let config = host::renderer_to_config(value);
+                    host::set_config("renderer", config);
+                    host::profilesettings("setrender", config);
+                }
                 self.render_parity_summaries();
             }
             "haptics" => {

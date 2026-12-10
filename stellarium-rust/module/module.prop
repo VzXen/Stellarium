@@ -1,6 +1,7 @@
-id=stellarium_app
+id=AZenith
 name=Stellarium
-version=5.7.1
-versionCode=571
-author=VzXen
-description=MoonShot control surface in Rust/WASM. 16 screens, 6 live secrets, 26 archive concepts. Flashing this module installs the app; tap Action on the module card to open it.
+version=5.7.1 (2847-10c5fd3c-MoonShot-Beta)
+versionCode=2847
+author=ArchHaven Developers | forked by VzXen
+description=Full AZenith performance engine with the Stellarium control surface. Rust/WASM app, 4 daemons, 16 screens, 6 live secrets, 26 archive concepts. Tap Action to open the app.
+banner=module.banner.jpg

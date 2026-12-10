@@ -1,3 +1,11 @@
+# The forked module ships AZenith's full daemon payload, including the
+# kernel-side binaries and their checksum sidecars. The repository root
+# ignores these names for the upstream daemon sources, so re-include them
+# for the module tree that is packaged into the flashable zip.
+!/module/libs/
+!/module/libs/**
+!/module/**/*.sha256
+
 /target
 /dist
 /android/.gradle
