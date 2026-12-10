@@ -82,7 +82,7 @@ impl App {
             return;
         }
         if let Some(root) = dom::document().document_element() {
-            let _ = root.set_attribute("data-app", "1");
+            let _ = root.set_attribute("data-app-mode", "1");
         }
         if let Some(body) = dom::document().body() {
             dom::add_class(&body, "app-shell");

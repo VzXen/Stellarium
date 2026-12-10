@@ -2,6 +2,9 @@ package dev.vzxen.stellarium;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -11,6 +14,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -34,8 +39,10 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ROOT = "/assets/www/";
     private static final String START_URL = "https://" + HOST + ROOT + "index.html?app=1";
+    private static final int FILE_CHOOSER_REQUEST = 41;
 
     private WebView web;
+    private ValueCallback<Uri[]> fileChooserCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -57,7 +64,9 @@ public final class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        // The banner studio accepts images and custom fonts through a file
+        // chooser, so content:// access must stay available to the WebView.
+        settings.setAllowContentAccess(true);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
@@ -68,9 +77,34 @@ public final class MainActivity extends Activity {
         settings.setUserAgentString(settings.getUserAgentString() + " StellariumApp/1.0");
 
         view.setWebViewClient(new AssetClient());
+        view.setWebChromeClient(new ChromeClient());
         web = view;
         setContentView(view);
         view.loadUrl(START_URL);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                ClipData clip = data.getClipData();
+                if (clip != null) {
+                    result = new Uri[clip.getItemCount()];
+                    for (int i = 0; i < clip.getItemCount(); i++) {
+                        result[i] = clip.getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            if (fileChooserCallback != null) {
+                fileChooserCallback.onReceiveValue(result);
+                fileChooserCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private void applyImmersiveMode() {
@@ -147,7 +181,57 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private final class ChromeClient extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(
+                WebView view,
+                ValueCallback<Uri[]> callback,
+                WebChromeClient.FileChooserParams params) {
+            if (fileChooserCallback != null) {
+                fileChooserCallback.onReceiveValue(null);
+            }
+            fileChooserCallback = callback;
+
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            // Banner images and custom fonts both use this chooser.
+            intent.setType("*/*");
+            if (params != null
+                    && params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
+            try {
+                startActivityForResult(
+                        Intent.createChooser(intent, "Choose a file"),
+                        FILE_CHOOSER_REQUEST);
+                return true;
+            } catch (ActivityNotFoundException missing) {
+                fileChooserCallback = null;
+                return false;
+            }
+        }
+    }
+
     private final class AssetClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (uri != null && HOST.equals(uri.getHost())) {
+                return false;
+            }
+            if (uri != null) {
+                String scheme = uri.getScheme();
+                if ("http".equals(scheme) || "https".equals(scheme)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (ActivityNotFoundException ignored) {
+                        // No browser installed; keep the app on its local page.
+                    }
+                }
+            }
+            return true;
+        }
+
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();

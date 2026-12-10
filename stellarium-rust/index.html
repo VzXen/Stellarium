@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  (function () {
+    var search = window.location.search || "";
+    var agent = navigator.userAgent || "";
+    if (search.indexOf("app=1") !== -1 || agent.indexOf("StellariumApp") !== -1) {
+      document.documentElement.setAttribute("data-app-mode", "1");
+    }
+  })();
+</script>
 <title>Stellarium — full parity prototype</title>
 <link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types">
 <link data-trunk rel="css" href="styles.css">

@@ -4221,32 +4221,32 @@ button.about-version:focus-visible { outline: 2px solid var(--accent); outline-o
    let the phone frame fill the real screen edge to edge.
    ========================================================= */
 
-html[data-app] { background: #08080c; }
-html[data-app] body {
+html[data-app-mode] { background: #08080c; }
+html[data-app-mode] body {
   min-height: 100vh;
   min-height: 100dvh;
   background: #08080c;
   overscroll-behavior: none;
 }
-html[data-app] body::before,
-html[data-app] body::after,
-html[data-app] .shell-glow,
-html[data-app] .shell-head,
-html[data-app] .screen-rail,
-html[data-app] .stage-caption { display: none !important; }
+html[data-app-mode] body::before,
+html[data-app-mode] body::after,
+html[data-app-mode] .shell-glow,
+html[data-app-mode] .shell-head,
+html[data-app-mode] .screen-rail,
+html[data-app-mode] .stage-caption { display: none !important; }
 
-html[data-app] .stage {
+html[data-app-mode] .stage {
   min-height: 100vh;
   min-height: 100dvh;
   padding: 0;
   display: block;
 }
-html[data-app] .device-space {
+html[data-app-mode] .device-space {
   width: 100vw;
   height: 100vh;
   height: 100dvh;
 }
-html[data-app] .device {
+html[data-app-mode] .device {
   left: 0;
   top: 0;
   width: 100vw;
@@ -4258,16 +4258,19 @@ html[data-app] .device {
   box-shadow: none;
   transform: none;
 }
-html[data-app] .device::before,
-html[data-app] .device::after { display: none; }
-html[data-app] .device-screen { border-radius: 0; }
+html[data-app-mode] .device::before,
+html[data-app-mode] .device::after { display: none; }
+html[data-app-mode] .device-screen { border-radius: 0; }
 
 /* The immersive activity hides the real system bars; pad the fake status
    bar so a physical punch-hole never covers the clock or signal icons. */
-html[data-app] .statusbar {
+html[data-app-mode] .statusbar {
   height: calc(40px + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
 }
-html[data-app] .status-camera {
+html[data-app-mode] .status-camera {
   top: calc(12px + env(safe-area-inset-top, 0px));
+}
+html[data-app-mode] .tabbar {
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }

@@ -72,7 +72,7 @@ val checkWebAssets by tasks.registering {
     }
 }
 
-val copyWebAssets by tasks.registering(Copy::class) {
+val copyWebAssets by tasks.registering(Sync::class) {
     dependsOn(checkWebAssets)
     from(rootProject.file("../dist")) {
         exclude(".trunk-lock")
