@@ -17,6 +17,7 @@ impl App {
         self.render_color();
         self.render_parity_summaries();
         self.render_guard_controls();
+        self.render_game_space();
         self.apply_appearance();
     }
 
@@ -245,6 +246,7 @@ impl App {
         }
         dom::set_text("#tweakRefreshValue", &format!("{} Hz", tweaks.refresh));
         dom::set_text("#homeRefreshValue", &format!("{} Hz · LTPS", tweaks.refresh));
+        dom::set_text("#preloadBudgetValue", &self.parity.preload_budget);
         dom::set_text(
             "#homeProfileValue",
             if self.host.connected {
@@ -295,6 +297,31 @@ impl App {
             },
         );
         dom::paint_range_sel("#swappinessSlider");
+        if let Some(button) = dom::qs("[data-toggle='walttunes']") {
+            let supported = !self.host.connected || self.host.walt;
+            dom::toggle_class(&button, "is-locked", !supported);
+            dom::set_attr_el(&button, "aria-disabled", if supported { "false" } else { "true" });
+        }
+        dom::set_text(
+            "#waltSub",
+            if self.host.connected && !self.host.walt {
+                "Requires a Qualcomm WALT kernel. Not available on this device."
+            } else {
+                "Tune WALT task placement instead of scheduler tuning."
+            },
+        );
+        if let Some(chip) = dom::by_id("waltChip") {
+            dom::set_text_el(
+                &chip,
+                if !self.host.connected {
+                    "Readiness"
+                } else if self.host.walt {
+                    "Available"
+                } else {
+                    "Unsupported"
+                },
+            );
+        }
         self.sync_switches();
     }
 
@@ -343,6 +370,66 @@ impl App {
         dom::set_style_sel("#bypassFill", "width", &format!("{threshold}%"));
         dom::paint_range_sel("#bypassThreshold");
         dom::paint_range_sel("#cutOffLevel");
+        let node = self.parity.bypass_node.trim();
+        dom::set_text(
+            "#bypassNodeValue",
+            if node.is_empty() {
+                "Not configured"
+            } else {
+                node
+            },
+        );
+        dom::set_text(
+            "#bypassCheckState",
+            if self.parity.bypass_running {
+                "Scanning charge nodes…"
+            } else if !self.parity.bypass_message.is_empty() {
+                self.parity.bypass_message.as_str()
+            } else if node.is_empty() {
+                "Run a scan or pick a detected node."
+            } else {
+                "Charge node saved to the daemon config."
+            },
+        );
+        dom::set_text(
+            "#bypassCheckChip",
+            if self.parity.bypass_running {
+                "Running"
+            } else if !node.is_empty() {
+                "Ready"
+            } else {
+                "Scan"
+            },
+        );
+    }
+
+    pub fn render_bypass_nodes(&self) {
+        if self.parity.bypass_nodes.is_empty() {
+            return;
+        }
+        let options: String = self
+            .parity
+            .bypass_nodes
+            .iter()
+            .map(|(name, path)| {
+                format!(
+                    r#"<option value="{}"{}>{}{}</option>"#,
+                    dom::html_escape(name),
+                    if name == &self.parity.bypass_node {
+                        " selected"
+                    } else {
+                        ""
+                    },
+                    dom::html_escape(name),
+                    if path.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" — {}", dom::html_escape(path))
+                    }
+                )
+            })
+            .collect();
+        dom::set_html("#bypassNodeSelect", &options);
     }
 
     pub fn render_color(&self) {
@@ -409,6 +496,84 @@ impl App {
             let key = dom::get_attr_el(&target, "data-override-value").unwrap_or_default();
             dom::set_text_el(&target, &self.app_override(&key));
         }
+    }
+
+    pub fn render_game_space(&self) {
+        let games: Vec<&AppProfile> = self.apps.iter().filter(|app| app.service).collect();
+        dom::set_text("#gsCount", &format!("{} configured", games.len()));
+        dom::set_text(
+            "#gsProfileValue",
+            match self.host.profile {
+                1 => "Performance",
+                3 => "Eco",
+                _ => "Balanced",
+            },
+        );
+        let cards: String = games
+            .iter()
+            .map(|app| {
+                let tuned = app.overrides.len();
+                format!(
+                    r##"<button class="gs-app" data-gs-launch="{}" aria-label="Launch {}">
+  <span class="gs-app-icon">{}</span>
+  <span class="gs-app-main">
+    <strong>{}</strong>
+    <small>{}</small>
+  </span>
+  <span class="gs-play"><svg class="i"><use href="#i-play"/></svg></span>
+</button>"##,
+                    dom::html_escape(&app.pkg),
+                    dom::html_escape(&app.name),
+                    dom::html_escape(&app.initials),
+                    dom::html_escape(&app.name),
+                    if tuned == 0 {
+                        "Default profile".to_string()
+                    } else {
+                        format!("{tuned} tuning override{}", if tuned == 1 { "" } else { "s" })
+                    }
+                )
+            })
+            .collect();
+        dom::set_html(
+            "#gsGrid",
+            if games.is_empty() {
+                r##"<div class="gs-empty">
+  <svg class="i"><use href="#i-gamepad"/></svg>
+  <strong>No games configured yet</strong>
+  <span>Add a game profile in Apps, then it appears here.</span>
+</div>"##
+            } else {
+                cards.as_str()
+            },
+        );
+        dom::set_text(
+            "#gsBypassState",
+            if self
+                .parity
+                .toggles
+                .get("bypassEnabled")
+                .copied()
+                .unwrap_or(false)
+            {
+                "Bypass on"
+            } else {
+                "Bypass off"
+            },
+        );
+        dom::set_text(
+            "#gsDndState",
+            if self
+                .parity
+                .toggles
+                .get("dndGaming")
+                .copied()
+                .unwrap_or(false)
+            {
+                "DND on"
+            } else {
+                "DND off"
+            },
+        );
     }
 
     pub fn render_guard_controls(&self) {

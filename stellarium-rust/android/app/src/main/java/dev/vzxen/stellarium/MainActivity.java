@@ -35,10 +35,10 @@ import java.util.Locale;
  * synthetic https origin keeps ES modules, WASM streaming and DOM storage on
  * a normal secure origin without exposing files or requiring a local server.
  */
-public final class MainActivity extends Activity {
+public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ROOT = "/assets/www/";
-    private static final String START_URL = "https://" + HOST + ROOT + "index.html?app=1";
+    protected static final String START_URL = "https://" + HOST + ROOT + "index.html?app=1";
     private static final int FILE_CHOOSER_REQUEST = 41;
 
     private WebView web;
@@ -83,7 +83,12 @@ public final class MainActivity extends Activity {
         view.addJavascriptInterface(new RootBridge(this), "StellariumHost");
         web = view;
         setContentView(view);
-        view.loadUrl(START_URL);
+        view.loadUrl(startUrl());
+    }
+
+    /** The URL this shell opens. Game Space overrides it with its own screen. */
+    protected String startUrl() {
+        return START_URL;
     }
 
     @Override

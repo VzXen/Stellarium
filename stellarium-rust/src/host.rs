@@ -145,6 +145,106 @@ pub fn apply_color(red: i32, green: i32, blue: i32, saturation: i32) -> bool {
         .unwrap_or(false)
 }
 
+/* ---------------------------------------------------------------------- */
+/* Parity bridge: diagnostics and real actions                             */
+/* ---------------------------------------------------------------------- */
+
+fn bool0(name: &str) -> bool {
+    call0(name)
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+fn bool1(name: &str, a: &JsValue) -> bool {
+    call1(name, a)
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+fn string0(name: &str) -> Option<String> {
+    call0(name)?.as_string().filter(|value| !value.is_empty())
+}
+
+pub fn bypass_scan() -> bool {
+    bool0("bypassScan")
+}
+
+pub fn bypass_nodes() -> bool {
+    bool0("bypassNodes")
+}
+
+pub fn bypass_test(node: &str) -> bool {
+    bool1("bypassTest", &JsValue::from_str(node))
+}
+
+pub fn bypass_state() -> Option<Value> {
+    let raw = call0("bypassState")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+pub fn bypass_apply(node: &str) -> bool {
+    bool1("bypassApply", &JsValue::from_str(node))
+}
+
+pub fn power_action(action: &str) -> bool {
+    bool1("powerAction", &JsValue::from_str(action))
+}
+
+pub fn fs_trim() -> bool {
+    bool0("fsTrim")
+}
+
+pub fn clear_background() -> bool {
+    bool0("clearBackground")
+}
+
+pub fn restart_service() -> bool {
+    bool0("restartService")
+}
+
+pub fn set_adb(enabled: bool) -> bool {
+    bool1("setAdb", &JsValue::from_bool(enabled))
+}
+
+pub fn set_low_power(enabled: bool) -> bool {
+    bool1("setLowPower", &JsValue::from_bool(enabled))
+}
+
+pub fn export_log() -> Option<String> {
+    string0("exportLog")
+}
+
+pub fn export_backup() -> Option<String> {
+    string0("exportBackup")
+}
+
+pub fn launch_app(pkg: &str) -> bool {
+    bool1("launchApp", &JsValue::from_str(pkg))
+}
+
+pub fn open_game_space() -> bool {
+    bool0("openGameSpace")
+}
+
+pub fn close_app() -> bool {
+    bool0("closeApp")
+}
+
+pub fn set_game_space_shortcut(enabled: bool) -> bool {
+    bool1("setGameSpaceShortcut", &JsValue::from_bool(enabled))
+}
+
+pub fn set_pref(key: &str, value: &str) -> bool {
+    call2(
+        "prefSet",
+        &JsValue::from_str(key),
+        &JsValue::from_str(value),
+    )
+    .and_then(|value| value.as_bool())
+    .unwrap_or(false)
+}
+
+
 fn call3(name: &str, a: &JsValue, b: &JsValue, c: &JsValue) -> Option<JsValue> {
     let host = host()?;
     let function = Reflect::get(&host, &JsValue::from_str(name))
@@ -180,6 +280,7 @@ pub fn toggle_key(ui: &str) -> Option<(&'static str, bool)> {
         "autoCutOff" => ("auto_cutoff_charging", false),
         "bypassUseThreshold" => ("bypass_chg_threshold_enabled", false),
         "prefSchedulerTuning" => ("schedtunes", false),
+        "walttunes" => ("walttunes", false),
         "prefSurfaceFlingerLatency" => ("sfl", false),
         "prefSurfaceFlingerImage" => ("sf_image", false),
         "prefHighTouchPolling" => ("touch_rate", false),

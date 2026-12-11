@@ -179,6 +179,8 @@ pub struct HostStatus {
     pub model: String,
     pub android: String,
     pub cores: u32,
+    pub soc: String,
+    pub walt: bool,
     pub available_cpu: Vec<String>,
     pub available_io: Vec<String>,
     pub available_mali: Vec<String>,
@@ -202,6 +204,8 @@ impl Default for HostStatus {
             model: String::new(),
             android: String::new(),
             cores: 8,
+            soc: String::new(),
+            walt: false,
             available_cpu: Vec::new(),
             available_io: Vec::new(),
             available_mali: Vec::new(),
@@ -236,6 +240,12 @@ pub struct Parity {
     pub bypass: Bypass,
     pub color: ColorState,
     pub color_engine: String,
+    pub preload_budget: String,
+    pub bypass_node: String,
+    pub bypass_running: bool,
+    pub bypass_done: bool,
+    pub bypass_message: String,
+    pub bypass_nodes: Vec<(String, String)>,
 }
 
 impl Default for Parity {
@@ -260,6 +270,12 @@ impl Default for Parity {
                 saturation: 1000.0,
             },
             color_engine: "expressive".into(),
+            preload_budget: "500M".into(),
+            bypass_node: String::new(),
+            bypass_running: false,
+            bypass_done: false,
+            bypass_message: String::new(),
+            bypass_nodes: Vec::new(),
         }
     }
 }
@@ -404,6 +420,7 @@ pub struct App {
     pub update_available: bool,
     pub cache: String,
     pub catalog: Vec<EggCatalogEntry>,
+    pub prefs: HashMap<String, String>,
 }
 
 impl App {
@@ -449,6 +466,7 @@ impl App {
             update_available: true,
             cache: "218 MB".into(),
             catalog,
+            prefs: HashMap::new(),
         }
     }
 

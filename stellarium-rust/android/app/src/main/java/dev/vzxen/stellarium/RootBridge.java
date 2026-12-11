@@ -1,21 +1,47 @@
 package dev.vzxen.stellarium;
 
+import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.hardware.display.DisplayManager;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.util.Base64;
+import android.view.Display;
 import android.webkit.JavascriptInterface;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.lang.ref.WeakReference;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Small root bridge between the bundled WebView UI and the AZenith daemons.
@@ -36,22 +62,57 @@ public final class RootBridge {
             "/data/adb/.config/AZenith/gamelist/azenithApplist.json";
     private static final String API_DIR = "/data/data/zx.azenith/API";
     private static final String APPLIST_MIRROR = API_DIR + "/azenithApplist.json";
+    private static final String PROFILE_FILE = API_DIR + "/current_profile";
+    private static final String DOWNLOAD_DIR = "/storage/emulated/0/Download";
+    private static final String BACKUP_KEY = "ZexshiaAZenithSecuredKey";
 
     /** Only commands this UI can produce are forwarded to profilesettings. */
     private static final Set<String> PROFILE_COMMANDS = new HashSet<>(Arrays.asList(
             "setsgov", "setsIO", "setsMaliGov", "SetGpuCap", "SetFpsgo",
             "applysfimage", "applytouchrate", "SetSustainedGaming",
             "SetDynamicGpuCap", "SetGedAniso", "SetKsm", "SetGamingMemory",
-            "SetGamingIo", "setthermalcore", "setrender", "applyprefs"));
+            "SetGamingIo", "setthermalcore", "setrender", "applyprefs",
+            "FSTrimNow", "ClearBg"));
+
+    /** Keys the upstream manager writes into an AZenith backup file. */
+    private static final String[] BACKUP_KEYS = {
+            "cpu_limit", "freq_offset", "app_preload", "clear_bg", "app_priority",
+            "dnd", "fstrim", "thermalcore", "schedtunes", "sfl", "sf_image",
+            "touch_rate", "justintime", "fpsged", "mali_sched", "gpu_cap",
+            "ged_aniso", "thermal_guard", "thermal_guard_temp",
+            "thermal_guard_battery", "launch_boost", "launch_boost_duration",
+            "launch_mem_io", "session_summary", "ksm", "walttunes",
+            "disable_trace", "kill_logd", "scheme_config", "disable_thermal",
+            "use_fpsgo", "bypass_chg_threshold", "bypass_chg_threshold_enabled",
+            "auto_cutoff_charging", "auto_cutoff_threshold", "preload_budget",
+            "custom_default_cpu_gov", "custom_powersave_cpu_gov",
+            "custom_performance_cpu_gov", "custom_default_io",
+            "custom_performance_io", "custom_powersave_io",
+            "custom_default_mali_gov", "custom_performance_mali_gov",
+            "custom_powersave_mali_gov"
+    };
 
     private final Context context;
+    private final WeakReference<Activity> activity;
     private final Object lock = new Object();
+    private final Object diagLock = new Object();
+    private final Handler main = new Handler(Looper.getMainLooper());
     private volatile Boolean rootOk;
     private volatile long rootCheckedAt;
     private String suBinary;
 
-    RootBridge(Context context) {
-        this.context = context.getApplicationContext();
+    /* Diagnostics run from a worker thread so a multi-minute compatibility
+       check never blocks the WebView's JavaScript thread. The UI polls it. */
+    private volatile boolean diagRunning;
+    private volatile boolean diagDone;
+    private volatile String diagOutput = "";
+    private volatile String diagNode = "";
+    private volatile String diagMode = "";
+    private volatile String diagNodes = "[]";
+
+    public RootBridge(Activity activity) {
+        this.activity = new WeakReference<>(activity);
+        this.context = activity.getApplicationContext();
     }
 
     /* ------------------------------------------------------------------ */
@@ -68,12 +129,15 @@ public final class RootBridge {
         JSONObject root = new JSONObject();
         try {
             boolean hasRoot = root();
+            JSONObject config = parseObject(hasRoot ? readFile(CONFIG_PATH) : "");
             root.put("root", hasRoot);
-            root.put("config", parseObject(hasRoot ? readFile(CONFIG_PATH) : ""));
+            root.put("config", config);
             root.put("applist", parseObject(hasRoot ? readFile(APPLIST_PATH) : ""));
             root.put("status", hasRoot ? status() : new JSONObject());
             root.put("device", device());
             root.put("available", hasRoot ? availableModes() : new JSONObject());
+            root.put("features", featuresFrom(config));
+            root.put("prefs", prefsJson());
             JSONObject applist = root.optJSONObject("applist");
             root.put("labels", appLabels(applist));
             root.put("versions", appVersions(applist));
@@ -196,6 +260,426 @@ public final class RootBridge {
     @JavascriptInterface
     public String deviceName() {
         return Build.MANUFACTURER + " " + Build.MODEL;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Bypass charging diagnostics                                        */
+    /* ------------------------------------------------------------------ */
+
+    /** Start the full compatibility scan on a worker thread. */
+    @JavascriptInterface
+    public boolean bypassScan() {
+        if (!root() || diagRunning) {
+            return false;
+        }
+        startDiag("scan");
+        new Thread(() -> {
+            StringBuilder log = new StringBuilder();
+            try {
+                String restore = exec(SERVICE_BIN + " -rp 2>&1", 60).out;
+                if (restore.contains("Restored a charge node")) {
+                    log.append("[restore] ")
+                            .append(restore.trim())
+                            .append('\n');
+                }
+                Result result = exec(SERVICE_BIN + " -cbc 2>&1", 240);
+                String clean = stripAnsi(result.out);
+                log.append(clean);
+                Matcher matcher = Pattern
+                        .compile("Found working node:\\s*(\\S+)")
+                        .matcher(clean);
+                finishDiag(matcher.find() ? matcher.group(1) : "", trim(log.toString()));
+            } catch (Exception error) {
+                finishDiag("", trim(log.append(error.getMessage()).toString()));
+            }
+        }, "stellarium-bypass-scan").start();
+        return true;
+    }
+
+    /** Enumerate the charge nodes this kernel exposes. */
+    @JavascriptInterface
+    public boolean bypassNodes() {
+        if (!root() || diagRunning) {
+            return false;
+        }
+        startDiag("nodes");
+        new Thread(() -> {
+            try {
+                String clean = stripAnsi(exec(SERVICE_BIN + " -bpl 2>&1", 120).out);
+                JSONArray nodes = new JSONArray();
+                for (String line : clean.split("\n")) {
+                    if (!line.contains("FOUND") || line.contains("NOT FOUND")) {
+                        continue;
+                    }
+                    String[] parts = line.split("\\|");
+                    if (parts.length < 2) {
+                        continue;
+                    }
+                    JSONObject node = new JSONObject();
+                    node.put("name", parts[0].trim());
+                    node.put("path", parts.length > 2 ? parts[2].trim() : "");
+                    nodes.put(node);
+                }
+                synchronized (diagLock) {
+                    diagNodes = nodes.toString();
+                }
+                finishDiag("", trim(clean));
+            } catch (Exception error) {
+                finishDiag("", trim(String.valueOf(error.getMessage())));
+            }
+        }, "stellarium-bypass-nodes").start();
+        return true;
+    }
+
+    /** Test one charge node without saving it. */
+    @JavascriptInterface
+    public boolean bypassTest(String node) {
+        if (!root() || diagRunning || !validNode(node)) {
+            return false;
+        }
+        startDiag("test");
+        new Thread(() -> {
+            try {
+                String clean = stripAnsi(exec(SERVICE_BIN + " -tb " + q(node) + " 2>&1", 180).out);
+                boolean ok = clean.contains("Node is compatible");
+                finishDiag(ok ? node : "", trim(clean));
+            } catch (Exception error) {
+                finishDiag("", trim(String.valueOf(error.getMessage())));
+            }
+        }, "stellarium-bypass-test").start();
+        return true;
+    }
+
+    /** Poll the background diagnostics worker. */
+    @JavascriptInterface
+    public String bypassState() {
+        JSONObject state = new JSONObject();
+        try {
+            state.put("running", diagRunning);
+            state.put("done", diagDone);
+            state.put("mode", diagMode);
+            state.put("node", diagNode);
+            state.put("output", diagOutput);
+            state.put("nodes", new JSONArray(diagNodes));
+        } catch (Exception ignored) {
+        }
+        return state.toString();
+    }
+
+    /** Save the charge node the daemon should use. */
+    @JavascriptInterface
+    public boolean bypassApply(String node) {
+        if (!root() || !validNode(node)) {
+            return false;
+        }
+        return setConfig("bypass_path", node);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Kernel features and real actions                                   */
+    /* ------------------------------------------------------------------ */
+
+    @JavascriptInterface
+    public String features() {
+        return featuresFrom(parseObject(root() ? readFile(CONFIG_PATH) : "")).toString();
+    }
+
+    @JavascriptInterface
+    public boolean powerAction(String action) {
+        if (!root() || action == null) {
+            return false;
+        }
+        String command;
+        switch (action) {
+            case "reboot":
+                command = "svc power reboot";
+                break;
+            case "recovery":
+                command = "reboot recovery";
+                break;
+            case "bootloader":
+                command = "reboot bootloader";
+                break;
+            case "download":
+                command = "reboot download";
+                break;
+            case "edl":
+                command = "reboot edl";
+                break;
+            default:
+                return false;
+        }
+        // A reboot tears the shell down; do not make the UI wait for it.
+        new Thread(() -> exec(command, 10), "stellarium-power").start();
+        return true;
+    }
+
+    @JavascriptInterface
+    public boolean fsTrim() {
+        return profilesettings("FSTrimNow", "");
+    }
+
+    @JavascriptInterface
+    public boolean clearBackground() {
+        return profilesettings("ClearBg", "");
+    }
+
+    @JavascriptInterface
+    public boolean restartService() {
+        if (!root()) {
+            return false;
+        }
+        return exec(SERVICE_BIN + " --rerun", 90).code == 0;
+    }
+
+    @JavascriptInterface
+    public boolean setAdb(boolean enabled) {
+        if (!root()) {
+            return false;
+        }
+        String port = enabled ? "5555" : "-1";
+        String command = "setprop persist.adb.tcp.port " + port
+                + "; setprop service.adb.tcp.port " + port
+                + "; settings put global adb_enabled " + (enabled ? "1" : "0")
+                + "; stop adbd; start adbd";
+        return exec(command, 30).code == 0;
+    }
+
+    @JavascriptInterface
+    public boolean setLowPower(boolean enabled) {
+        if (!root()) {
+            return false;
+        }
+        return exec("settings put global low_power " + (enabled ? "1" : "0"), 20).code == 0;
+    }
+
+    /** Write a diagnostics archive to Download and return its path. */
+    @JavascriptInterface
+    public String exportLog() {
+        if (!root()) {
+            return "";
+        }
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        String staging = "/data/local/tmp/stellarium_logs";
+        String target = DOWNLOAD_DIR + "/Stellarium_Logs_" + stamp + ".tar.gz";
+        String command = "rm -rf " + q(staging)
+                + " && mkdir -p " + q(staging)
+                + " && cp " + q(CONFIG_PATH) + " " + q(staging + "/config.json") + " 2>/dev/null"
+                + " && cp " + q(APPLIST_PATH) + " " + q(staging + "/applist.json") + " 2>/dev/null"
+                + " && cp /data/adb/modules/AZenith/module.prop " + q(staging) + " 2>/dev/null"
+                + " && cp /data/adb/.config/AZenith/*.log " + q(staging) + " 2>/dev/null"
+                + " && cp /data/adb/modules/AZenith/*.log " + q(staging) + " 2>/dev/null"
+                + " ; logcat -d -t 3000 > " + q(staging + "/logcat.txt") + " 2>/dev/null"
+                + " ; dmesg > " + q(staging + "/dmesg.txt") + " 2>/dev/null"
+                + " ; getprop > " + q(staging + "/props.txt") + " 2>/dev/null"
+                + " ; ls -laR /data/adb/modules/AZenith > " + q(staging + "/module-files.txt") + " 2>/dev/null"
+                + " ; tar -czf " + q(target) + " -C " + q(staging) + " . 2>/dev/null"
+                + " && chmod 644 " + q(target)
+                + " && echo " + q(target);
+        Result result = exec(command, 150);
+        String path = result.out.trim();
+        if (path.isEmpty()) {
+            return "";
+        }
+        MediaScannerConnection.scanFile(context, new String[]{path}, null, null);
+        return path;
+    }
+
+    /** Encrypted AZenith-compatible config backup. */
+    @JavascriptInterface
+    public String exportBackup() {
+        if (!root()) {
+            return "";
+        }
+        JSONObject config = parseObject(readFile(CONFIG_PATH));
+        if (config.length() == 0) {
+            return "";
+        }
+        JSONObject backup = new JSONObject();
+        try {
+            for (String key : BACKUP_KEYS) {
+                if (config.has(key)) {
+                    backup.put(key, String.valueOf(config.opt(key)));
+                }
+            }
+            Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
+            cipher.init(
+                    Cipher.ENCRYPT_MODE,
+                    new SecretKeySpec(BACKUP_KEY.getBytes(StandardCharsets.UTF_8), "AES"));
+            byte[] encrypted = cipher.doFinal(backup.toString().getBytes(StandardCharsets.UTF_8));
+            String encoded = Base64.encodeToString(encrypted, Base64.NO_WRAP);
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            String target = DOWNLOAD_DIR + "/Stellarium_Backup_" + stamp + ".azenith";
+            if (!writeFileRaw(target, encoded)) {
+                return "";
+            }
+            MediaScannerConnection.scanFile(context, new String[]{target}, null, null);
+            return target;
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public boolean launchApp(String pkg) {
+        if (!validPackage(pkg)) {
+            return false;
+        }
+        Intent intent = context.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (intent == null) {
+            return false;
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean openGameSpace() {
+        try {
+            Intent intent = new Intent(context, GameSpaceActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean closeApp() {
+        Activity current = activity.get();
+        if (current == null) {
+            return false;
+        }
+        main.post(current::finish);
+        return true;
+    }
+
+    @JavascriptInterface
+    public boolean setGameSpaceShortcut(boolean enabled) {
+        try {
+            ComponentName alias = new ComponentName(
+                    context,
+                    "dev.vzxen.stellarium.GameSpaceLauncher");
+            context.getPackageManager().setComponentEnabledSetting(
+                    alias,
+                    enabled
+                            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Local preferences for controls with no daemon key                  */
+    /* ------------------------------------------------------------------ */
+
+    @JavascriptInterface
+    public boolean prefSet(String key, String value) {
+        if (key == null || !key.matches("[A-Za-z0-9_.]{1,64}") || value == null
+                || value.length() > 256 || value.indexOf('\n') >= 0) {
+            return false;
+        }
+        return prefs().edit().putString(key, value).commit();
+    }
+
+    /** Snapshot of Stellarium-only preferences. */
+    private android.content.SharedPreferences prefs() {
+        return context.getSharedPreferences("stellarium_prefs", Context.MODE_PRIVATE);
+    }
+
+    private JSONObject prefsJson() {
+        JSONObject out = new JSONObject();
+        for (Map.Entry<String, ?> entry : prefs().getAll().entrySet()) {
+            try {
+                out.put(entry.getKey(), String.valueOf(entry.getValue()));
+            } catch (Exception ignored) {
+            }
+        }
+        return out;
+    }
+
+    private static JSONObject featuresFrom(JSONObject config) {
+        JSONObject features = new JSONObject();
+        try {
+            String soc = config.optString("soc_type", "");
+            String hardware = (Build.HARDWARE + " " + Build.BOARD).toLowerCase(Locale.US);
+            boolean qualcomm = "2".equals(soc)
+                    || hardware.contains("qcom")
+                    || hardware.contains("snapdragon")
+                    || hardware.contains("sm8")
+                    || hardware.contains("msm")
+                    || hardware.contains("kalama");
+            boolean mediatek = "1".equals(soc)
+                    || hardware.startsWith("mt")
+                    || hardware.contains("mediatek");
+            features.put("soc", qualcomm ? "qualcomm" : mediatek ? "mediatek" : "other");
+            features.put("walt", qualcomm);
+            features.put("walttunes", config.optBoolean("walttunes", false));
+            features.put("preloadBudget", config.optString("preload_budget", "500M"));
+            features.put("bypassPath", config.optString("bypass_path", ""));
+        } catch (Exception ignored) {
+        }
+        return features;
+    }
+
+    private void startDiag(String mode) {
+        synchronized (diagLock) {
+            diagRunning = true;
+            diagDone = false;
+            diagOutput = "";
+            diagNode = "";
+            diagMode = mode;
+            if (!"nodes".equals(mode)) {
+                diagNodes = "[]";
+            }
+        }
+    }
+
+    private void finishDiag(String node, String output) {
+        synchronized (diagLock) {
+            diagNode = node == null ? "" : node;
+            diagOutput = output == null ? "" : output;
+            diagDone = true;
+            diagRunning = false;
+        }
+    }
+
+    private static String stripAnsi(String raw) {
+        return raw == null ? "" : raw.replaceAll("\u001B\\[[;\\d]*m", "");
+    }
+
+    private static String trim(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String value = raw.trim();
+        return value.length() > 12_000 ? value.substring(value.length() - 12_000) : value;
+    }
+
+    private static boolean validNode(String node) {
+        return node != null
+                && node.length() <= 128
+                && node.matches("[A-Za-z0-9_./ :+-]{1,128}");
+    }
+
+    /** Writes ASCII content through base64 so no shell quoting is needed. */
+    private boolean writeFileRaw(String path, String content) {
+        String encoded = Base64.encodeToString(
+                content.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        String command = "printf %s " + q(encoded)
+                + " | base64 -d > " + q(path + ".tmp")
+                + " && chmod 644 " + q(path + ".tmp")
+                + " && mv -f " + q(path + ".tmp") + " " + q(path);
+        return exec(command, 20).code == 0;
     }
 
     /* ------------------------------------------------------------------ */

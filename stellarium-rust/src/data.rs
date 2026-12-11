@@ -173,7 +173,7 @@ pub fn banner_font_stack(value: &str) -> Option<&'static str> {
 
 pub fn default_toggles() -> HashMap<String, bool> {
     let mut map = HashMap::new();
-    let entries: [(&str, bool); 45] = [
+    let entries: [(&str, bool); 46] = [
         ("performanceLite", false),
         ("gamePreloading", true),
         ("memoryCleaner", false),
@@ -196,6 +196,7 @@ pub fn default_toggles() -> HashMap<String, bool> {
         ("autoCutOff", true),
         ("bypassUseThreshold", true),
         ("prefSchedulerTuning", true),
+        ("walttunes", false),
         ("prefSurfaceFlingerLatency", true),
         ("prefSurfaceFlingerImage", false),
         ("prefHighTouchPolling", false),
@@ -852,6 +853,7 @@ pub fn toggle_label(key: &str) -> String {
         "autoCutOff" => "Auto cut-off",
         "bypassUseThreshold" => "Charging threshold",
         "prefSchedulerTuning" => "Scheduler tuning",
+        "walttunes" => "WALT governor tuning",
         "prefSurfaceFlingerLatency" => "SurfaceFlinger latency",
         "prefSurfaceFlingerImage" => "SurfaceFlinger image pipeline",
         "prefHighTouchPolling" => "High touch polling",

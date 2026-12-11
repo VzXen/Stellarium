@@ -59,6 +59,7 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="14" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m3.5 17 5-5 4 4 2.5-2.5 5.5 5"/></symbol>
   <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3L3 18l3 3 6.4-6.4a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.1-2.1 2.6-2.6Z"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.5a15 15 0 0 1 19 0M5.5 12a10 10 0 0 1 13 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></symbol>
@@ -785,6 +786,15 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
+                <button class="row" data-choice="preloadBudget">
+                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Preload budget</span>
+                    <span class="row-sub">Memory the daemon may spend warming runtimes</span>
+                  </span>
+                  <span class="row-value" id="preloadBudgetValue">500M</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
                 <div class="row">
                   <span class="row-icon"><svg class="i"><use href="#i-droplet"/></svg></span>
                   <div class="row-main">
@@ -1256,15 +1266,19 @@
 
               <div class="section-head"><h2>Kernel feature support</h2></div>
               <div class="group parent-card">
-                <div class="row is-unsupported">
+                <div class="row" id="waltRow">
                   <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
                   <div class="row-main">
-                    <div class="row-title">WALT</div>
+                    <div class="row-title">WALT governor tuning</div>
+                    <p class="row-sub" id="waltSub">Tune WALT task placement instead of scheduler tuning.</p>
                   </div>
-                  <span class="chip chip-dim">Not supported</span>
+                  <span class="chip chip-dim" id="waltChip">Readiness</span>
+                  <button class="switch" data-toggle="walttunes" role="switch" aria-checked="false" aria-label="Toggle WALT governor tuning">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
                 </div>
               </div>
-              <p class="unsupported-note">WALT is unavailable on this kernel.</p>
+              <p class="unsupported-note" id="waltNote">WALT requires a Qualcomm kernel; on other SoCs the switch stays locked.</p>
 
               <div class="section-head"><h2>Memory</h2></div>
               <section class="slider-card">
@@ -1558,6 +1572,52 @@
                 <div class="slider-ends"><span>50%</span><span>100%</span></div>
               </section>
 
+              <div class="section-head"><h2>Charge node</h2><span class="section-note">Daemon config</span></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-link"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Active charge node</div>
+                    <p class="row-sub" id="bypassNodeValue">Not configured</p>
+                  </div>
+                  <span class="chip chip-dim" id="bypassPathChip">bypass_path</span>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Detected nodes</div>
+                    <p class="row-sub">Read from the AZenith service on this kernel.</p>
+                  </div>
+                  <select id="bypassNodeSelect" class="row-select" aria-label="Charge node">
+                    <option value="">Run a node scan first</option>
+                  </select>
+                </div>
+                <button class="row" data-action="bypass-nodes">
+                  <span class="row-icon"><svg class="i"><use href="#i-search"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">List candidate nodes</span>
+                    <span class="row-sub">Runs sys.azenith-service -bpl</span>
+                  </span>
+                  <span class="row-tail">List</span>
+                </button>
+                <button class="row" data-action="bypass-test">
+                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Test selected node</span>
+                    <span class="row-sub">Plug in a charger first. Runs -tb without saving.</span>
+                  </span>
+                  <span class="row-tail">Test</span>
+                </button>
+                <button class="row" data-action="bypass-apply">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-check-circle"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Apply selected node</span>
+                    <span class="row-sub">Writes bypass_path to the daemon config</span>
+                  </span>
+                  <span class="row-tail">Apply</span>
+                </button>
+              </div>
+
               <div class="section-head"><h2>Automation</h2></div>
               <div class="group">
                 <div class="row">
@@ -1573,15 +1633,15 @@
                 <button class="row" data-action="bypass-check">
                   <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
                   <span class="row-main">
-                    <span class="row-title">Compatibility Check</span>
-                    <span class="row-sub">Verify charger and kernel support</span>
+                    <span class="row-title">Full compatibility scan</span>
+                    <span class="row-sub">Restores interrupted charges, then runs -cbc</span>
                   </span>
-                  <span class="chip chip-green">Passed</span>
+                  <span class="chip chip-accent" id="bypassCheckChip">Scan</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
               </div>
 
-              <p class="unsupported-note">Bypass charging is hardware-dependent. The prototype reflects the controls, not a live charging session.</p>
+              <p class="unsupported-note" id="bypassCheckState">Run a scan or pick a detected node.</p>
             </div>
           </section>
 
@@ -1951,6 +2011,53 @@
               </div>
 
               <p class="unsupported-note">Preference tweaks are applied automatically on boot. Disable one at a time if a game misbehaves.</p>
+            </div>
+          </section>
+
+          <!-- ============================== GAME SPACE ============================== -->
+          <section class="screen is-detail gs-screen" id="screen-gamespace" data-screen="gamespace" aria-label="Game Space">
+            <div class="detail-bar gs-bar">
+              <button class="icon-btn" data-action="exit-game-space" aria-label="Exit Game Space"><svg class="i"><use href="#i-x"/></svg></button>
+              <div class="detail-titles">
+                <h1>Game Space</h1>
+                <span class="detail-sub" id="gsCount">0 configured</span>
+              </div>
+              <div class="detail-actions">
+                <span class="chip chip-accent" id="gsProfileValue">Balanced</span>
+              </div>
+            </div>
+
+            <div class="page-body detail-body gs-body">
+              <div class="gs-stats">
+                <div class="gs-stat"><span>FPS</span><b id="gsFps">—</b></div>
+                <div class="gs-stat"><span>Temp</span><b id="gsTemp">—</b></div>
+                <div class="gs-stat"><span>RAM</span><b id="gsRam">—</b></div>
+                <div class="gs-stat"><span>Battery</span><b id="gsBattery">—</b></div>
+              </div>
+
+              <div class="gs-actions">
+                <button class="gs-action" data-action="gs-profile">
+                  <svg class="i"><use href="#i-gauge"/></svg>
+                  <span><strong>Profile</strong><small>Performance · Balanced · Eco</small></span>
+                </button>
+                <button class="gs-action" data-action="gs-refresh">
+                  <svg class="i"><use href="#i-refresh"/></svg>
+                  <span><strong>Refresh</strong><small>Switch panel rate</small></span>
+                </button>
+                <button class="gs-action" data-action="gs-dnd">
+                  <svg class="i"><use href="#i-moon"/></svg>
+                  <span><strong>DND</strong><small id="gsDndState">DND off</small></span>
+                </button>
+                <button class="gs-action" data-action="gs-bypass">
+                  <svg class="i"><use href="#i-zap"/></svg>
+                  <span><strong>Bypass</strong><small id="gsBypassState">Bypass off</small></span>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Your games</h2><span class="section-note">Tap to launch</span></div>
+              <div class="gs-grid" id="gsGrid"></div>
+
+              <p class="unsupported-note">Game Space uses the same daemon profiles as the manager. Tune a game in Apps, then launch it here.</p>
             </div>
           </section>
 

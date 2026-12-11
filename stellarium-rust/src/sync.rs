@@ -96,6 +96,20 @@ impl App {
 
         if full {
             self.load_host_config(snapshot.get("config"));
+            if let Some(features) = snapshot.get("features") {
+                self.host.walt = features
+                    .get("walt")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                self.host.soc = text(features.get("soc")).unwrap_or_default();
+                if let Some(value) = text(features.get("preloadBudget")) {
+                    self.parity.preload_budget = value;
+                }
+                if let Some(value) = text(features.get("bypassPath")) {
+                    self.parity.bypass_node = value;
+                }
+            }
+            self.apply_prefs(snapshot.get("prefs"));
             self.load_host_applist(&snapshot);
         }
 
@@ -115,6 +129,7 @@ impl App {
             self.render_guard_controls();
             self.render_parity_summaries();
             self.render_apps();
+            self.render_game_space();
             self.populate_app();
         }
         self.render_host_telemetry();
@@ -168,6 +183,12 @@ impl App {
         }
         if let Some(raw) = text(config.get("renderer")) {
             self.parity.render_engine = host::renderer_from_config(&raw);
+        }
+        if let Some(raw) = text(config.get("preload_budget")) {
+            self.parity.preload_budget = raw;
+        }
+        if let Some(raw) = text(config.get("bypass_path")) {
+            self.parity.bypass_node = raw;
         }
 
         let default_cpu = text(config.get("default_cpu_gov")).unwrap_or_default();
@@ -229,6 +250,73 @@ impl App {
             .unwrap_or_else(|| "none".into());
         if let Some(value) = number(config.get("auto_cutoff_threshold")) {
             self.tweaks.charging = format!("{value}");
+        }
+    }
+
+    /// Local preferences for controls the daemon does not own.
+    fn apply_prefs(&mut self, prefs: Option<&Value>) {
+        let Some(Value::Object(map)) = prefs else {
+            return;
+        };
+        self.prefs.clear();
+        for (key, value) in map {
+            if let Some(text) = text(Some(value)) {
+                self.prefs.insert(key.clone(), text);
+            }
+        }
+        let flag = |key: &str| -> Option<bool> {
+            map.get(key).and_then(Value::as_str).map(|value| {
+                matches!(value, "true" | "1" | "on" | "yes")
+            })
+        };
+        if let Some(value) = flag("ui.zram") {
+            self.tweaks.zram = value;
+        }
+        if let Some(value) = flag("ui.zramWriteback") {
+            self.tweaks.zram_writeback = value;
+        }
+        if let Some(value) = flag("ui.batterySaver") {
+            self.tweaks.battery_saver = value;
+        }
+        if let Some(value) = flag("ui.boost") {
+            self.advanced.boost = value;
+        }
+        if let Some(value) = flag("ui.coreIsolation") {
+            self.advanced.core_isolation = value;
+        }
+        if let Some(value) = flag("ui.adb") {
+            self.advanced.adb = value;
+        }
+        if let Some(value) = flag("ui.forceGpu") {
+            self.advanced.force_gpu = value;
+        }
+        if let Some(value) = flag("ui.blurEffects") {
+            self.appearance.blur = value;
+        }
+        if let Some(value) = flag("ui.motion") {
+            self.appearance.reduce_motion = value;
+        }
+        if let Some(value) = flag("ui.navVibrant") {
+            self.appearance.nav_vibrant = value;
+        }
+        if let Some(value) = flag("ui.bannerImage") {
+            self.appearance.banner = value;
+        }
+        if let Some(value) = flag("ui.gameSpaceShortcut") {
+            self.parity
+                .toggles
+                .insert("gameSpaceShortcut".into(), value);
+        }
+        if let Some(value) = self.prefs.get("ui.swappiness").cloned() {
+            if let Ok(value) = value.parse::<f64>() {
+                self.advanced.swappiness = value.clamp(0.0, 100.0);
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.scheduler").cloned() {
+            self.advanced.scheduler = value;
+        }
+        if let Some(value) = self.prefs.get("ui.gpuDriver").cloned() {
+            self.advanced.gpu_driver = value;
         }
     }
 
@@ -330,6 +418,11 @@ impl App {
                 continue;
             };
             app.service = true;
+            app.boot = self
+                .prefs
+                .get(&format!("app.boot.{}", app.pkg))
+                .map(|value| matches!(value.as_str(), "true" | "1" | "on" | "yes"))
+                .unwrap_or(false);
             if let Some(config) = config {
                 apply_app_config(app, config);
             }
@@ -392,6 +485,38 @@ impl App {
         );
         dom::set_text("#homeRamValue", &format!("{:.1} GB", host.ram_used));
         dom::set_text("#homeRamSub", &format!("{}% used", host.ram_percent));
+        dom::set_text(
+            "#gsFps",
+            &if host.fps > 0.0 {
+                format!("{:.0} fps", host.fps)
+            } else {
+                "—".into()
+            },
+        );
+        dom::set_text(
+            "#gsTemp",
+            &if host.temperature > 0.0 {
+                format!("{:.0}°C", host.temperature)
+            } else {
+                "—".into()
+            },
+        );
+        dom::set_text(
+            "#gsRam",
+            &if host.ram_used > 0.0 {
+                format!("{:.1} GB", host.ram_used)
+            } else {
+                "—".into()
+            },
+        );
+        dom::set_text(
+            "#gsBattery",
+            &if host.battery >= 0 {
+                format!("{}%", host.battery)
+            } else {
+                "—".into()
+            },
+        );
         if host.battery >= 0 {
             dom::set_style_sel(
                 ".status-battery span",
@@ -593,6 +718,7 @@ impl App {
         };
         self.render_tweaks();
         self.render_parity_summaries();
+        self.render_game_space();
         applied
     }
 }

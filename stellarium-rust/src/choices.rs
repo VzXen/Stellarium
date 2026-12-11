@@ -122,6 +122,7 @@ impl App {
                 .unwrap_or_else(|| "High".into()),
             "displayColor" => self.more.display_color.clone(),
             "gpuPowerCap" => self.parity.gpu_power_cap.clone(),
+            "preloadBudget" => self.parity.preload_budget.clone(),
             "renderEngine" => self.parity.render_engine.clone(),
             "haptics" => self.more.haptics.clone(),
             "scheduler" => self.advanced.scheduler.clone(),
@@ -346,6 +347,18 @@ impl App {
                 "Override the one-shot memory compaction and I/O burst on launch.",
                 &["Default", "On", "Off"],
             ),
+            "preloadBudget" => ChoiceSpec {
+                title: "Preload budget".into(),
+                subtitle: "How much memory the daemon may spend warming game runtimes.".into(),
+                foot: "Higher budgets preload more libraries and can speed up first launch, at the cost of RAM.".into(),
+                options: opts(&[
+                    ("250M", "250 MB", "Lightest · low-RAM devices"),
+                    ("500M", "500 MB", "AZenith default"),
+                    ("750M", "750 MB", "More preloaded libraries"),
+                    ("1G", "1 GB", "Aggressive · 8 GB+ devices"),
+                    ("2G", "2 GB", "Maximum preload · 12 GB+ devices"),
+                ]),
+            },
             "gpuPowerCap" => {
                 let options = data::DEVICE_GPU_OPP
                     .iter()
@@ -753,6 +766,13 @@ impl App {
                     host::profilesettings("SetGpuCap", &config);
                 }
             }
+            "preloadBudget" => {
+                self.parity.preload_budget = value.into();
+                if self.host.connected {
+                    host::set_config("preload_budget", value);
+                }
+                self.render_tweaks();
+            }
             "renderEngine" => {
                 self.parity.render_engine = value.into();
                 if self.host.connected {
@@ -768,10 +788,12 @@ impl App {
             }
             "scheduler" => {
                 self.advanced.scheduler = value.into();
+                host::set_pref("ui.scheduler", value);
                 self.render_advanced();
             }
             "gpuDriver" => {
                 self.advanced.gpu_driver = value.into();
+                host::set_pref("ui.gpuDriver", value);
                 self.render_advanced();
             }
             "sort" => {

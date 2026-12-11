@@ -4275,3 +4275,213 @@ html[data-app-mode] .status-camera {
 html[data-app-mode] .tabbar {
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
+/* =========================================================
+   GAME SPACE
+   Landscape-first launcher surfaced by GameSpaceActivity.
+   It reuses the Stellarium cards, accent and type scale so it
+   reads as one product rather than a second app.
+   ========================================================= */
+
+.gs-screen { background: var(--bg); }
+
+.detail-sub {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
+  color: var(--text-3);
+}
+
+.row-select {
+  flex: none;
+  max-width: 47%;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 10.5px;
+}
+.row-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.gs-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 14px;
+}
+.gs-stat {
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 3px;
+}
+.gs-stat span {
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.gs-stat b {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.gs-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 13px;
+  min-height: 92px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+.gs-action:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.gs-action:active { transform: scale(0.975); }
+.gs-action .i {
+  width: 19px;
+  height: 19px;
+  color: var(--accent-text);
+}
+.gs-action span { display: grid; gap: 2px; }
+.gs-action strong { font-size: 12px; font-weight: 650; letter-spacing: -0.01em; }
+.gs-action small {
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: var(--text-3);
+  font-weight: 450;
+}
+
+.gs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.gs-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+.gs-app:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.gs-app:active { transform: scale(0.985); }
+.gs-app-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.gs-app-main { display: grid; gap: 2px; min-width: 0; }
+.gs-app-main strong {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-app-main small {
+  font-size: 9.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-play {
+  flex: none;
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #0b0b10;
+}
+.gs-play .i { width: 14px; height: 14px; }
+
+.gs-empty {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 34px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  color: var(--text-3);
+  text-align: center;
+}
+.gs-empty .i { width: 26px; height: 26px; color: var(--text-2); }
+.gs-empty strong { font-size: 13px; font-weight: 600; color: var(--text); }
+.gs-empty span { font-size: 10.5px; max-width: 250px; line-height: 1.45; }
+
+/* The landscape activity hides the fake status bar; the game screen
+   keeps the safe-area padding so the punch-hole never covers controls. */
+html[data-game-space] .statusbar { display: none; }
+html[data-game-space] .screen { padding-top: env(safe-area-inset-top, 0px); }
+html[data-game-space] .gs-bar {
+  padding-left: calc(16px + env(safe-area-inset-left, 0px));
+  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+}
+html[data-game-space] .gs-body {
+  padding-left: calc(18px + env(safe-area-inset-left, 0px));
+  padding-right: calc(18px + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Landscape phones: fewer columns of taller cards, bigger stat type. */
+@media (max-height: 520px) {
+  .gs-stats { gap: 6px; margin-bottom: 10px; }
+  .gs-stat { padding: 8px 10px; border-radius: 13px; }
+  .gs-stat b { font-size: 15px; }
+  .gs-actions { gap: 6px; }
+  .gs-action { min-height: 74px; padding: 10px; border-radius: 14px; }
+  .gs-action small { display: none; }
+  .gs-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+  .gs-app { padding: 8px 10px; border-radius: 14px; }
+  .gs-app-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 11px; }
+}

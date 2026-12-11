@@ -59,7 +59,12 @@ impl App {
         self.update_clock();
         self.update_uptime();
         self.fit_stage();
-        self.go("home");
+        let query = dom::window().location().search().unwrap_or_default();
+        self.go(if query.contains("screen=gamespace") {
+            "gamespace"
+        } else {
+            "home"
+        });
 
         self.wire_events();
 
@@ -90,6 +95,11 @@ impl App {
         }
         if let Some(root) = dom::document().document_element() {
             let _ = root.set_attribute("data-app-mode", "1");
+        }
+        if search.contains("screen=gamespace") {
+            if let Some(root) = dom::document().document_element() {
+                let _ = root.set_attribute("data-game-space", "1");
+            }
         }
         if let Some(body) = dom::document().body() {
             dom::add_class(&body, "app-shell");
@@ -190,6 +200,15 @@ impl App {
             self.open_app(&id);
             return;
         }
+        if let Some(launch) = dom::closest(&target, "[data-gs-launch]") {
+            let pkg = dom::get_attr_el(&launch, "data-gs-launch").unwrap_or_default();
+            if host::launch_app(&pkg) {
+                self.toast("Launching game…", "gamepad");
+            } else {
+                self.toast("This app is not installed", "alert");
+            }
+            return;
+        }
         if dom::closest(&target, "[data-back]").is_some() {
             self.go_back();
             return;
@@ -236,17 +255,28 @@ impl App {
         if let Some(power) = dom::closest(&target, "[data-power]") {
             let key = dom::get_attr_el(&power, "data-power").unwrap_or_default();
             self.close_power_menu();
-            let (toast, icon) = match key.as_str() {
-                "reboot" => ("Reboot requested · prototype only", "power"),
-                "recovery" => ("Booting into recovery · prototype only", "refresh"),
-                "bootloader" => ("Booting into bootloader · prototype only", "wrench"),
-                "download" => ("Switching to download mode · prototype only", "download"),
-                "edl" => ("Entering EDL mode · prototype only", "link"),
+            let (label, icon) = match key.as_str() {
+                "reboot" => ("Reboot", "power"),
+                "recovery" => ("Recovery boot", "refresh"),
+                "bootloader" => ("Bootloader boot", "wrench"),
+                "download" => ("Download mode", "download"),
+                "edl" => ("EDL mode", "link"),
                 _ => ("", "check"),
             };
-            if !toast.is_empty() {
-                self.toast(toast, icon);
+            if label.is_empty() {
+                return;
             }
+            let ok = host::power_action(&key);
+            self.toast(
+                &if ok {
+                    format!("{label} requested")
+                } else if host::present() {
+                    format!("{label} failed — root required")
+                } else {
+                    format!("{label} · demo only")
+                },
+                icon,
+            );
             return;
         }
         if let Some(close) = dom::closest(&target, "[data-close]") {
@@ -359,7 +389,7 @@ impl App {
             "changelog" => self.show_changelog(),
             "licenses" => self.show_licenses(),
             "libraries" => self.show_libraries(),
-            "backup" => self.toast("Profiles exported to Stellarium/backups", "cloud"),
+            "backup" => self.export_backup(),
             "clear-cache" => self.confirm_clear_cache(),
             "reset-all" => self.confirm_reset_all(),
             "preset" => self.confirm_preset(),
@@ -372,7 +402,10 @@ impl App {
             "reset-governor" => self.reset_governor(),
             "reset-preferences" => self.reset_preferences(),
             "reset-color" => self.reset_color(),
-            "bypass-check" => self.toast("Charger and kernel checks passed · demo", "shield"),
+            "bypass-check" => self.start_bypass_scan(),
+            "bypass-nodes" => self.load_bypass_nodes(),
+            "bypass-apply" => self.apply_bypass_node(),
+            "bypass-test" => self.test_bypass_node(),
             "banner-select" => self.pick_banner_photo(),
             "banner-default" => self.use_default_banner(),
             "banner-reset" => self.reset_banner_layout(),
@@ -399,13 +432,18 @@ impl App {
                 let key = self.banner_type_target();
                 self.reset_banner_text_style(&key);
             }
-            "clear-background" => self.toast("Background apps cleared · prototype only", "trash"),
-            "trim-now" => self.toast("Filesystem trim queued · prototype only", "check"),
-            "restart-service" => self.toast("Stellarium service restarted · demo", "refresh"),
-            "save-log" => self.toast("Debug log exported · demo", "download"),
+            "clear-background" => self.clear_background(),
+            "trim-now" => self.fs_trim_now(),
+            "restart-service" => self.restart_service(),
+            "save-log" => self.export_log(),
             "experimental" => self.go("experimental"),
             "search" => self.open_search(),
-            "enter-game-space" => self.toast("Opening Game Space · prototype only", "external"),
+            "enter-game-space" => self.enter_game_space(),
+            "exit-game-space" => self.exit_game_space(),
+            "gs-profile" => self.open_choice("profile"),
+            "gs-refresh" => self.open_choice("refresh"),
+            "gs-dnd" => self.toggle_switch("dndGaming"),
+            "gs-bypass" => self.toggle_switch("bypassEnabled"),
             "share" => self.share_app(),
             "social" => {
                 let social = dom::get_attr_el(&action_el, "data-social").unwrap_or_else(|| "link".into());
@@ -549,6 +587,9 @@ impl App {
             "govOffset" => self.push_freq_offset(),
             "bypassThreshold" | "cutOffLevel" => self.push_bypass(),
             "guardTemp" | "guardBattery" | "boostDuration" => self.push_guard(),
+            "swappinessSlider" => {
+                host::set_pref("ui.swappiness", &format!("{:.0}", self.advanced.swappiness));
+            }
             "colorR" | "colorG" | "colorB" | "colorSat" => self.push_color_scheme(),
             "bannerTextSize" => {
                 let key = self.banner_type_target();
@@ -850,6 +891,9 @@ impl App {
         if screen_id == "archive" {
             self.render_archive();
         }
+        if screen_id == "gamespace" {
+            self.render_game_space();
+        }
     }
 
     pub fn go_back(&mut self) {
@@ -1107,12 +1151,20 @@ impl App {
                     self.sync_switches();
                     self.toast(&format!("Start on boot {}", if on { "on" } else { "off" }), "power");
                 }
+                if let Some(app) = self.current_app() {
+                    host::set_pref(
+                        &format!("app.boot.{}", app.pkg),
+                        if app.boot { "true" } else { "false" },
+                    );
+                }
             }
             "zram" => {
                 self.tweaks.zram = !self.tweaks.zram;
                 if !self.tweaks.zram {
                     self.tweaks.zram_writeback = false;
                 }
+                self.save_ui_pref("zram", self.tweaks.zram);
+                self.save_ui_pref("zramWriteback", self.tweaks.zram_writeback);
                 self.sync_switches();
                 self.toast(
                     &format!("ZRAM {}", if self.tweaks.zram { "enabled" } else { "disabled" }),
@@ -1124,6 +1176,7 @@ impl App {
                     return;
                 }
                 self.tweaks.zram_writeback = !self.tweaks.zram_writeback;
+                self.save_ui_pref("zramWriteback", self.tweaks.zram_writeback);
                 self.sync_switches();
                 self.toast(
                     &format!(
@@ -1135,6 +1188,8 @@ impl App {
             }
             "batterySaver" => {
                 self.tweaks.battery_saver = !self.tweaks.battery_saver;
+                host::set_low_power(self.tweaks.battery_saver);
+                self.save_ui_pref("batterySaver", self.tweaks.battery_saver);
                 self.sync_switches();
                 self.toast(
                     &format!(
@@ -1146,6 +1201,7 @@ impl App {
             }
             "boost" => {
                 self.advanced.boost = !self.advanced.boost;
+                self.save_ui_pref("boost", self.advanced.boost);
                 self.sync_switches();
                 self.toast(
                     &format!("CPU boost {}", if self.advanced.boost { "on" } else { "off" }),
@@ -1154,6 +1210,7 @@ impl App {
             }
             "coreIsolation" => {
                 self.advanced.core_isolation = !self.advanced.core_isolation;
+                self.save_ui_pref("coreIsolation", self.advanced.core_isolation);
                 self.sync_switches();
                 self.toast(
                     &format!(
@@ -1165,6 +1222,8 @@ impl App {
             }
             "adb" => {
                 self.advanced.adb = !self.advanced.adb;
+                host::set_adb(self.advanced.adb);
+                self.save_ui_pref("adb", self.advanced.adb);
                 self.sync_switches();
                 self.toast(
                     &format!(
@@ -1176,6 +1235,7 @@ impl App {
             }
             "forceGpu" => {
                 self.advanced.force_gpu = !self.advanced.force_gpu;
+                self.save_ui_pref("forceGpu", self.advanced.force_gpu);
                 self.sync_switches();
                 self.toast(
                     &format!(
@@ -1187,6 +1247,7 @@ impl App {
             }
             "blurEffects" => {
                 self.appearance.blur = !self.appearance.blur;
+                self.save_ui_pref("blurEffects", self.appearance.blur);
                 self.apply_appearance();
                 self.toast(
                     &format!("Blur effects {}", if self.appearance.blur { "on" } else { "off" }),
@@ -1195,6 +1256,7 @@ impl App {
             }
             "motion" | "scrollAnimation" => {
                 self.appearance.reduce_motion = !self.appearance.reduce_motion;
+                self.save_ui_pref("motion", self.appearance.reduce_motion);
                 self.apply_appearance();
                 self.toast(
                     &format!(
@@ -1206,6 +1268,7 @@ impl App {
             }
             "navVibrant" => {
                 self.appearance.nav_vibrant = !self.appearance.nav_vibrant;
+                self.save_ui_pref("navVibrant", self.appearance.nav_vibrant);
                 self.apply_appearance();
                 self.toast(
                     &format!(
@@ -1217,6 +1280,7 @@ impl App {
             }
             "bannerImage" => {
                 self.appearance.banner = !self.appearance.banner;
+                self.save_ui_pref("bannerImage", self.appearance.banner);
                 self.apply_appearance();
                 self.toast(
                     &format!(
@@ -1227,16 +1291,35 @@ impl App {
                 );
             }
             _ => {
+                if key == "walttunes" && self.host.connected && !self.host.walt {
+                    self.toast("WALT is not available on this kernel", "cpu");
+                    return;
+                }
                 if let Some(value) = self.parity.toggles.get_mut(key) {
                     *value = !*value;
                     let on = *value;
                     self.push_toggle(key, on);
+                    if key == "gameSpaceShortcut" {
+                        host::set_game_space_shortcut(on);
+                        self.save_ui_pref("gameSpaceShortcut", on);
+                    }
+                    if key == "walttunes" && on {
+                        self.parity.toggles.insert("prefSchedulerTuning".into(), false);
+                        host::set_config_bool("schedtunes", false);
+                    }
+                    if key == "prefSchedulerTuning" && on {
+                        self.parity.toggles.insert("walttunes".into(), false);
+                        host::set_config_bool("walttunes", false);
+                    }
                     self.sync_switches();
                     if key == "fpsgoEnabled" {
                         self.render_parity_summaries();
                     }
                     if key == "gameSpaceShortcut" {
                         self.render_apps();
+                    }
+                    if key == "dndGaming" || key == "bypassEnabled" || key == "gameLaunchBoost" {
+                        self.render_game_space();
                     }
                     if key == "thermalGuard" || key == "gameLaunchBoost" {
                         self.render_guard_controls();
@@ -1250,6 +1333,268 @@ impl App {
         }
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Parity actions                                                     */
+    /* ------------------------------------------------------------------ */
+
+    fn save_ui_pref(&self, key: &str, value: bool) {
+        host::set_pref(
+            &format!("ui.{key}"),
+            if value { "true" } else { "false" },
+        );
+    }
+
+    fn export_backup(&mut self) {
+        match host::export_backup() {
+            Some(path) => self.toast(
+                &format!("Backup saved · {}", file_name(&path)),
+                "cloud",
+            ),
+            None if !host::present() => {
+                self.toast("Backup is available in the Android app", "cloud")
+            }
+            None => self.toast("Backup failed — root or storage unavailable", "alert"),
+        }
+    }
+
+    fn export_log(&mut self) {
+        match host::export_log() {
+            Some(path) => self.toast(&format!("Log saved · {}", file_name(&path)), "download"),
+            None if !host::present() => {
+                self.toast("Log export is available in the Android app", "download")
+            }
+            None => self.toast("Log export failed — root required", "alert"),
+        }
+    }
+
+    fn fs_trim_now(&mut self) {
+        let ok = host::fs_trim();
+        self.toast(
+            &if ok {
+                "Filesystem trim started"
+            } else if host::present() {
+                "Trim failed — daemon offline"
+            } else {
+                "Trim needs the Android app"
+            },
+            "check",
+        );
+    }
+
+    fn clear_background(&mut self) {
+        let ok = host::clear_background();
+        self.toast(
+            &if ok {
+                "Background apps cleared"
+            } else if host::present() {
+                "Clear failed — daemon offline"
+            } else {
+                "Clear needs the Android app"
+            },
+            "trash",
+        );
+    }
+
+    fn restart_service(&mut self) {
+        self.toast("Restarting the daemon…", "refresh");
+        let ok = host::restart_service();
+        self.toast(
+            &if ok {
+                "Stellarium daemon restarted"
+            } else if host::present() {
+                "Restart failed — check root"
+            } else {
+                "Restart needs the Android app"
+            },
+            "refresh",
+        );
+    }
+
+    fn enter_game_space(&mut self) {
+        if host::present() && host::open_game_space() {
+            return;
+        }
+        self.go("gamespace");
+    }
+
+    fn exit_game_space(&mut self) {
+        if host::present() {
+            host::close_app();
+        }
+        self.go("home");
+    }
+
+    fn start_bypass_scan(&mut self) {
+        if !host::present() {
+            self.toast("Charge scan needs the Android app", "shield");
+            return;
+        }
+        if self.parity.bypass_running {
+            self.toast("A charge scan is already running", "clock");
+            return;
+        }
+        if !host::bypass_scan() {
+            self.toast("Could not start the scan — grant root", "lock");
+            return;
+        }
+        self.parity.bypass_running = true;
+        self.parity.bypass_done = false;
+        self.parity.bypass_message = "Scanning charge nodes…".into();
+        self.render_bypass();
+        self.toast("Charge compatibility scan started", "shield");
+        self.schedule_bypass_poll();
+    }
+
+    fn load_bypass_nodes(&mut self) {
+        if !host::present() {
+            self.toast("Node list needs the Android app", "shield");
+            return;
+        }
+        if self.parity.bypass_running || !host::bypass_nodes() {
+            self.toast("Could not list charge nodes", "alert");
+            return;
+        }
+        self.parity.bypass_running = true;
+        self.parity.bypass_message = "Reading kernel charge nodes…".into();
+        self.render_bypass();
+        self.schedule_bypass_poll();
+    }
+
+    fn test_bypass_node(&mut self) {
+        let node = dom::input_value("#bypassNodeSelect");
+        let node = if node.trim().is_empty() {
+            self.parity.bypass_node.clone()
+        } else {
+            node.trim().to_string()
+        };
+        if node.is_empty() {
+            self.toast("Pick a charge node first", "info");
+            return;
+        }
+        if !host::bypass_test(&node) {
+            self.toast("Could not start the node test", "alert");
+            return;
+        }
+        self.parity.bypass_running = true;
+        self.parity.bypass_message = format!("Testing {node}…");
+        self.render_bypass();
+        self.schedule_bypass_poll();
+    }
+
+    fn apply_bypass_node(&mut self) {
+        let node = dom::input_value("#bypassNodeSelect");
+        let node = if node.trim().is_empty() {
+            self.parity.bypass_node.clone()
+        } else {
+            node.trim().to_string()
+        };
+        if node.is_empty() {
+            self.toast("Pick a charge node first", "info");
+            return;
+        }
+        if !host::bypass_apply(&node) {
+            self.toast("Could not save the charge node", "alert");
+            return;
+        }
+        self.parity.bypass_node = node;
+        self.parity.bypass_message = "Charge node saved to the daemon config.".into();
+        self.render_bypass();
+        self.toast("Charge node applied", "check");
+        self.refresh_host(true);
+    }
+
+    fn schedule_bypass_poll(&mut self) {
+        let timer = Timeout::new(1200, || {
+            with_app_mut(|app| app.poll_bypass());
+        });
+        self.layer_timers.insert("bypass-poll".into(), timer);
+    }
+
+    fn poll_bypass(&mut self) {
+        let Some(state) = host::bypass_state() else {
+            self.parity.bypass_running = false;
+            return;
+        };
+        let running = state
+            .get("running")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false);
+        let done = state
+            .get("done")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false);
+        let mode = state
+            .get("mode")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        let node = state
+            .get("node")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        let output = state
+            .get("output")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+
+        if let Some(items) = state.get("nodes").and_then(|value| value.as_array()) {
+            let nodes: Vec<(String, String)> = items
+                .iter()
+                .filter_map(|item| {
+                    let name = item.get("name")?.as_str()?.to_string();
+                    if name.is_empty() {
+                        return None;
+                    }
+                    let path = item
+                        .get("path")
+                        .and_then(|value| value.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    Some((name, path))
+                })
+                .collect();
+            if !nodes.is_empty() {
+                self.parity.bypass_nodes = nodes;
+                self.render_bypass_nodes();
+            }
+        }
+
+        self.parity.bypass_running = running;
+        self.parity.bypass_done = done;
+        if !node.is_empty() {
+            self.parity.bypass_node = node.to_string();
+        }
+        if done {
+            if !node.is_empty() {
+                self.parity.bypass_message =
+                    format!("Found a working node: {node}. Tap Apply to save it.");
+                self.toast(&format!("Working node found: {node}"), "check");
+            } else if mode == "nodes" {
+                self.parity.bypass_message = format!(
+                    "{} charge node{} detected. Pick one and apply it.",
+                    self.parity.bypass_nodes.len(),
+                    if self.parity.bypass_nodes.len() == 1 { "" } else { "s" }
+                );
+            } else if mode == "test" {
+                self.parity.bypass_message =
+                    "Node is not compatible. Try another candidate.".into();
+                self.toast("Node test failed", "alert");
+            } else if !output.is_empty() {
+                self.parity.bypass_message = summarize_output(output);
+                self.toast("Charge scan finished — no working node", "alert");
+            } else {
+                self.parity.bypass_message = "Scan finished with no output.".into();
+            }
+        } else if !output.is_empty() {
+            self.parity.bypass_message = summarize_output(output);
+        }
+        self.render_bypass();
+        if running {
+            self.schedule_bypass_poll();
+        } else if done {
+            self.refresh_host(true);
+        }
+    }
+
     fn share_app(&self) {
         let url = dom::window().location().href().unwrap_or_default();
         modals::copy_text(
@@ -1257,5 +1602,23 @@ impl App {
             "Prototype link copied",
             "The prototype URL is in your address bar",
         );
+    }
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+fn summarize_output(raw: &str) -> String {
+    let line = raw
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("")
+        .trim();
+    if line.chars().count() > 140 {
+        format!("{}…", line.chars().take(140).collect::<String>())
+    } else {
+        line.to_string()
     }
 }
