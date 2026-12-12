@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Flashing the module now removes the retired AZenith manager (`zx.azenith`), which was also labelled "Stellarium" and could open the old Compose UI from a second, identical launcher icon
 - Added the native Get Started tour as a four-step first-run flow (welcome, root probe, basic toggles, summary) that only appears in the Android shell until it is finished, and can be replayed from About > Setup
 - The launcher icon can now be hidden and restored from onboarding or Settings; a `.Launcher` activity alias keeps the KSU Action and explicit intents working while the icon is gone
 - About now opens the real support group, update channel and source repository instead of showing demo toasts

@@ -380,6 +380,20 @@ else
     _cleanup_apk
 fi
 
+# The original AZenith manager uses package zx.azenith and is also labelled
+# "Stellarium". If it is left installed, the launcher shows two identical
+# icons and the old one opens the retired Compose UI. Remove it only after the
+# new manager is in place so a failed install never leaves the device without
+# an app.
+if [ "$APP_INSTALLED" = true ] && pm list packages 2>/dev/null | grep -q "package:zx.azenith"; then
+    echo "- Removing the old AZenith manager app"
+    pm uninstall --user 0 zx.azenith >/dev/null 2>&1 || true
+    # Uninstalling the old package takes its data directory with it; the
+    # daemons still expect their API mirror at this path.
+    mkdir -p /data/data/zx.azenith/API
+    chmod 755 /data/data/zx.azenith/API 2>/dev/null
+fi
+
 # The module is not mounted yet, so the binary is staged to /data/local/tmp
 # instead of being run from $MODPATH. --setup-access exposes telemetry sysfs
 # nodes and creates the API mirror; the zx.azenith grants fail harmlessly
