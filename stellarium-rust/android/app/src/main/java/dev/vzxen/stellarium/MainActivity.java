@@ -11,9 +11,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -21,6 +18,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -48,6 +49,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            startShell();
+        } catch (Throwable error) {
+            showFatal(error);
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void startShell() {
         getWindow().setBackgroundDrawableResource(R.color.stellarium_bg);
         applyImmersiveMode();
 
@@ -86,6 +96,51 @@ public class MainActivity extends Activity {
         view.loadUrl(startUrl());
     }
 
+    /**
+     * Replaces the shell with a native error report when WebView cannot be
+     * created (for example on a ROM with Android System WebView disabled).
+     * Without this fallback the process would simply disappear.
+     */
+    private void showFatal(Throwable error) {
+        String report = StellariumApp.report(this, error);
+        StellariumApp.writeReport(this, report);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(8, 8, 12));
+
+        TextView text = new TextView(this);
+        text.setText(report);
+        text.setTextSize(11);
+        text.setTextColor(Color.WHITE);
+        text.setTextIsSelectable(true);
+        text.setPadding(32, 32, 32, 32);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(text, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        Button share = new Button(this);
+        share.setText("Share crash log");
+        share.setOnClickListener(clicked -> {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, report);
+            try {
+                startActivity(Intent.createChooser(send, "Share crash log"));
+            } catch (ActivityNotFoundException ignored) {
+            }
+        });
+        root.addView(share, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        setContentView(root);
+    }
+
     /** The URL this shell opens. Game Space overrides it with its own screen. */
     protected String startUrl() {
         return START_URL;
@@ -116,34 +171,16 @@ public class MainActivity extends Activity {
     }
 
     private void applyImmersiveMode() {
-        Window window = getWindow();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Api30.apply(window);
-        } else {
-            window.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        }
-    }
-
-    /**
-     * Kept in its own class so WindowInsetsController is never resolved on
-     * Android 10, where that API does not exist.
-     */
-    private static final class Api30 {
-        static void apply(Window window) {
-            window.setDecorFitsSystemWindows(false);
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.systemBars());
-                controller.setSystemBarsBehavior(
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        }
+        // The deprecated flags are used on every supported release. They keep
+        // working on Android 11+ and avoid loading the API 30
+        // WindowInsetsController classes on older ART runtimes.
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
     @Override
