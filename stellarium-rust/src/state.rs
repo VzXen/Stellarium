@@ -175,6 +175,7 @@ pub struct HostStatus {
     pub uptime: u64,
     pub fps: f64,
     pub service: bool,
+    pub pid: String,
     pub refresh: u32,
     pub model: String,
     pub android: String,
@@ -200,6 +201,7 @@ impl Default for HostStatus {
             uptime: 0,
             fps: 0.0,
             service: false,
+            pid: String::new(),
             refresh: 0,
             model: String::new(),
             android: String::new(),
@@ -386,6 +388,26 @@ pub struct BannerDrag {
     pub moved: bool,
 }
 
+pub struct OnboardState {
+    pub visible: bool,
+    pub step: u8,
+    pub root: Option<bool>,
+    pub checking: bool,
+    pub return_screen: Option<String>,
+}
+
+impl Default for OnboardState {
+    fn default() -> Self {
+        Self {
+            visible: false,
+            step: 0,
+            root: None,
+            checking: false,
+            return_screen: None,
+        }
+    }
+}
+
 pub struct App {
     pub appearance: Appearance,
     pub tweaks: Tweaks,
@@ -395,6 +417,9 @@ pub struct App {
     pub host: HostStatus,
     pub apps: Vec<AppProfile>,
     pub active_screen: String,
+    pub gs_view: String,
+    pub gs_settings_section: String,
+    pub onboard: OnboardState,
     pub banner_return: String,
     pub current_app_id: Option<String>,
     pub filter: String,
@@ -441,6 +466,9 @@ impl App {
             host: HostStatus::default(),
             apps,
             active_screen: "home".into(),
+            gs_view: "games".into(),
+            gs_settings_section: "general".into(),
+            onboard: OnboardState::default(),
             banner_return: "appearance".into(),
             current_app_id: Some("ml".into()),
             filter: "all".into(),

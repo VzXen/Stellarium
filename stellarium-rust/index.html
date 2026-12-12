@@ -15,6 +15,7 @@
 <title>Stellarium — full parity prototype</title>
 <link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types">
 <link data-trunk rel="css" href="styles.css">
+<link data-trunk rel="css" href="gamespace.css">
 <link data-trunk rel="copy-dir" href="fonts">
 </head>
 <body>
@@ -34,6 +35,7 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M12 6V3L7.5 7 12 11V8a5 5 0 1 1-5 5H4a8 8 0 1 0 8-7Z"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.6 4L21 14"/><path d="M21 20v-6h-6"/></symbol>
   <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
   <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="2.5" y="6" width="14" height="10" rx="2"/><path d="M16.5 9h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2"/><circle cx="7.5" cy="11" r="1.4"/><path d="M11 9.5h2.5M11 12.5h2.5"/></symbol>
@@ -59,6 +61,8 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="14" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M3.5 8c2.1-1.7 3.7 1.7 5.8 0s3.7 1.7 5.8 0 3.7 1.7 5.4 0"/><path d="M3.5 12.5c2.1-1.7 3.7 1.7 5.8 0s3.7 1.7 5.8 0 3.7 1.7 5.4 0"/><path d="M3.5 17c2.1-1.7 3.7 1.7 5.8 0s3.7 1.7 5.8 0 3.7 1.7 5.4 0"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.2S4 15.4 4 9.9A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8 3.2c0 5.5-8 10.3-8 10.3Z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m3.5 17 5-5 4 4 2.5-2.5 5.5 5"/></symbol>
   <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3L3 18l3 3 6.4-6.4a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.1-2.1 2.6-2.6Z"/></symbol>
@@ -2016,48 +2020,308 @@
 
           <!-- ============================== GAME SPACE ============================== -->
           <section class="screen is-detail gs-screen" id="screen-gamespace" data-screen="gamespace" aria-label="Game Space">
-            <div class="detail-bar gs-bar">
-              <button class="icon-btn" data-action="exit-game-space" aria-label="Exit Game Space"><svg class="i"><use href="#i-x"/></svg></button>
-              <div class="detail-titles">
-                <h1>Game Space</h1>
-                <span class="detail-sub" id="gsCount">0 configured</span>
-              </div>
-              <div class="detail-actions">
-                <span class="chip chip-accent" id="gsProfileValue">Balanced</span>
-              </div>
-            </div>
-
-            <div class="page-body detail-body gs-body">
-              <div class="gs-stats">
-                <div class="gs-stat"><span>FPS</span><b id="gsFps">—</b></div>
-                <div class="gs-stat"><span>Temp</span><b id="gsTemp">—</b></div>
-                <div class="gs-stat"><span>RAM</span><b id="gsRam">—</b></div>
-                <div class="gs-stat"><span>Battery</span><b id="gsBattery">—</b></div>
+            <div class="gs-root" id="gsRoot">
+              <div class="gs-bg is-default" id="gsWallpaper" aria-hidden="true">
+                <div class="gs-wallpaper-art">
+                  <span class="gs-wall-word">MOONSHOT</span>
+                  <span class="gs-wall-word is-ghost">MOONSHOT</span>
+                  <span class="gs-wall-moon"></span>
+                  <span class="gs-wall-star s1"></span>
+                  <span class="gs-wall-star s2"></span>
+                  <span class="gs-wall-star s3"></span>
+                </div>
+                <div class="gs-wallpaper-shade"></div>
               </div>
 
-              <div class="gs-actions">
-                <button class="gs-action" data-action="gs-profile">
-                  <svg class="i"><use href="#i-gauge"/></svg>
-                  <span><strong>Profile</strong><small>Performance · Balanced · Eco</small></span>
-                </button>
-                <button class="gs-action" data-action="gs-refresh">
-                  <svg class="i"><use href="#i-refresh"/></svg>
-                  <span><strong>Refresh</strong><small>Switch panel rate</small></span>
-                </button>
-                <button class="gs-action" data-action="gs-dnd">
-                  <svg class="i"><use href="#i-moon"/></svg>
-                  <span><strong>DND</strong><small id="gsDndState">DND off</small></span>
-                </button>
-                <button class="gs-action" data-action="gs-bypass">
-                  <svg class="i"><use href="#i-zap"/></svg>
-                  <span><strong>Bypass</strong><small id="gsBypassState">Bypass off</small></span>
-                </button>
+              <header class="gs-topbar" id="gsTopbar">
+                <div class="gs-tabs" role="tablist" aria-label="Game Space sections">
+                  <button class="gs-tab is-active" data-action="gs-view-games" role="tab" aria-selected="true">Games</button>
+                  <button class="gs-tab" data-action="gs-view-settings" role="tab" aria-selected="false">Settings</button>
+                </div>
+
+                <div class="gs-brand">
+                  <span class="gs-brand-name">Stellarium</span>
+                  <span class="gs-brand-chip">GAME SPACE</span>
+                </div>
+
+                <div class="gs-top-actions">
+                  <button class="gs-round" data-action="gs-wallpaper" aria-label="Change Game Space wallpaper">
+                    <svg class="i"><use href="#i-image"/></svg>
+                  </button>
+                  <button class="gs-round" data-action="search" aria-label="Search Game Space">
+                    <svg class="i"><use href="#i-search"/></svg>
+                  </button>
+                  <button class="gs-round gs-power" data-action="exit-game-space" aria-label="Exit Game Space">
+                    <svg class="i"><use href="#i-power"/></svg>
+                  </button>
+                  <div class="gs-status-pill" aria-label="Clock, battery and temperature">
+                    <span class="gs-clock" id="gsTime">21:40</span>
+                    <span class="gs-pill-sep"></span>
+                    <span class="gs-pill-item"><svg class="i"><use href="#i-battery"/></svg><b data-gs-battery>—</b></span>
+                    <span class="gs-pill-item"><svg class="i"><use href="#i-thermometer"/></svg><b data-gs-temp>—</b></span>
+                  </div>
+                  <button class="gs-avatar" data-action="gs-profile" aria-label="Choose profile">
+                    <span class="gs-avatar-orb"><svg class="i"><use href="#i-moon"/></svg></span>
+                    <span class="gs-avatar-dot"></span>
+                  </button>
+                </div>
+              </header>
+
+              <div class="gs-stage">
+                <main class="gs-main" id="gsGamesView">
+                  <div class="gs-rail-wrap">
+                    <div class="gs-rail" id="gsRail" aria-label="Game Space home and games"></div>
+                  </div>
+
+                  <div class="gs-deck">
+                    <div class="gs-col gs-col-left">
+                      <button class="gs-card gs-profile-card" data-action="gs-profile">
+                        <span class="gs-blob gs-blob-profile"><svg class="i"><use href="#i-waves"/></svg></span>
+                        <span class="gs-card-copy">
+                          <small>Current profile</small>
+                          <strong id="gsProfileCardValue">Balanced mode</strong>
+                          <span class="gs-mini-chip"><svg class="i xs"><use href="#i-sparkles"/></svg><span id="gsProfileMode">Auto mode</span></span>
+                        </span>
+                        <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                      </button>
+
+                      <button class="gs-card gs-library-card" data-action="gs-open-apps">
+                        <span class="gs-library-head">
+                          <span class="gs-blob gs-blob-library"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                          <span class="gs-library-title">Game Library</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </span>
+                        <span class="gs-library-stats">
+                          <span><b id="gsLibraryGames">0</b><small>Games tracked</small></span>
+                          <span><b id="gsLibraryApps">0</b><small>Apps installed</small></span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div class="gs-col gs-col-right">
+                      <div class="gs-card gs-module-card" id="gsModuleCard">
+                        <span class="gs-blob gs-blob-module"><svg class="i"><use href="#i-cpu"/></svg></span>
+                        <span class="gs-card-copy">
+                          <small>Module status</small>
+                          <strong id="gsModuleValue">Preview</strong>
+                          <span class="gs-card-sub" id="gsModuleSub">Web preview</span>
+                        </span>
+                        <span class="gs-pid" id="gsPid">PID: —</span>
+                      </div>
+
+                      <button class="gs-card gs-root-card" data-action="device-info">
+                        <span class="gs-blob gs-blob-root"><svg class="i"><use href="#i-shield"/></svg></span>
+                        <span class="gs-card-copy">
+                          <small>Root access</small>
+                          <strong id="gsRootValue">Not granted</strong>
+                          <span class="gs-card-sub" id="gsRootSub">Root unavailable</span>
+                        </span>
+                        <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                      </button>
+
+                      <button class="gs-card gs-device-card" data-action="device-info">
+                        <span class="gs-device-head">
+                          <span class="gs-blob gs-blob-device"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                          <span class="gs-device-copy">
+                            <strong id="gsDeviceModel">Stellarium device</strong>
+                            <small id="gsDeviceSocLine">Android</small>
+                          </span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </span>
+                        <span class="gs-device-chips">
+                          <span class="gs-mini-chip"><svg class="i xs"><use href="#i-gauge"/></svg><b id="gsDeviceHz">— Hz</b></span>
+                          <span class="gs-mini-chip"><svg class="i xs"><use href="#i-info"/></svg><b id="gsDeviceAndroid">Android</b></span>
+                          <span class="gs-mini-chip"><svg class="i xs"><use href="#i-cpu"/></svg><b id="gsDeviceCores">8 cores</b></span>
+                          <span class="gs-mini-chip"><svg class="i xs"><use href="#i-shield"/></svg><b id="gsDeviceRoot">No root</b></span>
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="gs-links">
+                    <button class="gs-link-card" data-action="gs-open-about">
+                      <span class="gs-blob gs-blob-link"><svg class="i"><use href="#i-heart"/></svg></span>
+                      <span><strong>Support us</strong><small>Help development, keep Stellarium improving</small></span>
+                      <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                    </button>
+                    <button class="gs-link-card" data-action="gs-open-about">
+                      <span class="gs-blob gs-blob-link"><svg class="i"><use href="#i-info"/></svg></span>
+                      <span><strong>Learn more</strong><small>Documentation, source, changelog and internals</small></span>
+                      <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                    </button>
+                  </div>
+
+                  <section class="gs-recent">
+                    <div class="gs-recent-head">
+                      <h2>Recent sessions</h2>
+                      <button class="gs-text-btn" data-action="gs-open-apps">View all</button>
+                    </div>
+                    <div class="gs-recent-list" id="gsRecent"></div>
+                  </section>
+                </main>
+
+                <section class="gs-settings" id="gsSettingsView" aria-label="Game Space settings">
+                  <aside class="gs-set-rail">
+                    <div class="gs-set-brand">
+                      <span class="gs-set-logo">S</span>
+                      <span class="gs-set-brand-copy">
+                        <strong>Settings</strong>
+                        <small>GAME SPACE</small>
+                      </span>
+                    </div>
+                    <button class="gs-set-tab is-active" data-action="gs-settings-general"><svg class="i"><use href="#i-sliders"/></svg>General</button>
+                    <button class="gs-set-tab" data-action="gs-settings-tweaks"><svg class="i"><use href="#i-zap"/></svg>Tweaks</button>
+                    <button class="gs-set-tab" data-action="gs-settings-appearance"><svg class="i"><use href="#i-palette"/></svg>Appearance</button>
+                    <button class="gs-set-tab" data-action="gs-settings-about"><svg class="i"><use href="#i-info"/></svg>About</button>
+                    <div class="gs-set-rail-foot">
+                      <span class="gs-brand-chip">GAME SPACE</span>
+                      <small>Stellarium 5.7.1</small>
+                    </div>
+                  </aside>
+
+                  <div class="gs-set-panes">
+                    <div class="gs-set-pane is-active" data-gs-pane="general">
+                      <header><h2>General settings</h2><p>Quick controls for the running game and the Stellarium daemon.</p></header>
+                      <div class="gs-set-grid">
+                        <button class="gs-set-row" data-action="gs-profile">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-waves"/></svg></span>
+                          <span class="gs-set-main"><strong>Current profile</strong><small>Performance, Balanced or Eco</small></span>
+                          <span class="gs-set-value" id="gsSetProfile">Balanced</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <button class="gs-set-row" data-action="gs-refresh">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-refresh"/></svg></span>
+                          <span class="gs-set-main"><strong>Refresh rate</strong><small>Panel rate used in games</small></span>
+                          <span class="gs-set-value" id="gsSetRefresh">Auto</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                          <span class="gs-set-main"><strong>Do Not Disturb</strong><small>Silence calls and alerts while gaming</small></span>
+                          <button class="switch" data-toggle="dndGaming" role="switch" aria-checked="false" aria-label="Toggle Do Not Disturb while gaming">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                          <span class="gs-set-main"><strong>Thermal guard</strong><small>Drop profile when the device gets hot</small></span>
+                          <button class="switch" data-toggle="thermalGuard" role="switch" aria-checked="true" aria-label="Toggle thermal guard">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                          <span class="gs-set-main"><strong>Game launch boost</strong><small>Lift caps briefly when a game starts</small></span>
+                          <button class="switch" data-toggle="gameLaunchBoost" role="switch" aria-checked="true" aria-label="Toggle game launch boost">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                          <span class="gs-set-main"><strong>Session summary</strong><small>Show FPS, heat and power after a game</small></span>
+                          <button class="switch" data-toggle="gameSessionSummary" role="switch" aria-checked="true" aria-label="Toggle game session summary">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="gs-set-pane" data-gs-pane="tweaks">
+                      <header><h2>Tweaks</h2><p>Charging and launch behaviour that follows the active game.</p></header>
+                      <div class="gs-set-grid">
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                          <span class="gs-set-main"><strong>Bypass charging</strong><small>Power the device directly while gaming</small></span>
+                          <button class="switch" data-toggle="bypassEnabled" role="switch" aria-checked="false" aria-label="Toggle bypass charging">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                          <span class="gs-set-main"><strong>Launch memory boost</strong><small>Compact memory once at session start</small></span>
+                          <button class="switch" data-toggle="launchMemoryBoost" role="switch" aria-checked="true" aria-label="Toggle launch memory boost">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
+                        <button class="gs-set-row" data-action="gs-open-tweaks">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+                          <span class="gs-set-main"><strong>All tweaks</strong><small>Governors, FPSGO, charging and more</small></span>
+                          <span class="gs-set-value">Open</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <button class="gs-set-row" data-action="gs-open-apps">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-apps"/></svg></span>
+                          <span class="gs-set-main"><strong>Game library</strong><small>Tune a game profile in Apps</small></span>
+                          <span class="gs-set-value">Open</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="gs-set-pane" data-gs-pane="appearance">
+                      <header><h2>Appearance</h2><p>Make Game Space feel like part of your Stellarium setup.</p></header>
+                      <div class="gs-set-grid">
+                        <button class="gs-set-row" data-action="gs-wallpaper">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                          <span class="gs-set-main"><strong>Game Space wallpaper</strong><small>Use a photo from this device</small></span>
+                          <span class="gs-set-value" id="gsSetWallpaper">MoonShot</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <button class="gs-set-row" data-action="gs-open-appearance">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-palette"/></svg></span>
+                          <span class="gs-set-main"><strong>App appearance</strong><small>Theme, corners and navigation</small></span>
+                          <span class="gs-set-value">Open</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <button class="gs-set-row" data-action="gs-open-appearance">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-sparkles"/></svg></span>
+                          <span class="gs-set-main"><strong>Accent palette</strong><small>Shared with the rest of the app</small></span>
+                          <span class="gs-set-value" id="gsSetPalette">Periwinkle</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <button class="gs-set-row" data-action="gs-wallpaper-reset">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-restart"/></svg></span>
+                          <span class="gs-set-main"><strong>Reset wallpaper</strong><small>Return to the MoonShot backdrop</small></span>
+                          <span class="gs-set-value">Default</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="gs-set-pane" data-gs-pane="about">
+                      <header><h2>About</h2><p>What is running under this Game Space right now.</p></header>
+                      <div class="gs-set-grid">
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                          <span class="gs-set-main"><strong>Module status</strong><small>AZenith daemon and PID</small></span>
+                          <span class="gs-set-value" id="gsSetModule">Preview</span>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                          <span class="gs-set-main"><strong>Root access</strong><small>Required by the module</small></span>
+                          <span class="gs-set-value" id="gsSetRoot">Not granted</span>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-star"/></svg></span>
+                          <span class="gs-set-main"><strong>Stellarium</strong><small>MoonShot-Beta</small></span>
+                          <span class="gs-set-value">5.7.1</span>
+                        </div>
+                        <button class="gs-set-row" data-action="gs-open-about">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                          <span class="gs-set-main"><strong>About Stellarium</strong><small>Changelog, source and credits</small></span>
+                          <span class="gs-set-value">Open</span>
+                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
+                        </button>
+                        <button class="gs-set-row is-danger" data-action="exit-game-space">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-power"/></svg></span>
+                          <span class="gs-set-main"><strong>Exit Game Space</strong><small>Return to the manager</small></span>
+                          <span class="gs-set-value">Exit</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
               </div>
-
-              <div class="section-head"><h2>Your games</h2><span class="section-note">Tap to launch</span></div>
-              <div class="gs-grid" id="gsGrid"></div>
-
-              <p class="unsupported-note">Game Space uses the same daemon profiles as the manager. Tune a game in Apps, then launch it here.</p>
             </div>
           </section>
 
@@ -2621,7 +2885,7 @@
                 <p class="about-secret" id="aboutSecret" hidden>made with moonlight</p>
                 <div class="about-actions">
                   <button class="btn btn-primary" data-action="social" data-social="Telegram"><svg class="i"><use href="#i-telegram"/></svg>Support Group</button>
-                  <button class="btn btn-ghost" data-action="update"><svg class="i"><use href="#i-telegram"/></svg>Update channel</button>
+                  <button class="btn btn-ghost" data-action="open-channel"><svg class="i"><use href="#i-telegram"/></svg>Update channel</button>
                 </div>
               </section>
 
@@ -2653,8 +2917,19 @@
                 </button>
               </div>
 
-              <div class="section-head" id="archiveSectionHead" hidden><h2>Extras</h2></div>
-              <div class="group" id="archiveRowGroup" hidden>
+              <div class="section-head"><h2>Setup</h2></div>
+              <div class="group">
+                <button class="row" data-action="onboard-replay">
+                  <span class="row-icon"><svg class="i"><use href="#i-sparkles"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Replay welcome tour</span>
+                    <span class="row-sub">Walk through the first-run setup again</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head" id="archiveSectionHead" hidden><h2>Extras</h2></div>              <div class="group" id="archiveRowGroup" hidden>
                 <button class="row" data-nav="archive">
                   <span class="row-icon accent"><svg class="i"><use href="#i-sparkles"/></svg></span>
                   <span class="row-main">
@@ -2676,7 +2951,6 @@
                 <div class="socials">
                   <button class="social-btn" data-action="social" data-social="GitHub" aria-label="GitHub"><svg class="i"><use href="#i-github"/></svg></button>
                   <button class="social-btn" data-action="social" data-social="Telegram" aria-label="Telegram"><svg class="i"><use href="#i-telegram"/></svg></button>
-                  <button class="social-btn" data-action="social" data-social="X" aria-label="X"><svg class="i"><use href="#i-x"/></svg></button>
                 </div>
               </section>
 
@@ -2890,6 +3164,131 @@
           </div>
 
         </div><!-- /app -->
+
+        <!-- ============================== FIRST RUN ============================== -->
+        <div class="onboard" id="onboard" hidden role="dialog" aria-modal="true" aria-label="Welcome to Stellarium">
+          <div class="onboard-bg" aria-hidden="true">
+            <span class="onboard-star s1"></span>
+            <span class="onboard-star s2"></span>
+            <span class="onboard-star s3"></span>
+            <span class="onboard-star s4"></span>
+            <span class="onboard-star s5"></span>
+            <span class="onboard-glow g1"></span>
+            <span class="onboard-glow g2"></span>
+          </div>
+
+          <header class="onboard-top">
+            <span class="onboard-brand">
+              <span class="onboard-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+              <span class="onboard-brand-copy"><strong>Stellarium</strong><small>AZENITH ENGINE</small></span>
+            </span>
+            <button class="onboard-skip" type="button" data-action="onboard-skip">Skip</button>
+          </header>
+
+          <div class="onboard-track">
+            <section class="onboard-page is-active" data-onboard-page="0">
+              <div class="onboard-art" aria-hidden="true">
+                <span class="onboard-orbit o1"></span>
+                <span class="onboard-orbit o2"></span>
+                <span class="onboard-orbit o3"></span>
+                <span class="onboard-comet"></span>
+                <svg class="onboard-mascot" viewBox="0 0 100 100"><use href="#mascot"/></svg>
+              </div>
+              <p class="onboard-kicker">Welcome to</p>
+              <h1 class="onboard-display">Stellarium</h1>
+              <p class="onboard-lede">The MoonShot control surface for the AZenith performance engine. Every profile, tweak and daemon in one place.</p>
+              <div class="onboard-chips">
+                <span class="chip chip-accent">4 daemons</span>
+                <span class="chip chip-dim">16 screens</span>
+                <span class="chip chip-green">Rust powered</span>
+              </div>
+            </section>
+
+            <section class="onboard-page" data-onboard-page="1">
+              <span class="onboard-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+              <p class="onboard-kicker">One permission</p>
+              <h2>Root access, once.</h2>
+              <p class="onboard-lede">AZenith runs beside the kernel. Grant Stellarium superuser access so the profile, thermal guard and bypass controls can reach the daemon.</p>
+              <button class="btn btn-primary onboard-wide" type="button" id="onboardCheck" data-action="onboard-check-root">
+                <span id="onboardCheckLabel">Check environment</span>
+              </button>
+              <div class="onboard-status is-warn" id="onboardRootStatus">
+                <span class="onboard-status-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                <span><strong>Not checked yet</strong><small>Run the environment check to continue.</small></span>
+              </div>
+              <button class="onboard-link" type="button" data-action="open-channel">Need help? Open the support group</button>
+            </section>
+
+            <section class="onboard-page" data-onboard-page="2">
+              <span class="onboard-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+              <p class="onboard-kicker">A few basics</p>
+              <h2>Make it yours.</h2>
+              <p class="onboard-lede">These three switches are the ones most people change first. Everything else stays available in Settings.</p>
+              <div class="onboard-options">
+                <div class="onboard-option" id="onboardLauncherRow">
+                  <span class="onboard-option-icon"><svg class="i"><use href="#i-apps"/></svg></span>
+                  <span class="onboard-option-copy">
+                    <strong>Show app icon</strong>
+                    <small id="onboardLauncherSub">Show or hide the launcher alias. The KSU Action still opens the app.</small>
+                  </span>
+                  <button class="switch" data-toggle="showAppIcon" role="switch" aria-checked="true" aria-label="Toggle app icon">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="onboard-option">
+                  <span class="onboard-option-icon"><svg class="i"><use href="#i-cloud"/></svg></span>
+                  <span class="onboard-option-copy">
+                    <strong>Show state toasts</strong>
+                    <small>Profile switches and daemon messages appear as a toast.</small>
+                  </span>
+                  <button class="switch" data-toggle="toastNotifications" role="switch" aria-checked="true" aria-label="Toggle state toasts">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <div class="onboard-option">
+                  <span class="onboard-option-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                  <span class="onboard-option-copy">
+                    <strong>Disable auto mode</strong>
+                    <small>Keep the active profile fixed instead of switching with the foreground game.</small>
+                  </span>
+                  <button class="switch" data-toggle="disableAutoMode" role="switch" aria-checked="false" aria-label="Toggle auto mode">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+              <p class="onboard-hint" id="onboardSetupHint">These write straight to the daemon, the same keys the native manager uses.</p>
+            </section>
+
+            <section class="onboard-page" data-onboard-page="3">
+              <div class="onboard-done" aria-hidden="true">
+                <span class="onboard-done-ring"></span>
+                <span class="onboard-done-ring is-late"></span>
+                <svg class="i"><use href="#i-check"/></svg>
+              </div>
+              <p class="onboard-kicker">Ready</p>
+              <h2>You're all set.</h2>
+              <p class="onboard-lede">Stellarium is connected. Pick a profile from Home, open Apps for per-game overrides, or jump into Game Space from the shortcut.</p>
+              <div class="onboard-summary">
+                <div><span>Root</span><strong id="onboardSummaryRoot">Preview</strong></div>
+                <div><span>Profile</span><strong id="onboardSummaryProfile">Balanced</strong></div>
+                <div><span>Daemon</span><strong id="onboardSummaryService">Unavailable</strong></div>
+              </div>
+            </section>
+          </div>
+
+          <footer class="onboard-foot">
+            <div class="onboard-dots" role="group" aria-label="Setup steps">
+              <button class="onboard-dot is-active" type="button" data-onboard-goto="0" aria-label="Step 1: welcome"></button>
+              <button class="onboard-dot" type="button" data-onboard-goto="1" aria-label="Step 2: root access"></button>
+              <button class="onboard-dot" type="button" data-onboard-goto="2" aria-label="Step 3: preferences"></button>
+              <button class="onboard-dot" type="button" data-onboard-goto="3" aria-label="Step 4: ready"></button>
+            </div>
+            <div class="onboard-actions">
+              <button class="btn btn-ghost" type="button" id="onboardBack" data-action="onboard-back">Back</button>
+              <button class="btn btn-primary" type="button" id="onboardNext" data-action="onboard-next">Next</button>
+            </div>
+          </footer>
+        </div>
       </div><!-- /device-screen -->
     </div><!-- /device -->
   </div><!-- /device-space -->

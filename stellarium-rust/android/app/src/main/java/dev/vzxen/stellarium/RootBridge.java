@@ -579,6 +579,70 @@ public final class RootBridge {
     }
 
     /* ------------------------------------------------------------------ */
+    /* Launcher alias + external links                                    */
+    /* ------------------------------------------------------------------ */
+
+    @JavascriptInterface
+    public boolean launcherVisible() {
+        try {
+            ComponentName alias = new ComponentName(
+                    context,
+                    "dev.vzxen.stellarium.Launcher");
+            int state = context.getPackageManager().getComponentEnabledSetting(alias);
+            return state != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    && state != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER;
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean setLauncherIcon(boolean enabled) {
+        try {
+            ComponentName alias = new ComponentName(
+                    context,
+                    "dev.vzxen.stellarium.Launcher");
+            context.getPackageManager().setComponentEnabledSetting(
+                    alias,
+                    enabled
+                            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean openUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        String trimmed = url.trim();
+        Uri uri = Uri.parse(trimmed);
+        String scheme = uri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
+            return false;
+        }
+        final Activity current = activity.get();
+        main.post(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                if (current != null) {
+                    current.startActivity(intent);
+                } else {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                }
+            } catch (Exception ignored) {
+                // No browser installed; the UI has already reported the tap.
+            }
+        });
+        return true;
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Local preferences for controls with no daemon key                  */
     /* ------------------------------------------------------------------ */
 
@@ -749,6 +813,9 @@ public final class RootBridge {
             status.put("service", notBlank(running) || notBlank(service)
                     || (state != null && state.trim().equalsIgnoreCase("running")));
             status.put("state", state == null ? "" : state.trim());
+            if (notBlank(running)) {
+                status.put("pid", running.trim().split("\\s+")[0]);
+            }
 
             long totalKb = 0;
             long availableKb = 0;

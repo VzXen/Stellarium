@@ -92,10 +92,16 @@ impl App {
                 .get("service")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            self.host.pid = text(status.get("pid")).unwrap_or_default();
         }
 
         if full {
             self.load_host_config(snapshot.get("config"));
+            if host::present() {
+                self.parity
+                    .toggles
+                    .insert("showAppIcon".into(), host::launcher_visible());
+            }
             if let Some(features) = snapshot.get("features") {
                 self.host.walt = features
                     .get("walt")
@@ -485,38 +491,26 @@ impl App {
         );
         dom::set_text("#homeRamValue", &format!("{:.1} GB", host.ram_used));
         dom::set_text("#homeRamSub", &format!("{}% used", host.ram_percent));
-        dom::set_text(
-            "#gsFps",
-            &if host.fps > 0.0 {
-                format!("{:.0} fps", host.fps)
-            } else {
-                "—".into()
-            },
-        );
-        dom::set_text(
-            "#gsTemp",
-            &if host.temperature > 0.0 {
-                format!("{:.0}°C", host.temperature)
-            } else {
-                "—".into()
-            },
-        );
-        dom::set_text(
-            "#gsRam",
-            &if host.ram_used > 0.0 {
-                format!("{:.1} GB", host.ram_used)
-            } else {
-                "—".into()
-            },
-        );
-        dom::set_text(
-            "#gsBattery",
-            &if host.battery >= 0 {
-                format!("{}%", host.battery)
-            } else {
-                "—".into()
-            },
-        );
+        for pill in dom::qsa("[data-gs-battery]") {
+            dom::set_text_el(
+                &pill,
+                &if host.battery >= 0 {
+                    format!("{}%", host.battery)
+                } else {
+                    "—".into()
+                },
+            );
+        }
+        for pill in dom::qsa("[data-gs-temp]") {
+            dom::set_text_el(
+                &pill,
+                &if host.temperature > 0.0 {
+                    format!("{:.0}°", host.temperature)
+                } else {
+                    "—".into()
+                },
+            );
+        }
         if host.battery >= 0 {
             dom::set_style_sel(
                 ".status-battery span",

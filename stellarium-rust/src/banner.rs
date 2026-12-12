@@ -679,6 +679,7 @@ impl App {
         self.appearance.banner_photo.clear();
         self.appearance.banner = true;
         self.apply_appearance();
+        self.render_game_space();
         self.toast("Default banner restored", "rotate");
     }
 
@@ -719,6 +720,7 @@ impl App {
                             app.appearance.banner_photo = url;
                             app.appearance.banner = true;
                             app.apply_appearance();
+                            app.render_game_space();
                             app.toast("Banner photo applied", "image");
                         });
                     }

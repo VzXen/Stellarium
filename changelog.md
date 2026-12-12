@@ -1,5 +1,8 @@
 ## Stellarium 5.7.1
 ### • Changelog
+- Added the native Get Started tour as a four-step first-run flow (welcome, root probe, basic toggles, summary) that only appears in the Android shell until it is finished, and can be replayed from About > Setup
+- The launcher icon can now be hidden and restored from onboarding or Settings; a `.Launcher` activity alias keeps the KSU Action and explicit intents working while the icon is gone
+- About now opens the real support group, update channel and source repository instead of showing demo toasts
 - The renderer menu now lists only the pipelines Android 14+ HWUI really implements: Default, Skia GL, and Skia Vulkan when the ROM enables Vulkan HWUI. The old Vulkan, OpenGL ES and threaded entries were silently falling back to Skia GL because HWUI only reads `debug.hwui.renderer` and only the exact value `skiavk` selects Vulkan
 - Vulkan is hidden on ROMs that leave `ro.hwui.use_vulkan` off; forcing `skiavk` there aborts every app in `VulkanManager::initialize` when the GPU driver exposes a single graphics queue (reproduced on Mali/MT6789)
 - The Current Render Engine tile now reports the pipeline that is actually running, folds legacy config values onto it, and stops writing the `debug.renderengine.backend`/`render_thread`/`skia.threaded_mode` properties that HWUI no longer reads
@@ -23,6 +26,10 @@
 - Added the SurfaceFlinger Image Pipeline toggle: composition and render-presentation tuning that is separate from SF Latency and the color scheme
 - Added the High Touch Polling Rate toggle: flips the ROM's `high_touch_polling_rate_enable` setting live and on boot, and stays hidden-but-safe on ROMs without that row
 - SurfaceFlinger tuning does not raise in-game FPS because games render their own frames; it only lowers present latency and composition overhead
+- Game Space now uses the AZenith landscape wall: Games/Settings tabs, a home and game rail, current profile and module cards, a game library, device details, recent games, a wallpaper panel with quick controls, and General/Tweaks/Appearance/About settings panes
+- The Game Space module card shows the daemon PID when the root bridge reports one; the wallpaper panel reuses the banner photo when set and falls back to the MoonShot artwork
+- The manager's Game Space Appearance resets now use the same RestartAlt icon as General and Audio
+- Telegram delivery now sends only the flashable module ZIP; the standalone APK upload was removed because the ZIP already installs the same build
 
 
 ## Stellarium 5.7.0

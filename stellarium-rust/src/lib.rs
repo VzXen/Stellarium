@@ -5,6 +5,7 @@ mod dom;
 mod eggs;
 mod host;
 mod modals;
+mod onboard;
 mod render;
 mod search;
 mod state;
@@ -65,6 +66,7 @@ impl App {
         } else {
             "home"
         });
+        self.init_onboard();
 
         self.wire_events();
 
@@ -188,6 +190,14 @@ impl App {
         if let Some(chip) = dom::closest(&target, "[data-filter]") {
             self.filter = dom::get_attr_el(&chip, "data-filter").unwrap_or_else(|| "all".into());
             self.render_apps();
+            return;
+        }
+        if let Some(dot) = dom::closest(&target, "[data-onboard-goto]") {
+            if let Some(step) = dom::get_attr_el(&dot, "data-onboard-goto")
+                .and_then(|raw| raw.parse::<u8>().ok())
+            {
+                self.onboard_goto(step);
+            }
             return;
         }
         if let Some(tab) = dom::closest(&target, "[data-tab]") {
@@ -373,6 +383,12 @@ impl App {
         match action.as_str() {
             "power" => self.open_power_menu(),
             "profile-choose" => self.open_choice("profile"),
+            "onboard-next" => self.onboard_next(),
+            "onboard-back" => self.onboard_back(),
+            "onboard-skip" => self.finish_onboard(),
+            "onboard-check-root" => self.start_onboard_check(),
+            "onboard-replay" => self.replay_onboard(),
+            "open-channel" => onboard::open_external("https://t.me/ZeshArch"),
             "update" => self.show_update_modal(),
             "rescan" => {
                 self.refresh_host(true);
@@ -444,10 +460,50 @@ impl App {
             "gs-refresh" => self.open_choice("refresh"),
             "gs-dnd" => self.toggle_switch("dndGaming"),
             "gs-bypass" => self.toggle_switch("bypassEnabled"),
+            "gs-view-games" => {
+                self.gs_view = "games".into();
+                self.render_gs_view();
+            }
+            "gs-view-settings" => {
+                self.gs_view = "settings".into();
+                self.render_gs_view();
+            }
+            "gs-settings-general" | "gs-settings-tweaks" | "gs-settings-appearance"
+            | "gs-settings-about" => {
+                self.gs_settings_section = action
+                    .strip_prefix("gs-settings-")
+                    .unwrap_or("general")
+                    .to_string();
+                self.gs_view = "settings".into();
+                self.render_gs_view();
+            }
+            "gs-open-apps" => {
+                self.filter = "all".into();
+                self.go("apps");
+            }
+            "gs-open-tweaks" => self.go("tweaks"),
+            "gs-open-appearance" => self.go("appearance"),
+            "gs-open-about" => self.show_changelog(),
+            "gs-wallpaper" => self.pick_banner_photo(),
+            "gs-wallpaper-reset" => {
+                self.use_default_banner();
+                self.render_game_space();
+            }
             "share" => self.share_app(),
             "social" => {
                 let social = dom::get_attr_el(&action_el, "data-social").unwrap_or_else(|| "link".into());
-                self.toast(&format!("Opening {social} · demo only"), "external");
+                let url = match social.as_str() {
+                    "Telegram" => "https://t.me/ArchHavenDisc",
+                    "GitHub" => "https://github.com/Liliya2727/AZenith",
+                    "X" => "https://x.com/Zexshia",
+                    _ => "",
+                };
+                if url.is_empty() {
+                    self.toast(&format!("No link configured for {social}"), "link");
+                } else {
+                    onboard::open_external(url);
+                    self.toast(&format!("Opening {social}"), "external");
+                }
             }
             _ => {}
         }
@@ -893,6 +949,7 @@ impl App {
         }
         if screen_id == "gamespace" {
             self.render_game_space();
+            self.render_gs_view();
         }
     }
 
@@ -961,6 +1018,7 @@ impl App {
         let time = format!("{:02}:{:02}", now.get_hours(), now.get_minutes());
         dom::set_text("#statusTime", &time);
         dom::set_text("#previewTime", &time);
+        dom::set_text("#gsTime", &time);
         self.render_greeting();
     }
 
@@ -1299,6 +1357,10 @@ impl App {
                     *value = !*value;
                     let on = *value;
                     self.push_toggle(key, on);
+                    if key == "showAppIcon" {
+                        host::set_launcher_icon(on);
+                        self.save_ui_pref("showAppIcon", on);
+                    }
                     if key == "gameSpaceShortcut" {
                         host::set_game_space_shortcut(on);
                         self.save_ui_pref("gameSpaceShortcut", on);

@@ -499,81 +499,297 @@ impl App {
     }
 
     pub fn render_game_space(&self) {
-        let games: Vec<&AppProfile> = self.apps.iter().filter(|app| app.service).collect();
-        dom::set_text("#gsCount", &format!("{} configured", games.len()));
-        dom::set_text(
-            "#gsProfileValue",
-            match self.host.profile {
-                1 => "Performance",
-                3 => "Eco",
-                _ => "Balanced",
-            },
+        let mut games: Vec<&AppProfile> = self.apps.iter().filter(|app| app.service).collect();
+        games.sort_by(|a, b| {
+            self.last_used
+                .get(&b.id)
+                .copied()
+                .unwrap_or(0)
+                .cmp(&self.last_used.get(&a.id).copied().unwrap_or(0))
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+
+        let profile = match self.host.profile {
+            1 => "Performance",
+            3 => "Eco",
+            _ => "Balanced",
+        };
+        dom::set_text("#gsProfileCardValue", &format!("{profile} mode"));
+        dom::set_text("#gsSetProfile", profile);
+
+        let mut rail = String::from(
+            r##"<button class="gs-rail-item" data-action="gs-view-games" aria-label="Game Space home">
+  <span class="gs-home-tile"><svg class="i"><use href="#i-home"/></svg></span>
+  <span class="gs-tile-label">Home</span>
+</button>"##,
         );
-        let cards: String = games
-            .iter()
-            .map(|app| {
-                let tuned = app.overrides.len();
-                format!(
-                    r##"<button class="gs-app" data-gs-launch="{}" aria-label="Launch {}">
-  <span class="gs-app-icon">{}</span>
-  <span class="gs-app-main">
+        for (index, app) in games.iter().take(6).enumerate() {
+            let tone = index % 6 + 1;
+            rail.push_str(&format!(
+                r##"<button class="gs-rail-item" data-gs-launch="{}" aria-label="Launch {}">
+  <span class="gs-game-tile gs-tone-{}"><span class="gs-game-art">{}</span></span>
+  <span class="gs-tile-label">{}</span>
+</button>"##,
+                dom::html_escape(&app.pkg),
+                dom::html_escape(&app.name),
+                tone,
+                dom::html_escape(&app.initials),
+                dom::html_escape(&app.name),
+            ));
+        }
+        rail.push_str(&format!(
+            r##"<button class="gs-rail-item" data-action="gs-open-apps" aria-label="Open game library">
+  <span class="gs-library-tile"><svg class="i"><use href="#i-apps"/></svg><span class="gs-lib-badge">{}</span></span>
+  <span class="gs-tile-label">Library</span>
+</button>"##,
+            games.len()
+        ));
+        dom::set_html("#gsRail", &rail);
+
+        let mut recent = String::new();
+        for (index, app) in games.iter().take(4).enumerate() {
+            let tone = index % 6 + 1;
+            let mut chips = String::new();
+            if app.fps > 0.0 {
+                chips.push_str(&format!(
+                    r##"<span class="gs-mini-chip"><svg class="i xs"><use href="#i-gauge"/></svg><b>{:.0} fps</b></span>"##,
+                    app.fps
+                ));
+            }
+            let tuned = app.overrides.len();
+            chips.push_str(&format!(
+                r##"<span class="gs-mini-chip"><svg class="i xs"><use href="#i-sliders"/></svg><b>{}</b></span>"##,
+                if tuned == 0 {
+                    "Default profile".to_string()
+                } else {
+                    format!("{tuned} override{}", if tuned == 1 { "" } else { "s" })
+                }
+            ));
+            if !app.graphics.is_empty() {
+                chips.push_str(&format!(
+                    r##"<span class="gs-mini-chip"><svg class="i xs"><use href="#i-cpu"/></svg><b>{}</b></span>"##,
+                    dom::html_escape(&app.graphics)
+                ));
+            }
+            let mut category = app.category.clone();
+            if let Some(first) = category.get_mut(0..1) {
+                first.make_ascii_uppercase();
+            }
+            recent.push_str(&format!(
+                r##"<button class="gs-recent-card" data-gs-launch="{}" aria-label="Launch {}">
+  <span class="gs-recent-icon gs-tone-{}">{}</span>
+  <span class="gs-recent-main">
     <strong>{}</strong>
     <small>{}</small>
+    <span class="gs-recent-chips">{}</span>
   </span>
-  <span class="gs-play"><svg class="i"><use href="#i-play"/></svg></span>
+  <span class="gs-recent-play"><svg class="i"><use href="#i-play"/></svg></span>
 </button>"##,
-                    dom::html_escape(&app.pkg),
-                    dom::html_escape(&app.name),
-                    dom::html_escape(&app.initials),
-                    dom::html_escape(&app.name),
-                    if tuned == 0 {
-                        "Default profile".to_string()
-                    } else {
-                        format!("{tuned} tuning override{}", if tuned == 1 { "" } else { "s" })
-                    }
-                )
-            })
-            .collect();
+                dom::html_escape(&app.pkg),
+                dom::html_escape(&app.name),
+                tone,
+                dom::html_escape(&app.initials),
+                dom::html_escape(&app.name),
+                dom::html_escape(&category),
+                chips,
+            ));
+        }
         dom::set_html(
-            "#gsGrid",
+            "#gsRecent",
             if games.is_empty() {
-                r##"<div class="gs-empty">
+                r##"<div class="gs-recent-empty">
   <svg class="i"><use href="#i-gamepad"/></svg>
   <strong>No games configured yet</strong>
   <span>Add a game profile in Apps, then it appears here.</span>
 </div>"##
             } else {
-                cards.as_str()
+                recent.as_str()
+            },
+        );
+
+        dom::set_text("#gsLibraryGames", &games.len().to_string());
+        dom::set_text("#gsLibraryApps", &self.apps.len().to_string());
+
+        let model = if self.host.model.is_empty() {
+            "Stellarium device".to_string()
+        } else {
+            self.host.model.clone()
+        };
+        let soc = if self.host.soc.is_empty() {
+            "SoC unavailable".to_string()
+        } else {
+            self.host.soc.clone()
+        };
+        let android = if self.host.android.is_empty() {
+            "Android".to_string()
+        } else {
+            self.host.android.clone()
+        };
+        dom::set_text("#gsDeviceName", &model);
+        dom::set_text("#gsDeviceSoc", &android);
+        dom::set_text("#gsDeviceModel", &model);
+        dom::set_text("#gsDeviceSocLine", &format!("{soc} · {android}"));
+        dom::set_text(
+            "#gsDeviceHz",
+            &if self.host.refresh > 0 {
+                format!("{} Hz", self.host.refresh)
+            } else {
+                "— Hz".to_string()
+            },
+        );
+        dom::set_text("#gsDeviceAndroid", &android);
+        dom::set_text(
+            "#gsDeviceCores",
+            &if self.host.cores > 0 {
+                format!("{} cores", self.host.cores)
+            } else {
+                "— cores".to_string()
             },
         );
         dom::set_text(
-            "#gsBypassState",
-            if self
-                .parity
-                .toggles
-                .get("bypassEnabled")
-                .copied()
-                .unwrap_or(false)
-            {
-                "Bypass on"
+            "#gsDeviceRoot",
+            if !self.host.connected {
+                "Root —"
+            } else if self.host.root {
+                "Rooted"
             } else {
-                "Bypass off"
+                "No root"
+            },
+        );
+
+        let (module, module_sub) = if !self.host.connected {
+            ("Preview", "Web preview")
+        } else if self.host.service {
+            ("Active", "Daemon running")
+        } else {
+            ("Stopped", "Service offline")
+        };
+        dom::set_text("#gsModuleValue", module);
+        dom::set_text("#gsModuleSub", module_sub);
+        dom::set_text("#gsSetModule", module);
+        if let Some(card) = dom::by_id("gsModuleCard") {
+            dom::toggle_class(&card, "is-live", self.host.service);
+        }
+        dom::set_text(
+            "#gsPid",
+            &if self.host.pid.is_empty() {
+                "PID: —".to_string()
+            } else {
+                format!("PID: {}", self.host.pid)
+            },
+        );
+
+        dom::set_text(
+            "#gsRootValue",
+            if self.host.root { "Granted" } else { "Not granted" },
+        );
+        dom::set_text(
+            "#gsRootSub",
+            if self.host.root {
+                "KernelSU / Magisk"
+            } else if self.host.connected {
+                "Root unavailable"
+            } else {
+                "Open the Android app"
             },
         );
         dom::set_text(
-            "#gsDndState",
-            if self
-                .parity
-                .toggles
-                .get("dndGaming")
-                .copied()
-                .unwrap_or(false)
-            {
-                "DND on"
+            "#gsSetRoot",
+            if self.host.root { "Granted" } else { "Not granted" },
+        );
+        let auto_profile = !self
+            .parity
+            .toggles
+            .get("disableAutoMode")
+            .copied()
+            .unwrap_or(false);
+        dom::set_text(
+            "#gsProfileMode",
+            if !self.host.connected {
+                "Preview"
+            } else if auto_profile {
+                "Auto mode"
             } else {
-                "DND off"
+                "Manual mode"
             },
         );
+
+        let refresh = if self.host.refresh > 0 {
+            format!("{} Hz", self.host.refresh)
+        } else {
+            format!("{} Hz", self.tweaks.refresh)
+        };
+        dom::set_text("#gsSetRefresh", &refresh);
+
+        dom::set_text(
+            "#gsSetWallpaper",
+            if self.appearance.banner_photo.trim().is_empty() {
+                "MoonShot"
+            } else {
+                "Custom photo"
+            },
+        );
+        let mut palette = self.appearance.palette.clone();
+        if let Some(first) = palette.get_mut(0..1) {
+            first.make_ascii_uppercase();
+        }
+        dom::set_text("#gsSetPalette", &palette);
+
+        if let Some(wall) = dom::by_id("gsWallpaper") {
+            if self.appearance.banner_photo.trim().is_empty() {
+                dom::add_class(&wall, "is-default");
+                dom::set_style(&wall, "background-image", "");
+            } else {
+                dom::remove_class(&wall, "is-default");
+                dom::set_style(
+                    &wall,
+                    "background-image",
+                    &format!(
+                        "url(\"{}\")",
+                        self.appearance.banner_photo.replace('"', "%22")
+                    ),
+                );
+            }
+        }
+
+        self.render_gs_view();
+        self.sync_switches();
+    }
+
+    pub fn render_gs_view(&self) {
+        let settings = self.gs_view == "settings";
+        for tab in dom::qsa(".gs-tab") {
+            let action = dom::get_attr_el(&tab, "data-action").unwrap_or_default();
+            let active = if settings {
+                action == "gs-view-settings"
+            } else {
+                action == "gs-view-games"
+            };
+            dom::toggle_class(&tab, "is-active", active);
+            dom::set_attr_el(&tab, "aria-selected", if active { "true" } else { "false" });
+        }
+        if let Some(main) = dom::by_id("gsGamesView") {
+            dom::toggle_class(&main, "is-hidden", settings);
+        }
+        if let Some(root) = dom::qs(".gs-root") {
+            dom::toggle_class(&root, "is-settings", settings);
+        }
+        if let Some(view) = dom::by_id("gsSettingsView") {
+            dom::toggle_class(&view, "is-active", settings);
+        }
+        let section = if self.gs_settings_section.is_empty() {
+            "general"
+        } else {
+            self.gs_settings_section.as_str()
+        };
+        for pane in dom::qsa("[data-gs-pane]") {
+            let key = dom::get_attr_el(&pane, "data-gs-pane").unwrap_or_default();
+            dom::toggle_class(&pane, "is-active", key == section);
+        }
+        for tab in dom::qsa(".gs-set-tab") {
+            let action = dom::get_attr_el(&tab, "data-action").unwrap_or_default();
+            dom::toggle_class(&tab, "is-active", action == format!("gs-settings-{section}"));
+        }
     }
 
     pub fn render_guard_controls(&self) {

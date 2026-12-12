@@ -49,6 +49,33 @@ pub fn present() -> bool {
     host().is_some()
 }
 
+/// Runs the native root probe. In the browser this is always `false`.
+pub fn available() -> bool {
+    call0("available")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+pub fn launcher_visible() -> bool {
+    call0("launcherVisible")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(true)
+}
+
+pub fn set_launcher_icon(enabled: bool) -> bool {
+    call1("setLauncherIcon", &JsValue::from_bool(enabled))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+/// Opens an https link in the native browser. The web build falls back to a
+/// new tab in `onboard::open_external`.
+pub fn open_url(url: &str) -> bool {
+    call1("openUrl", &JsValue::from_str(url))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
 pub fn snapshot() -> Option<Value> {
     let raw = call0("snapshot")?.as_string()?;
     serde_json::from_str(&raw).ok()

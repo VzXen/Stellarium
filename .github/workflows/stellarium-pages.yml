@@ -147,23 +147,6 @@ jobs:
             exit 1
           fi
 
-      - name: Send APK to Telegram
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-          TITLE: Stellarium App
-          VERSION: ${{ github.run_number }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_MESSAGE: "Standalone APK - the flashable module zip installs this same build."
-        run: |
-          if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
-            env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh \
-              "Stellarium-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.apk"
-          else
-            echo "Telegram bot token or chat id is undefined!"
-            exit 1
-          fi
-
   deploy:
     name: Publish to GitHub Pages
     environment:

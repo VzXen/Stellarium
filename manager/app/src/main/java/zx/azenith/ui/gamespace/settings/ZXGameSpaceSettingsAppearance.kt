@@ -79,7 +79,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Sync
@@ -1129,7 +1129,7 @@ private fun HomeWallpaperSection(
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Refresh,
+                                    imageVector = Icons.Rounded.RestartAlt,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                     tint = scheme.error
@@ -1556,7 +1556,7 @@ private fun GameWallpaperSection(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Refresh,
+                                        imageVector = Icons.Rounded.RestartAlt,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
                                         tint = scheme.error

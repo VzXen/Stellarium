@@ -362,19 +362,57 @@ impl App {
     }
 
     pub fn show_device_info(&mut self) {
-        let mut options = ModalOptions::new("Infinix Note 30");
+        let host = &self.host;
+        let model = if host.model.is_empty() {
+            "Stellarium device".to_string()
+        } else {
+            host.model.clone()
+        };
+        let soc = if host.soc.is_empty() {
+            "System on chip unavailable".to_string()
+        } else {
+            host.soc.clone()
+        };
+        let android = if host.android.is_empty() {
+            "Android version unavailable".to_string()
+        } else {
+            host.android.clone()
+        };
+        let mut options = ModalOptions::new(&model);
         options.body = "Read-only device details reported by the current kernel.".into();
         options.icon = "i-smartphone".into();
         options.tone = "neutral".into();
         options.confirm_label = "Copy report".into();
         options.cancel_label = "Close".into();
         options.list = vec![
-            "MediaTek Helio G99 · Mali-G57 MC2".into(),
-            "Android 14 · XOS 14".into(),
-            "1080 × 2460 · 120 Hz LTPS panel".into(),
-            "8 GB RAM · 256 GB UFS 2.2".into(),
-            "Kernel 5.10.276 · rooted with KernelSU".into(),
-            "Security patch · 2026-11-05".into(),
+            if host.cores > 0 {
+                format!("{soc} · {} cores", host.cores)
+            } else {
+                soc
+            },
+            android,
+            if host.refresh > 0 {
+                format!("{} Hz panel", host.refresh)
+            } else {
+                "Refresh rate unavailable".to_string()
+            },
+            if host.ram_used > 0.0 {
+                format!("{:.1} GB in use · {}% RAM", host.ram_used, host.ram_percent)
+            } else {
+                "Memory telemetry unavailable".to_string()
+            },
+            if host.service {
+                "Stellarium daemon running".to_string()
+            } else if host.connected {
+                "Stellarium daemon stopped".to_string()
+            } else {
+                "Stellarium daemon not connected".to_string()
+            },
+            if host.root {
+                "Root granted · KernelSU / Magisk".to_string()
+            } else {
+                "Root not granted".to_string()
+            },
         ];
         options.action = Some(ModalAction::DeviceCopy);
         self.open_modal(options);

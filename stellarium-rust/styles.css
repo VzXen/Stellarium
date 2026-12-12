@@ -4275,213 +4275,361 @@ html[data-app-mode] .status-camera {
 html[data-app-mode] .tabbar {
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
+
 /* =========================================================
-   GAME SPACE
-   Landscape-first launcher surfaced by GameSpaceActivity.
-   It reuses the Stellarium cards, accent and type scale so it
-   reads as one product rather than a second app.
+   FIRST RUN / WELCOME
    ========================================================= */
 
-.gs-screen { background: var(--bg); }
-
-.detail-sub {
-  display: block;
-  margin-top: 1px;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  letter-spacing: 0.03em;
-  color: var(--text-3);
-}
-
-.row-select {
-  flex: none;
-  max-width: 47%;
-  height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 10.5px;
-}
-.row-select:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.gs-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 2px 0 14px;
-}
-.gs-stat {
-  padding: 11px 12px;
-  border-radius: 15px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-card);
-  display: grid;
-  gap: 3px;
-}
-.gs-stat span {
-  font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.gs-stat b {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.gs-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-.gs-action {
+.onboard {
+  position: absolute;
+  z-index: 90;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 13px;
-  min-height: 92px;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(18px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(142, 157, 255, 0.22), transparent 62%),
+    radial-gradient(80% 55% at 112% 102%, rgba(188, 199, 255, 0.12), transparent 66%),
+    var(--bg);
   color: var(--text);
-  font-family: var(--sans);
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  overflow: hidden;
 }
-.gs-action:hover { background: var(--surface-2); border-color: var(--line-strong); }
-.gs-action:active { transform: scale(0.975); }
-.gs-action .i {
-  width: 19px;
-  height: 19px;
-  color: var(--accent-text);
+.onboard[hidden] { display: none !important; }
+
+.onboard-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.onboard-star {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 0.32;
+  animation: onboardTwinkle 5.4s ease-in-out infinite;
 }
-.gs-action span { display: grid; gap: 2px; }
-.gs-action strong { font-size: 12px; font-weight: 650; letter-spacing: -0.01em; }
-.gs-action small {
-  font-size: 9.5px;
-  line-height: 1.35;
-  color: var(--text-3);
-  font-weight: 450;
+.onboard-star.s1 { left: 11%; top: 15%; animation-delay: -1.2s; }
+.onboard-star.s2 { left: 82%; top: 12%; width: 2px; height: 2px; animation-delay: -3.4s; }
+.onboard-star.s3 { left: 74%; top: 34%; animation-delay: -0.6s; }
+.onboard-star.s4 { left: 16%; top: 44%; width: 2px; height: 2px; animation-delay: -4.1s; }
+.onboard-star.s5 { left: 88%; top: 62%; animation-delay: -2.3s; }
+.onboard-glow { position: absolute; border-radius: 50%; filter: blur(44px); }
+.onboard-glow.g1 { width: 210px; height: 210px; left: -96px; top: 9%; background: rgba(142, 157, 255, 0.2); }
+.onboard-glow.g2 { width: 250px; height: 250px; right: -120px; bottom: 6%; background: rgba(188, 199, 255, 0.1); }
+
+@keyframes onboardTwinkle {
+  0%, 100% { opacity: 0.18; transform: scale(0.8); }
+  50% { opacity: 0.6; transform: scale(1.15); }
 }
 
-.gs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
-}
-.gs-app {
+.onboard-top {
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  width: 100%;
-  padding: 11px 12px;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  color: var(--text);
-  font-family: var(--sans);
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
 }
-.gs-app:hover { background: var(--surface-2); border-color: var(--line-strong); }
-.gs-app:active { transform: scale(0.985); }
-.gs-app-icon {
-  flex: none;
+.onboard-brand { display: flex; align-items: center; gap: 10px; }
+.onboard-mark {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--accent-line);
+  background: linear-gradient(150deg, rgba(188, 199, 255, 0.22), rgba(188, 199, 255, 0.04));
+}
+.onboard-mark svg { width: 34px; height: 34px; }
+.onboard-brand-copy { display: flex; flex-direction: column; gap: 1px; }
+.onboard-brand-copy strong { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+.onboard-brand-copy small { font-size: 9px; letter-spacing: 0.18em; color: var(--text-3); }
+.onboard-skip {
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.onboard-skip:hover { color: var(--text); background: var(--surface-2); }
+
+.onboard-track {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+}
+.onboard-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 13px;
+  padding: 4px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  pointer-events: none;
+  transition: opacity 0.32s ease, transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.onboard-page::-webkit-scrollbar { display: none; }
+.onboard-page.is-active { opacity: 1; transform: none; pointer-events: auto; }
+
+.onboard-kicker {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.onboard-display {
+  font-size: 46px;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+}
+.onboard-page h2 { font-size: 30px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; }
+.onboard-lede { color: var(--text-2); font-size: 13px; line-height: 1.65; max-width: 310px; }
+.onboard-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+.onboard-art {
+  position: relative;
+  width: 100%;
+  height: 164px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+.onboard-art::before {
+  content: "";
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(142, 157, 255, 0.26), transparent 66%);
+}
+.onboard-mascot {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  overflow: hidden;
+  filter: drop-shadow(0 26px 44px rgba(142, 157, 255, 0.32));
+  animation: onboardFloat 7s ease-in-out infinite;
+}
+.onboard-orbit { position: absolute; border: 1px solid var(--accent-line); border-radius: 50%; }
+.onboard-orbit.o1 { width: 186px; height: 186px; opacity: 0.5; }
+.onboard-orbit.o2 { width: 236px; height: 236px; opacity: 0.26; }
+.onboard-orbit.o3 {
+  width: 150px;
+  height: 150px;
+  border-style: dashed;
+  opacity: 0.35;
+  animation: onboardSpin 42s linear infinite;
+}
+.onboard-comet {
+  position: absolute;
+  top: 24px;
+  right: 40px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: -15px 8px 20px 3px rgba(188, 199, 255, 0.4);
+}
+@keyframes onboardFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes onboardSpin { to { transform: rotate(360deg); } }
+
+.onboard-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
   display: grid;
   place-items: center;
   background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
   color: var(--accent-text);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  margin-bottom: 2px;
 }
-.gs-app-main { display: grid; gap: 2px; min-width: 0; }
-.gs-app-main strong {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.012em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.onboard-icon .i { width: 24px; height: 24px; }
+
+.onboard-wide { width: 100%; justify-content: center; }
+
+.onboard-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
 }
-.gs-app-main small {
-  font-size: 9.5px;
-  color: var(--text-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.gs-play {
-  flex: none;
-  margin-left: auto;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+.onboard-status > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.onboard-status strong { font-size: 12.5px; font-weight: 650; }
+.onboard-status small { color: var(--text-3); font-size: 11px; line-height: 1.45; }
+.onboard-status-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: var(--accent);
-  color: #0b0b10;
+  flex: none;
+  background: var(--surface-3);
+  color: var(--text-2);
 }
-.gs-play .i { width: 14px; height: 14px; }
+.onboard-status-icon .i { width: 17px; height: 17px; }
+.onboard-status.is-ok { border-color: color-mix(in srgb, var(--green) 32%, transparent); background: var(--green-soft); }
+.onboard-status.is-ok .onboard-status-icon { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green-text); }
+.onboard-status.is-bad { border-color: color-mix(in srgb, var(--red) 32%, transparent); background: var(--red-soft); }
+.onboard-status.is-bad .onboard-status-icon { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red-text); }
+.onboard-status.is-warn { border-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+.onboard-status.is-warn .onboard-status-icon { color: var(--amber); }
+.onboard-spinner {
+  width: 18px;
+  height: 18px;
+  margin: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-line);
+  border-top-color: var(--accent);
+  animation: onboardSpin 0.8s linear infinite;
+  flex: none;
+}
+.onboard-link {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.onboard-link:hover { text-decoration: underline; }
 
-.gs-empty {
-  grid-column: 1 / -1;
+.onboard-options {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
+  margin-top: 3px;
+}
+.onboard-option { display: flex; align-items: center; gap: 12px; padding: 12px 13px; }
+.onboard-option + .onboard-option { border-top: 1px solid var(--line); }
+.onboard-option.is-disabled { opacity: 0.55; }
+.onboard-option-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   display: grid;
-  justify-items: center;
-  gap: 7px;
-  padding: 34px 18px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 18px;
-  color: var(--text-3);
-  text-align: center;
+  place-items: center;
+  flex: none;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
-.gs-empty .i { width: 26px; height: 26px; color: var(--text-2); }
-.gs-empty strong { font-size: 13px; font-weight: 600; color: var(--text); }
-.gs-empty span { font-size: 10.5px; max-width: 250px; line-height: 1.45; }
+.onboard-option-icon .i { width: 17px; height: 17px; }
+.onboard-option-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.onboard-option-copy strong { font-size: 13px; font-weight: 620; }
+.onboard-option-copy small { color: var(--text-3); font-size: 11px; line-height: 1.45; }
+.onboard-hint { color: var(--text-3); font-size: 11px; line-height: 1.5; }
 
-/* The landscape activity hides the fake status bar; the game screen
-   keeps the safe-area padding so the punch-hole never covers controls. */
-html[data-game-space] .statusbar { display: none; }
-html[data-game-space] .screen { padding-top: env(safe-area-inset-top, 0px); }
-html[data-game-space] .gs-bar {
-  padding-left: calc(16px + env(safe-area-inset-left, 0px));
-  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+.onboard-done {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: 4px auto 8px;
+  display: grid;
+  place-items: center;
 }
-html[data-game-space] .gs-body {
-  padding-left: calc(18px + env(safe-area-inset-left, 0px));
-  padding-right: calc(18px + env(safe-area-inset-right, 0px));
-  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+.onboard-done .i { position: relative; z-index: 1; width: 34px; height: 34px; color: var(--accent-ink); stroke-width: 2.6; }
+.onboard-done-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 12px var(--accent-soft), 0 26px 52px -18px var(--accent);
+}
+.onboard-done-ring.is-late {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid var(--accent-line);
+  animation: onboardPulse 2.8s ease-out infinite;
+}
+@keyframes onboardPulse {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  70% { transform: scale(1.55); opacity: 0; }
+  100% { opacity: 0; }
 }
 
-/* Landscape phones: fewer columns of taller cards, bigger stat type. */
-@media (max-height: 520px) {
-  .gs-stats { gap: 6px; margin-bottom: 10px; }
-  .gs-stat { padding: 8px 10px; border-radius: 13px; }
-  .gs-stat b { font-size: 15px; }
-  .gs-actions { gap: 6px; }
-  .gs-action { min-height: 74px; padding: 10px; border-radius: 14px; }
-  .gs-action small { display: none; }
-  .gs-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
-  .gs-app { padding: 8px 10px; border-radius: 14px; }
-  .gs-app-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 11px; }
+.onboard-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+.onboard-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
 }
+.onboard-summary span { color: var(--text-3); font-size: 9.5px; letter-spacing: 0.09em; text-transform: uppercase; }
+.onboard-summary strong { font-size: 12.5px; font-weight: 620; }
+
+.onboard-foot { position: relative; flex: none; display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.onboard-dots { display: flex; justify-content: center; gap: 6px; }
+.onboard-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--line-strong);
+  transition: width 0.22s ease, background 0.22s ease;
+}
+.onboard-dot.is-active { width: 20px; background: var(--accent); }
+.onboard-actions { display: flex; gap: 10px; }
+.onboard-actions .btn { flex: 1; justify-content: center; }
+#onboardBack[hidden] { display: none !important; }
+
+@media (max-height: 700px) {
+  .onboard-art { height: 124px; }
+  .onboard-mascot { width: 118px; height: 118px; }
+  .onboard-orbit.o1 { width: 148px; height: 148px; }
+  .onboard-orbit.o2 { width: 186px; height: 186px; }
+  .onboard-orbit.o3 { width: 122px; height: 122px; }
+  .onboard-display { font-size: 38px; }
+  .onboard-page h2 { font-size: 25px; }
+  .onboard-page { gap: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboard-star,
+  .onboard-mascot,
+  .onboard-orbit.o3,
+  .onboard-done-ring.is-late { animation: none; }
+  .onboard-page { transition: opacity 0.2s ease; transform: none; }
+}
+
+.no-motion .onboard-star,
+.no-motion .onboard-mascot,
+.no-motion .onboard-orbit.o3,
+.no-motion .onboard-done-ring.is-late { animation: none; }
+.no-motion .onboard-page { transition: opacity 0.2s ease; transform: none; }
+
+.onboard-top,
+.onboard-track,
+.onboard-foot {
+  width: 100%;
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.onboard-track { margin-top: 10px; }

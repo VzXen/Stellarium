@@ -35,7 +35,6 @@ web-sys = { version = "0.3", features = [
   "HtmlInputElement",
   "HtmlSelectElement",
   "HtmlButtonElement",
-  "HtmlSelectElement",
   "KeyboardEvent",
   "Location",
   "MediaQueryList",
@@ -44,6 +43,7 @@ web-sys = { version = "0.3", features = [
   "Node",
   "NodeList",
   "PointerEvent",
+  "Storage",
   "Window",
 ] }
 
