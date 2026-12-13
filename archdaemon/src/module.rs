@@ -73,13 +73,20 @@ pub fn full_version() -> &'static str {
     crate::version::FULL_VERSION
 }
 
+/// The Stellarium module pins its `module.prop` to this exact version so the
+/// APK artifact can advance without reflashing the daemons. A daemon rebuilt
+/// from a newer commit must keep accepting that pinned string; otherwise the
+/// integrity check would refuse to start after a normal module update.
+const STELLARIUM_PINNED_VERSION: &str = "5.7.1 (2847-10c5fd3c-MoonShot-Beta)";
+
 pub fn check_module_version() {
     let daemon_version = full_version();
     let expected = format!("version={daemon_version}");
+    let pinned = format!("version={STELLARIUM_PINNED_VERSION}");
 
     let lines = read_module_prop_lines();
 
-    if !line_starts_with(&lines, &expected) {
+    if !line_starts_with(&lines, &expected) && !line_starts_with(&lines, &pinned) {
         log_fatal!("integrity", "version mismatch expected={} path={}", daemon_version, MODULE_PROP);
         notify("Daemon Error", "Stellarium version mismatch, please reinstall!", true, 0, None);
         set("sys.azenith.service", "");

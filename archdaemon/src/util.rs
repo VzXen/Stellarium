@@ -134,20 +134,31 @@ pub fn notify(title: &str, fmt: &str, chrono: bool, timeout_ms: i32, args: Optio
     let safe_message = escape_shell_string(&message);
 
     let action = "zx.azenith.ACTION_MANAGE";
-    let component = "zx.azenith/zx.azenith.receiver.ZenithReceiver";
+    let components = [
+        "zx.azenith/zx.azenith.receiver.ZenithReceiver",
+        // Stellarium's manager mirrors profile changes into its own ongoing
+        // notification. Without this it stayed on the pre-game profile while
+        // the WebView was suspended in the background.
+        "dev.vzxen.stellarium/dev.vzxen.stellarium.DaemonStatusReceiver",
+    ];
     let chrono_str = if chrono { "true" } else { "false" };
-
-    let status = if timeout_ms > 0 {
-        systemv(&format!(
-            "su -c \"am broadcast -a {action} -n {component} --es notifytitle '{safe_title}' --es notifytext '{safe_message}' --ez chrono_bool {chrono_str} --es timeout '{timeout_ms}' >/dev/null 2>&1\""
-        ))
+    let extras = if timeout_ms > 0 {
+        format!(
+            "--es notifytitle '{safe_title}' --es notifytext '{safe_message}' --ez chrono_bool {chrono_str} --es timeout '{timeout_ms}'"
+        )
     } else {
-        systemv(&format!(
-            "su -c \"am broadcast -a {action} -n {component} --es notifytitle '{safe_title}' --es notifytext '{safe_message}' --ez chrono_bool {chrono_str} >/dev/null 2>&1\""
-        ))
+        format!(
+            "--es notifytitle '{safe_title}' --es notifytext '{safe_message}' --ez chrono_bool {chrono_str}"
+        )
     };
-    if status != 0 {
-        log_warn!("notify", "broadcast failed exit={status}");
+
+    for component in components {
+        let status = systemv(&format!(
+            "su -c \"am broadcast -a {action} -n {component} {extras} >/dev/null 2>&1\""
+        ));
+        if status != 0 {
+            log_warn!("notify", "broadcast failed component={component} exit={status}");
+        }
     }
 }
 

@@ -430,13 +430,21 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
         return;
     }
 
-    toast("Applying Balanced Profile");
+    // While a game launch is pending this call is only bringing the daemon
+    // up to its initialized state; the game loop applies Performance right
+    // after it. Announcing Balanced here made the launch feedback read wrong.
+    let launching_game = ctx.game.gamestart.is_some();
+    if !launching_game {
+        toast("Applying Balanced Profile");
+    }
 
     let prev_mode = ctx.profile.cur_mode;
     ctx.profile.cur_mode = ProfileMode::BalancedProfile;
     ctx.need_profile_checkup = false;
 
-    notify("Balanced Profile", "System is now at Optimal state", false, 0, None);
+    if !launching_game {
+        notify("Balanced Profile", "System is now at Optimal state", false, 0, None);
+    }
     log_info!("profile", "profile changed from={} to=balanced reason={}",
         profile_mode_name(prev_mode),
         if ctx.is_initialize_complete { "idle" } else { "startup" }
