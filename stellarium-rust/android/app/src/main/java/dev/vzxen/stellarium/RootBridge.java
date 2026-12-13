@@ -72,7 +72,7 @@ public final class RootBridge {
             "applysfimage", "applytouchrate", "SetSustainedGaming",
             "SetDynamicGpuCap", "SetGedAniso", "SetKsm", "SetGamingMemory",
             "SetGamingIo", "setthermalcore", "setrender", "applyprefs",
-            "FSTrimNow", "ClearBg"));
+            "applyfreqbalance", "FSTrimNow", "ClearBg"));
 
     /** Keys the upstream manager writes into an AZenith backup file. */
     private static final String[] BACKUP_KEYS = {
@@ -100,6 +100,7 @@ public final class RootBridge {
     private volatile Boolean rootOk;
     private volatile long rootCheckedAt;
     private String suBinary;
+    private volatile String rootManagerCache;
 
     /* Diagnostics run from a worker thread so a multi-minute compatibility
        check never blocks the WebView's JavaScript thread. The UI polls it. */
@@ -124,6 +125,41 @@ public final class RootBridge {
         return root();
     }
 
+    /** Clears the cached denial so the user can grant root and retry immediately. */
+    @JavascriptInterface
+    public boolean retryRoot() {
+        synchronized (lock) {
+            rootOk = null;
+            rootCheckedAt = 0;
+        }
+        return root();
+    }
+
+    /** Opens the installed root manager so the user can grant this app access. */
+    @JavascriptInterface
+    public boolean openRootManager() {
+        String[] managers = {
+                "me.weishu.kernelsu",
+                "com.rifsxd.ksunext",
+                "me.bmax.apatch",
+                "com.topjohnwu.magisk"
+        };
+        PackageManager manager = context.getPackageManager();
+        for (String pkg : managers) {
+            Intent intent = manager.getLaunchIntentForPackage(pkg);
+            if (intent == null) {
+                continue;
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(intent);
+                return true;
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
     @JavascriptInterface
     public String snapshot() {
         JSONObject root = new JSONObject();
@@ -135,6 +171,7 @@ public final class RootBridge {
             root.put("applist", parseObject(hasRoot ? readFile(APPLIST_PATH) : ""));
             root.put("status", hasRoot ? status() : new JSONObject());
             root.put("device", device());
+            root.put("engine", engine(hasRoot));
             root.put("available", hasRoot ? availableModes() : new JSONObject());
             root.put("features", featuresFrom(config));
             root.put("prefs", prefsJson());
@@ -846,9 +883,152 @@ public final class RootBridge {
             device.put("android", Build.VERSION.RELEASE);
             device.put("sdk", Build.VERSION.SDK_INT);
             device.put("cores", Runtime.getRuntime().availableProcessors());
+            device.put("kernel", System.getProperty("os.version", ""));
+            device.put("soc", socName());
+            device.put("rootManager", rootManager());
+            Activity current = activity.get();
+            if (current != null) {
+                Display display = current.getWindowManager().getDefaultDisplay();
+                device.put("width", display.getWidth());
+                device.put("height", display.getHeight());
+                device.put("refresh", Math.round(display.getRefreshRate()));
+            }
+            android.content.pm.PackageInfo info = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            device.put("appVersion", info.versionName);
+            device.put("appVersionCode", info.getLongVersionCode());
+            device.put("appPackage", context.getPackageName());
+            device.put("appUpdated", new SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                    .format(new Date(info.lastUpdateTime)));
+            device.put("cache", cacheSize());
         } catch (Exception ignored) {
         }
         return device;
+    }
+
+    @JavascriptInterface
+    public String cacheSize() {
+        return formatBytes(treeSize(context.getCacheDir()));
+    }
+
+    @JavascriptInterface
+    public boolean clearCache() {
+        try {
+            deleteTree(context.getCacheDir());
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static long treeSize(File file) {
+        if (file == null || !file.exists()) {
+            return 0;
+        }
+        if (file.isFile()) {
+            return file.length();
+        }
+        File[] children = file.listFiles();
+        long total = 0;
+        if (children != null) {
+            for (File child : children) {
+                total += treeSize(child);
+            }
+        }
+        return total;
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteTree(child);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes <= 0) {
+            return "0 B";
+        }
+        String[] units = {"B", "KB", "MB", "GB"};
+        int unit = 0;
+        double value = bytes;
+        while (value >= 1024 && unit < units.length - 1) {
+            value /= 1024;
+            unit++;
+        }
+        return String.format(Locale.US, unit == 0 ? "%.0f %s" : "%.1f %s", value, units[unit]);
+    }
+
+    /** Read the engine contract from the installed module, not a hardcoded UI string. */
+    private JSONObject engine(boolean hasRoot) {
+        JSONObject engine = new JSONObject();
+        if (!hasRoot) {
+            return engine;
+        }
+        String prop = readFile("/data/adb/modules/AZenith/module.prop");
+        for (String line : prop.split("\n")) {
+            int equals = line.indexOf('=');
+            if (equals <= 0) {
+                continue;
+            }
+            String key = line.substring(0, equals).trim();
+            String value = line.substring(equals + 1).trim();
+            try {
+                if (key.equals("version")) {
+                    engine.put("version", value);
+                } else if (key.equals("versionCode")) {
+                    engine.put("versionCode", value);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return engine;
+    }
+
+    private static String socName() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            String model = Build.SOC_MODEL;
+            if (model != null && !model.isEmpty()
+                    && !model.equalsIgnoreCase("unknown")) {
+                return model;
+            }
+        }
+        String hardware = Build.HARDWARE == null ? "" : Build.HARDWARE.trim();
+        return hardware.isEmpty() ? "Unknown SoC" : hardware.toUpperCase(Locale.US);
+    }
+
+    /** Root manager is a normal installed app, so this works before root is granted. */
+    private String rootManager() {
+        String cached = rootManagerCache;
+        if (cached != null) {
+            return cached;
+        }
+        String[][] known = {
+                {"me.weishu.kernelsu", "KernelSU"},
+                {"com.rifsxd.ksunext", "KernelSU Next"},
+                {"me.bmax.apatch", "APatch"},
+                {"com.topjohnwu.magisk", "Magisk"}
+        };
+        PackageManager manager = context.getPackageManager();
+        for (String[] entry : known) {
+            try {
+                String version = manager.getPackageInfo(entry[0], 0).versionName;
+                String label = entry[1]
+                        + (version == null || version.isEmpty() ? "" : " " + version);
+                rootManagerCache = label;
+                return label;
+            } catch (Exception ignored) {
+            }
+        }
+        rootManagerCache = "Unknown";
+        return rootManagerCache;
     }
 
     private JSONObject availableModes() {

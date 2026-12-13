@@ -406,6 +406,13 @@ impl App {
             "licenses" => self.show_licenses(),
             "libraries" => self.show_libraries(),
             "backup" => self.export_backup(),
+            "retry-host" => self.retry_host(),
+            "open-root-manager" => {
+                if !host::open_root_manager() {
+                    self.toast("Root manager not found", "alert");
+                }
+            }
+            "start-daemon" => self.start_daemon(),
             "clear-cache" => self.confirm_clear_cache(),
             "reset-all" => self.confirm_reset_all(),
             "preset" => self.confirm_preset(),
@@ -1374,7 +1381,7 @@ impl App {
                         host::set_config_bool("walttunes", false);
                     }
                     self.sync_switches();
-                    if key == "fpsgoEnabled" {
+                    if key == "fpsgoEnabled" || key == "fpsgoGed" {
                         self.render_parity_summaries();
                     }
                     if key == "gameSpaceShortcut" {
@@ -1404,6 +1411,28 @@ impl App {
             &format!("ui.{key}"),
             if value { "true" } else { "false" },
         );
+    }
+
+    fn retry_host(&mut self) {
+        let granted = host::retry_root();
+        self.refresh_host(true);
+        self.toast(
+            if granted {
+                "Root granted"
+            } else {
+                "Root still unavailable — allow Stellarium in KernelSU"
+            },
+            if granted { "check" } else { "lock" },
+        );
+    }
+
+    fn start_daemon(&mut self) {
+        if host::restart_service() {
+            self.toast("Starting the daemon", "refresh");
+            self.refresh_host(true);
+        } else {
+            self.toast("Could not start the daemon", "alert");
+        }
     }
 
     fn export_backup(&mut self) {

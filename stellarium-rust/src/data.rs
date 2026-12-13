@@ -173,7 +173,7 @@ pub fn banner_font_stack(value: &str) -> Option<&'static str> {
 
 pub fn default_toggles() -> HashMap<String, bool> {
     let mut map = HashMap::new();
-    let entries: [(&str, bool); 46] = [
+    let entries: [(&str, bool); 45] = [
         ("performanceLite", false),
         ("gamePreloading", true),
         ("memoryCleaner", false),
@@ -190,7 +190,6 @@ pub fn default_toggles() -> HashMap<String, bool> {
         ("showAppIcon", true),
         ("verboseLogging", false),
         ("fpsgoEnabled", true),
-        ("fpsgoPrefTweaks", true),
         ("fpsgoGed", false),
         ("bypassEnabled", true),
         ("autoCutOff", true),
@@ -772,7 +771,7 @@ pub fn tweak_meta(kind: &str, value: &str) -> (&'static str, &'static str) {
         "cpu" => match value {
             "performance" => ("Performance", "Peak clocks · more heat"),
             "powersave" => ("Powersave", "Low clocks · long battery"),
-            _ => ("Schedutil", "Balanced · 8 cores"),
+            _ => ("Schedutil", "Balanced scheduler"),
         },
         "gpu" => match value {
             "performance" => ("Mali boost", "Peak GPU clocks · hotter"),
@@ -787,7 +786,7 @@ pub fn tweak_meta(kind: &str, value: &str) -> (&'static str, &'static str) {
         "thermal" => match value {
             "performance" => ("Performance", "Sustained clocks · warmer"),
             "battery" => ("Battery first", "Lower skin temp · quieter"),
-            _ => ("Balanced", "41°C · no throttling"),
+            _ => ("Balanced", "Thermal profile active"),
         },
         _ => ("Default", ""),
     }
@@ -847,7 +846,6 @@ pub fn toggle_label(key: &str) -> String {
         "showAppIcon" => "Home screen app icon",
         "verboseLogging" => "Verbose logging",
         "fpsgoEnabled" => "FPSGO",
-        "fpsgoPrefTweaks" => "FPSGO preference tweaks",
         "fpsgoGed" => "FPSGO & GED parameters",
         "bypassEnabled" => "Bypass charging",
         "autoCutOff" => "Auto cut-off",

@@ -1,4 +1,12 @@
 ## Stellarium App 5.7.1
+- Home now tells the truth when the engine is unreachable: a Root access required / Daemon offline gate appears with Retry, Open KernelSU and Start daemon actions instead of leaving demo values on screen
+- Device cards, package name, version code, update date, SoC, kernel, display and root-manager version now come from the installed APK and module instead of static demo strings
+- FPSGO defaults now write `use_fpsgo` and `fpsged` back to the daemon, and the dead Preference Tweaks switch (no daemon key) was removed
+- Resetting governor or preference tweaks now writes the defaults back to config.json and applies the active profile instead of only redrawing the UI
+- Frequency offset now applies immediately through `applyfreqbalance` and the screen states that it takes effect in Balanced and Eco
+- The Home update card now opens the GitHub Actions build history instead of offering a fake 5.7.2 install, and the cache figure is read from the real app cache directory
+- FPSGO status rows now reflect the live toggle and profile instead of showing fixed "Active / +8 fps / Balanced" demo values
+- Settings and the profile sheet now use the real device name, SoC, root manager and build version, and the device-report copy is built from live values
 - Flashing the module now removes the retired AZenith manager (`zx.azenith`), which was also labelled "Stellarium" and could open the old Compose UI from a second, identical launcher icon
 - Added the native Get Started tour as a four-step first-run flow (welcome, root probe, basic toggles, summary) that only appears in the Android shell until it is finished, and can be replayed from About > Setup
 - The launcher icon can now be hidden and restored from onboarding or Settings; a `.Launcher` activity alias keeps the KSU Action and explicit intents working while the icon is gone

@@ -244,8 +244,12 @@ impl App {
                 dom::set_text_el(&el, &sub);
             }
         }
-        dom::set_text("#tweakRefreshValue", &format!("{} Hz", tweaks.refresh));
-        dom::set_text("#homeRefreshValue", &format!("{} Hz · LTPS", tweaks.refresh));
+        let refresh = if tweaks.refresh.is_empty() || tweaks.refresh == "—" {
+            "—".to_string()
+        } else {
+            format!("{} Hz", tweaks.refresh)
+        };
+        dom::set_text("#tweakRefreshValue", &refresh);
         dom::set_text("#preloadBudgetValue", &self.parity.preload_budget);
         dom::set_text(
             "#homeProfileValue",
@@ -349,9 +353,9 @@ impl App {
         dom::set_text(
             "#govOffsetHelp",
             if offset == "100" {
-                "Use the full frequency table."
+                "Use the full frequency table. Applies in Balanced and Eco."
             } else {
-                "Cap each policy at a share of its maximum frequency."
+                "Cap each policy at a share of its maximum frequency. Applies in Balanced and Eco; Performance keeps its own clock locks."
             },
         );
         dom::paint_range_sel("#govOffset");
@@ -471,9 +475,59 @@ impl App {
                 .copied()
                 .unwrap_or(false)
             {
-                "Performance"
+                "Performance only"
             } else {
                 "Off"
+            },
+        );
+        let fpsgo_on = self
+            .parity
+            .toggles
+            .get("fpsgoEnabled")
+            .copied()
+            .unwrap_or(false);
+        let ged_on = self
+            .parity
+            .toggles
+            .get("fpsgoGed")
+            .copied()
+            .unwrap_or(false);
+        if let Some(chip) = dom::by_id("fpsgoStateChip") {
+            dom::remove_class(&chip, "chip-green");
+            dom::remove_class(&chip, "chip-outline");
+            dom::remove_class(&chip, "chip-dim");
+            let (label, class) = if !self.host.connected {
+                ("Unknown", "chip-dim")
+            } else if !fpsgo_on {
+                ("Off", "chip-dim")
+            } else if self.host.profile == 1 {
+                ("Active", "chip-green")
+            } else {
+                ("Waiting for Performance", "chip-outline")
+            };
+            dom::add_class(&chip, class);
+            dom::set_text_el(&chip, label);
+        }
+        dom::set_text(
+            "#fpsgoGedState",
+            if !self.host.connected {
+                "—"
+            } else if ged_on {
+                "On"
+            } else {
+                "Off"
+            },
+        );
+        dom::set_text(
+            "#fpsgoProfileState",
+            if !self.host.connected {
+                "—"
+            } else {
+                match self.host.profile {
+                    1 => "Performance",
+                    3 => "Eco",
+                    _ => "Balanced",
+                }
             },
         );
         dom::set_text(
@@ -686,16 +740,31 @@ impl App {
         dom::set_text(
             "#gsRootSub",
             if self.host.root {
-                "KernelSU / Magisk"
+                if self.host.root_manager.is_empty() {
+                    "Root manager"
+                } else {
+                    self.host.root_manager.as_str()
+                }
             } else if self.host.connected {
                 "Root unavailable"
             } else {
                 "Open the Android app"
             },
         );
+        dom::set_text("#gsSetRoot", if self.host.root { "Granted" } else { "Not granted" });
+        let version = if self.host.app_version.is_empty() {
+            "Stellarium".to_string()
+        } else {
+            format!("Stellarium {}", self.host.app_version)
+        };
+        dom::set_text("#gsSetVersion", &version);
         dom::set_text(
-            "#gsSetRoot",
-            if self.host.root { "Granted" } else { "Not granted" },
+            "#gsSetVersionValue",
+            if self.host.app_version.is_empty() {
+                "—"
+            } else {
+                self.host.app_version.as_str()
+            },
         );
         let auto_profile = !self
             .parity
@@ -716,6 +785,8 @@ impl App {
 
         let refresh = if self.host.refresh > 0 {
             format!("{} Hz", self.host.refresh)
+        } else if self.tweaks.refresh.is_empty() || self.tweaks.refresh == "—" {
+            "—".to_string()
         } else {
             format!("{} Hz", self.tweaks.refresh)
         };
@@ -902,7 +973,7 @@ impl App {
             .get("fpsgoEnabled")
             .copied()
             .unwrap_or(false);
-        for id in ["fpsgoPrefRow", "fpsgoGedRow"] {
+        for id in ["fpsgoGedRow"] {
             if let Some(row) = dom::by_id(id) {
                 dom::toggle_class(&row, "is-locked", fpsgo_locked);
                 if let Some(control) = dom::qs_within(&row, ".switch") {
@@ -1148,16 +1219,13 @@ impl App {
     }
 
     pub fn update_update_card(&self) {
-        if self.update_available {
-            return;
-        }
         if let Some(card) = dom::by_id("updateCard") {
             card.set_inner_html(
-                r##"<span class="icon-tile success"><svg class="i"><use href="#i-check-circle"></use></svg></span>
-      <span class="update-copy"><strong>You're up to date</strong><span>Stellarium 5.7.2 · latest build</span></span>
-      <span class="chip chip-green">Latest</span>"##,
+                r##"<span class="icon-tile accent"><svg class="i"><use href="#i-github"></use></svg></span>
+      <span class="update-copy"><strong>Check for updates</strong><span>Builds from GitHub Actions</span></span>
+      <svg class="chev"><use href="#i-chevron-right"></use></svg>"##,
             );
-            let _ = card.set_attribute("aria-label", "Check for updates");
+            let _ = card.set_attribute("aria-label", "Check for updates on GitHub");
         }
     }
 

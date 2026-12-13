@@ -5,6 +5,7 @@ use web_sys::{Clipboard, HtmlInputElement};
 
 use crate::data;
 use crate::dom;
+use crate::host;
 use crate::state::{App, ModalAction};
 
 #[derive(Clone, Debug)]
@@ -170,17 +171,25 @@ impl App {
         let mut close = true;
         let mut focus_archive = false;
         match action {
-            Some(ModalAction::Update) => {
-                self.update_available = false;
-                self.update_update_card();
-                self.toast("Update installed · Stellarium 5.7.2", "check-circle");
-            }
             Some(ModalAction::ProfileBackup) => {
                 self.toast("Profiles exported to Stellarium/backups", "cloud");
             }
             Some(ModalAction::DeviceCopy) => {
+                let host = &self.host;
+                let report = format!(
+                    "{} · {} · Android {} · {} · kernel {}",
+                    if host.model.is_empty() { "Device" } else { host.model.as_str() },
+                    if host.soc_model.is_empty() {
+                        if host.soc.is_empty() { "SoC unknown" } else { host.soc.as_str() }
+                    } else {
+                        host.soc_model.as_str()
+                    },
+                    if host.android.is_empty() { "unknown" } else { host.android.as_str() },
+                    if host.display.is_empty() { "display unknown" } else { host.display.as_str() },
+                    if host.kernel.is_empty() { "unknown" } else { host.kernel.as_str() },
+                );
                 copy_text(
-                    "Infinix Note 30 · Helio G99 · Mali-G57 MC2 · Android 14 · 1080x2460 · 8 GB RAM · kernel 5.10.276",
+                    &report,
                     "Device report copied",
                     "Device report ready in this dialog",
                 );
@@ -189,9 +198,13 @@ impl App {
             Some(ModalAction::Uninstall) => self.uninstall_current_app(),
             Some(ModalAction::ClearCache) => {
                 let freed = self.cache.clone();
-                self.cache = "0 B".into();
-                self.render_more();
-                self.toast(&format!("Cache cleared · {freed} freed"), "trash");
+                if host::clear_cache() {
+                    self.cache = "0 B".into();
+                    self.render_more();
+                    self.toast(&format!("Cache cleared · {freed} freed"), "trash");
+                } else {
+                    self.toast("Could not clear the app cache", "alert");
+                }
             }
             Some(ModalAction::ResetTweaks) => {
                 self.tweaks = Default::default();
@@ -277,22 +290,10 @@ impl App {
     }
 
     pub fn show_update_modal(&mut self) {
-        if !self.update_available {
-            self.toast("You are on the latest version · 5.7.2", "check-circle");
-            return;
-        }
-        let mut options = ModalOptions::new("Install Stellarium 5.7.2?");
-        options.body = "A 12.4 MB update. Profiles, palettes, and navigation choices stay exactly where they are.".into();
-        options.icon = "i-download".into();
-        options.tone = "neutral".into();
-        options.confirm_label = "Install update".into();
-        options.list = vec![
-            "Long-session battery fixes".into(),
-            "Faster profile switching".into(),
-            "Copy and contrast polish".into(),
-        ];
-        options.action = Some(ModalAction::Update);
-        self.open_modal(options);
+        crate::onboard::open_external(
+            "https://github.com/VzXen/Stellarium/actions/workflows/stellarium-pages.yml",
+        );
+        self.toast("Opening build history", "download");
     }
 
     pub fn show_guide(&mut self) {
@@ -347,14 +348,21 @@ impl App {
 
     pub fn show_profile(&mut self) {
         let mut options = ModalOptions::new("Local profile");
-        options.body = "No account, no cloud. This profile lives only on this Infinix Note 30.".into();
+        options.body = format!(
+            "No account, no cloud. This profile lives only on this {}.",
+            if self.host.model.is_empty() {
+                "device"
+            } else {
+                self.host.model.as_str()
+            }
+        );
         options.icon = "i-user".into();
         options.tone = "neutral".into();
         options.confirm_label = "Back up now".into();
         options.cancel_label = "Later".into();
         options.list = vec![
             format!("{} app profiles", self.apps.len()),
-            "Last backup · 2 days ago".into(),
+            "Backup · exported on demand".into(),
             format!("{} of local cache", self.cache),
         ];
         options.action = Some(ModalAction::ProfileBackup);
@@ -368,10 +376,12 @@ impl App {
         } else {
             host.model.clone()
         };
-        let soc = if host.soc.is_empty() {
-            "System on chip unavailable".to_string()
-        } else {
+        let soc = if !host.soc_model.is_empty() {
+            host.soc_model.clone()
+        } else if !host.soc.is_empty() {
             host.soc.clone()
+        } else {
+            "System on chip unavailable".to_string()
         };
         let android = if host.android.is_empty() {
             "Android version unavailable".to_string()
@@ -409,7 +419,14 @@ impl App {
                 "Stellarium daemon not connected".to_string()
             },
             if host.root {
-                "Root granted · KernelSU / Magisk".to_string()
+                format!(
+                    "Root granted · {}",
+                    if host.root_manager.is_empty() {
+                        "root manager"
+                    } else {
+                        host.root_manager.as_str()
+                    }
+                )
             } else {
                 "Root not granted".to_string()
             },
@@ -419,8 +436,13 @@ impl App {
     }
 
     pub fn show_changelog(&mut self) {
-        let mut options = ModalOptions::new("Stellarium 5.7.1");
-        options.body = "Latest local build. The profile format is unchanged.".into();
+        let version = if self.host.app_version.is_empty() {
+            "Stellarium".to_string()
+        } else {
+            format!("Stellarium {}", self.host.app_version)
+        };
+        let mut options = ModalOptions::new(&version);
+        options.body = "What changed in this build.".into();
         options.icon = "i-file-lines".into();
         options.tone = "neutral".into();
         options.confirm_label = "Done".into();
@@ -585,10 +607,14 @@ impl App {
 
     pub fn reset_fpsgo(&mut self) {
         let defaults = data::default_toggles();
-        for key in ["fpsgoEnabled", "fpsgoPrefTweaks", "fpsgoGed"] {
-            if let Some(value) = defaults.get(key) {
-                self.parity.toggles.insert(key.to_string(), *value);
+        for (ui, config) in [("fpsgoEnabled", "use_fpsgo"), ("fpsgoGed", "fpsged")] {
+            if let Some(value) = defaults.get(ui) {
+                self.parity.toggles.insert(ui.to_string(), *value);
+                host::set_config_bool(config, *value);
             }
+        }
+        if self.host.connected {
+            host::profilesettings("SetFpsgo", "default");
         }
         self.sync_switches();
         self.render_parity_summaries();
@@ -597,7 +623,43 @@ impl App {
 
     pub fn reset_governor(&mut self) {
         self.parity.governor = data::default_governor();
+        if self.host.connected {
+            for (ui, value) in self.parity.governor.clone() {
+                if let Some(config_key) = host::governor_config_key(&ui) {
+                    host::set_config(config_key, &value);
+                }
+                if host::governor_profile(&ui) == Some(self.host.profile) {
+                    if let Some(command) = host::governor_command(&ui) {
+                        host::profilesettings(command, &value);
+                    }
+                }
+            }
+            host::set_config("freq_offset", "100");
+            if matches!(self.host.profile, 2 | 3) {
+                host::profilesettings("applyfreqbalance", "");
+            }
+        }
+        self.tweaks.cpu = self
+            .parity
+            .governor
+            .get("cpuDefault")
+            .cloned()
+            .unwrap_or_else(|| "schedutil".into());
+        self.tweaks.gpu = self
+            .parity
+            .governor
+            .get("gpuBalanced")
+            .cloned()
+            .unwrap_or_else(|| "simple_ondemand".into());
+        self.tweaks.io = self
+            .parity
+            .governor
+            .get("ioBalanced")
+            .cloned()
+            .unwrap_or_else(|| "none".into());
         self.render_governor();
+        self.render_tweaks();
+        self.render_parity_summaries();
         self.toast("Governor settings restored", "rotate");
     }
 
@@ -629,12 +691,19 @@ impl App {
         for key in keys {
             if let Some(value) = defaults.get(key) {
                 self.parity.toggles.insert(key.to_string(), *value);
+                self.push_toggle(key, *value);
             }
         }
         self.parity.gpu_power_cap = "Disabled".into();
         self.parity.guard_temp = 45.0;
         self.parity.guard_battery = 15.0;
         self.parity.boost_duration = 25.0;
+        if self.host.connected {
+            let gpu_cap = host::gpu_cap_to_config("Disabled");
+            host::set_config("gpu_cap", &gpu_cap);
+            host::profilesettings("SetGpuCap", &gpu_cap);
+        }
+        self.push_guard();
         self.sync_switches();
         self.render_guard_controls();
         self.render_apps();

@@ -197,6 +197,20 @@
                 </div>
               </header>
 
+              <section class="card device-card" id="hostGate" hidden>
+                <div class="device-head">
+                  <div>
+                    <p class="card-title" id="hostGateTitle">Root access required</p>
+                    <p class="row-sub" id="hostGateBody">Allow Stellarium in KernelSU, then tap Retry.</p>
+                  </div>
+                </div>
+                <div class="about-actions">
+                  <button class="btn btn-primary" data-action="retry-host">Retry</button>
+                  <button class="btn btn-ghost" data-action="open-root-manager" id="hostGateRoot">Open root manager</button>
+                  <button class="btn btn-ghost" data-action="start-daemon" id="hostGateStart" hidden>Start daemon</button>
+                </div>
+              </section>
+
               <section class="hero-banner" data-action="banner-menu" data-egg-press="wish-star" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="bannerMenuLayer" aria-label="MoonShot active profile · open banner menu">
                 <svg class="banner-art" viewBox="0 0 354 196" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                   <defs>
@@ -313,10 +327,10 @@
                 <div class="banner-photo" data-banner-photo aria-hidden="true"></div>
                 <div class="banner-layer">
                   <div class="banner-el" data-banner-el="kernel">
-                    <span class="chip chip-glass"><svg class="i"><use href="#i-shield"/></svg>Kernel active</span>
+                    <span class="chip chip-glass"><svg class="i"><use href="#i-shield"/></svg>Checking root</span>
                   </div>
                   <div class="banner-el" data-banner-el="alive">
-                    <span class="chip chip-glass"><span class="dot green"></span>Alive · PID 3329</span>
+                    <span class="chip chip-glass"><span class="dot green"></span>Checking daemon</span>
                   </div>
                   <div class="banner-el" data-banner-el="word">
                     <span class="banner-word">MoonShot</span>
@@ -325,34 +339,34 @@
                     <span class="banner-beta">Beta</span>
                   </div>
                   <div class="banner-el" data-banner-el="status">
-                    <span class="banner-status"><span class="dot green"></span> Balanced <span class="sep"></span> 2h 14m SOT</span>
+                    <span class="banner-status"><span class="dot green"></span> Checking daemon</span>
                   </div>
                   <div class="banner-custom-layer" data-banner-custom-layer></div>
                 </div>
                 <div class="banner-whisper-layer" id="bannerWhisperLayer" aria-hidden="true"></div>
               </section>
 
-              <button class="update-card" id="updateCard" data-action="update">
-                <span class="icon-tile accent"><svg class="i"><use href="#i-download"/></svg></span>
-                <span class="update-copy"><strong>Update available</strong><span>v5.7.2 · 12.4 MB · tap to install</span></span>
+              <button class="update-card" id="updateCard" data-action="update" aria-label="Check for updates on GitHub">
+                <span class="icon-tile accent"><svg class="i"><use href="#i-github"/></svg></span>
+                <span class="update-copy"><strong>Check for updates</strong><span>Builds from GitHub Actions</span></span>
                 <svg class="chev"><use href="#i-chevron-right"/></svg>
               </button>
 
               <div class="telemetry" aria-label="Device telemetry">
                 <div class="metric">
                   <span class="metric-top"><svg class="i"><use href="#i-cpu"/></svg>CPU</span>
-                  <b id="homeCpuValue">38%</b>
-                  <small id="homeCpuSub">8 cores · 2.2 GHz</small>
+                  <b id="homeCpuValue">—</b>
+                  <small id="homeCpuSub">Waiting for device</small>
                 </div>
                 <div class="metric">
                   <span class="metric-top"><svg class="i"><use href="#i-thermometer"/></svg>Temp</span>
-                  <b id="homeTempValue">41°</b>
-                  <small id="homeTempSub">Cool · 0 throttle</small>
+                  <b id="homeTempValue">—</b>
+                  <small id="homeTempSub">Waiting for device</small>
                 </div>
                 <div class="metric">
                   <span class="metric-top"><svg class="i"><use href="#i-layers"/></svg>RAM</span>
-                  <b id="homeRamValue">6.2 GB</b>
-                  <small id="homeRamSub">42% used</small>
+                  <b id="homeRamValue">—</b>
+                  <small id="homeRamSub">Waiting for device</small>
                 </div>
               </div>
 
@@ -381,8 +395,8 @@
                   <span class="profile-top">
                     <span>
                       <span class="card-kicker">Root access</span>
-                      <span class="root-value">KernelSU</span>
-                      <span class="profile-sub">v0.9.5 · GKI 5.10</span>
+                      <span class="root-value" id="homeRootManager">Checking root</span>
+                      <span class="profile-sub" id="homeRootSub">Android —</span>
                     </span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </span>
@@ -392,15 +406,15 @@
               <section class="card device-card">
                 <div class="device-head">
                   <div>
-                    <p class="card-title" id="homeDeviceName">Infinix Note 30</p>
+                    <p class="card-title" id="homeDeviceName">Detecting device</p>
                   </div>
-                  <span class="chip chip-green" id="homeServiceChip"><span class="dot green"></span> Connected</span>
+                  <span class="chip chip-dim" id="homeServiceChip"><span class="dot"></span> Checking root</span>
                 </div>
                 <div class="device-grid">
-                  <div class="device-cell"><span>SoC</span><b>MediaTek Helio G99</b><small>8 cores · 2.2 GHz</small></div>
-                  <div class="device-cell"><span>Display</span><b>1080 × 2460</b><small>LTPS · 120 Hz</small></div>
-                  <div class="device-cell"><span>Refresh rate</span><b id="homeRefreshValue">120 Hz · adaptive</b><small>Adaptive · 60–120</small></div>
-                  <div class="device-cell"><span>Kernel</span><b>5.10.276</b><small>KernelSU · GKI</small></div>
+                  <div class="device-cell"><span>SoC</span><b id="homeSocValue">—</b><small id="homeSocSub">Detecting</small></div>
+                  <div class="device-cell"><span>Display</span><b id="homeDisplayValue">—</b><small id="homeDisplaySub">Detecting</small></div>
+                  <div class="device-cell"><span>Refresh rate</span><b id="homeRefreshValue">—</b><small id="homeRefreshSub">Detecting</small></div>
+                  <div class="device-cell"><span>Kernel</span><b id="homeKernelValue">—</b><small id="homeKernelSub">Detecting</small></div>
                 </div>
               </section>
 
@@ -744,7 +758,7 @@
                   <span>
                     <span class="quick-label">Thermal profile</span>
                     <span class="quick-value" data-tweak-value="thermal">Balanced</span>
-                    <span class="quick-sub" data-tweak-sub="thermal">41°C · no throttling</span>
+                    <span class="quick-sub" data-tweak-sub="thermal">Thermal profile</span>
                   </span>
                 </button>
               </div>
@@ -862,7 +876,7 @@
                 <button class="row" data-choice="refresh">
                   <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
                   <span class="row-main"><span class="row-title">Refresh rate</span></span>
-                  <span class="row-value accent" id="tweakRefreshValue">120 Hz</span>
+                  <span class="row-value accent" id="tweakRefreshValue">—</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
                 <button class="row" data-choice="renderEngine">
@@ -978,17 +992,17 @@
                 <span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
                 <span class="identity-copy">
                   <span class="identity-name">Stellarium <span class="chip chip-accent">Full parity</span></span>
-                  <span class="identity-sub">v5.7.1 · Infinix Note 30</span>
+                  <span class="identity-sub" id="settingsIdentitySub">Detecting device</span>
                 </span>
                 <svg class="chev"><use href="#i-chevron-right"/></svg>
               </button>
 
               <div class="settings-meta" aria-label="App and device information">
-                <div class="settings-meta-cell"><span>Package</span><b>zx.azenith</b></div>
+                <div class="settings-meta-cell"><span>Package</span><b id="settingsPackage">dev.vzxen.stellarium</b></div>
                 <div class="settings-meta-cell"><span>Device uptime</span><b id="deviceUptime">0h 42m 19s</b></div>
-                <div class="settings-meta-cell"><span>Build date</span><b>2026-12-04</b></div>
+                <div class="settings-meta-cell"><span>Updated</span><b id="settingsBuildDate">—</b></div>
                 <div class="settings-meta-cell"><span>Author</span><b>ArchHaven</b><small class="meta-fork">forked by <span>VzXen</span></small></div>
-                <div class="settings-meta-cell"><span>Version code</span><b>2829</b></div>
+                <div class="settings-meta-cell"><span>Version code</span><b id="settingsVersionCode">—</b></div>
                 <div class="settings-meta-cell"><span>Channel</span><b>MoonShot Beta</b></div>
               </div>
 
@@ -1157,9 +1171,9 @@
                   <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Device information</span>
-                    <span class="row-sub">Infinix Note 30 · Android 14</span>
+                    <span class="row-sub" id="settingsDeviceSub">Detecting device</span>
                   </span>
-                  <span class="row-value">Helio G99</span>
+                  <span class="row-value" id="settingsSocValue">—</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
                 <div class="row">
@@ -1168,7 +1182,7 @@
                     <div class="row-title">Root access</div>
                     <p class="row-sub">Required for governor and thermal controls</p>
                   </div>
-                  <span class="chip chip-green">Granted</span>
+                  <span class="chip chip-dim" id="settingsRootChip">Checking</span>
                 </div>
               </div>
 
@@ -1182,7 +1196,7 @@
                 <button class="row" data-action="clear-cache">
                   <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
                   <span class="row-main"><span class="row-title">Clear app cache</span></span>
-                  <span class="row-value" id="cacheValue">218 MB</span>
+                  <span class="row-value" id="cacheValue">—</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
               </div>
@@ -1197,13 +1211,13 @@
                 <button class="row" data-nav="about">
                   <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
                   <span class="row-main"><span class="row-title">About Stellarium</span></span>
-                  <span class="row-value">5.7.1</span>
+                  <span class="row-value" id="settingsVersionValue">—</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
                 <button class="row" data-action="changelog">
                   <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
                   <span class="row-main"><span class="row-title">Changelog</span></span>
-                  <span class="row-tail">5.7.1</span>
+                  <span class="row-tail" id="settingsChangelogVersion">—</span>
                 </button>
                 <button class="row" data-action="social" data-social="Telegram">
                   <span class="row-icon"><svg class="i"><use href="#i-telegram"/></svg></span>
@@ -1360,16 +1374,6 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="row" id="fpsgoPrefRow">
-                  <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Preference Tweaks</div>
-                    <p class="row-sub">Allow FPSGO to adjust scheduling preferences.</p>
-                  </div>
-                  <button class="switch" data-toggle="fpsgoPrefTweaks" role="switch" aria-checked="true" aria-label="Toggle FPSGO preference tweaks">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
                 <div class="row" id="fpsgoGedRow">
                   <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
                   <div class="row-main">
@@ -1387,21 +1391,21 @@
                 <div class="row">
                   <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
                   <span class="row-main"><span class="row-title">Frame-rate boost</span></span>
-                  <span class="chip chip-green">Active</span>
+                  <span class="chip chip-dim" id="fpsgoStateChip">Unknown</span>
                 </div>
                 <div class="row">
                   <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
-                  <span class="row-main"><span class="row-title">Boost margin</span></span>
-                  <span class="row-value">+8 fps</span>
+                  <span class="row-main"><span class="row-title">GED parameters</span></span>
+                  <span class="row-value" id="fpsgoGedState">—</span>
                 </div>
                 <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
-                  <span class="row-main"><span class="row-title">GED hint</span></span>
-                  <span class="row-value">Balanced</span>
+                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                  <span class="row-main"><span class="row-title">Active profile</span></span>
+                  <span class="row-value" id="fpsgoProfileState">—</span>
                 </div>
               </div>
 
-              <p class="unsupported-note">FPSGO is only available on MediaTek kernels. The current kernel exposes it.</p>
+              <p class="unsupported-note">FPSGO is only available on MediaTek kernels.</p>
             </div>
           </section>
 
@@ -1450,7 +1454,7 @@
                   <span class="slider-title">Frequency offset</span>
                   <span class="slider-value" id="govOffsetValue">100%</span>
                 </div>
-                <p class="slider-help" id="govOffsetHelp">Use the full frequency table.</p>
+                <p class="slider-help" id="govOffsetHelp">Use the full frequency table. Applies in Balanced and Eco.</p>
                 <input id="govOffset" type="range" min="60" max="100" step="1" value="100" aria-label="Frequency offset">
                 <div class="slider-ends"><span>60%</span><span>100%</span></div>
               </section>
@@ -2175,7 +2179,7 @@
                     <button class="gs-set-tab" data-action="gs-settings-about"><svg class="i"><use href="#i-info"/></svg>About</button>
                     <div class="gs-set-rail-foot">
                       <span class="gs-brand-chip">GAME SPACE</span>
-                      <small>Stellarium 5.7.1</small>
+                      <small id="gsSetVersion">Stellarium</small>
                     </div>
                   </aside>
 
@@ -2304,7 +2308,7 @@
                         <div class="gs-set-row">
                           <span class="gs-set-icon"><svg class="i"><use href="#i-star"/></svg></span>
                           <span class="gs-set-main"><strong>Stellarium</strong><small>MoonShot-Beta</small></span>
-                          <span class="gs-set-value">5.7.1</span>
+                          <span class="gs-set-value" id="gsSetVersionValue">—</span>
                         </div>
                         <button class="gs-set-row" data-action="gs-open-about">
                           <span class="gs-set-icon"><svg class="i"><use href="#i-info"/></svg></span>
@@ -2652,10 +2656,10 @@
                   <div class="banner-photo" data-banner-photo aria-hidden="true"></div>
                   <div class="banner-layer">
                     <div class="banner-el" data-banner-el="kernel" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Kernel active">
-                      <span class="chip chip-glass"><svg class="i"><use href="#i-shield"/></svg>Kernel active</span>
+                      <span class="chip chip-glass"><svg class="i"><use href="#i-shield"/></svg>Checking root</span>
                     </div>
                     <div class="banner-el" data-banner-el="alive" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Alive PID">
-                      <span class="chip chip-glass"><span class="dot green"></span>Alive · PID 3329</span>
+                      <span class="chip chip-glass"><span class="dot green"></span>Checking daemon</span>
                     </div>
                     <div class="banner-el" data-banner-el="word" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move MoonShot title">
                       <span class="banner-word">MoonShot</span>
@@ -2664,7 +2668,7 @@
                       <span class="banner-beta">Beta</span>
                     </div>
                     <div class="banner-el" data-banner-el="status" tabindex="0" role="button" aria-describedby="bannerStudioHint" aria-label="Move Balanced SOT status">
-                      <span class="banner-status"><span class="dot green"></span> Balanced <span class="sep"></span> 2h 14m SOT</span>
+                      <span class="banner-status"><span class="dot green"></span> Checking daemon</span>
                     </div>
                     <div class="banner-custom-layer" data-banner-custom-layer></div>
                   </div>
@@ -2881,7 +2885,7 @@
               <section class="about-hero">
                 <button class="about-avatar" type="button" data-egg="stella-tickle" aria-label="Stella mascot"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></button>
                 <h2 class="about-name">Stellarium</h2>
-                <button class="about-version" type="button" data-egg="stellar-archive">Version 5.7.1 (2847-10c5fd3c-MoonShot-Beta)</button>
+                <button class="about-version" type="button" data-egg="stellar-archive" id="aboutVersion">Version 5.7.1 (2847-10c5fd3c-MoonShot-Beta)</button>
                 <p class="about-secret" id="aboutSecret" hidden>made with moonlight</p>
                 <div class="about-actions">
                   <button class="btn btn-primary" data-action="social" data-social="Telegram"><svg class="i"><use href="#i-telegram"/></svg>Support Group</button>

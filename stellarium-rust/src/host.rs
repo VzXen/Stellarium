@@ -56,6 +56,27 @@ pub fn available() -> bool {
         .unwrap_or(false)
 }
 
+/// Clears the cached root denial and probes again, triggering the root prompt.
+pub fn retry_root() -> bool {
+    call0("retryRoot")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+/// Opens KernelSU / Magisk / APatch so the user can allow this app.
+pub fn open_root_manager() -> bool {
+    call0("openRootManager")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
+/// Deletes the WebView/app cache directory and reports whether it succeeded.
+pub fn clear_cache() -> bool {
+    call0("clearCache")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
 pub fn launcher_visible() -> bool {
     call0("launcherVisible")
         .and_then(|value| value.as_bool())
@@ -337,6 +358,7 @@ pub fn toggle_key(ui: &str) -> Option<(&'static str, bool)> {
 pub fn toggle_command(ui: &str) -> Option<&'static str> {
     Some(match ui {
         "thermalCore" => "setthermalcore",
+        "fpsgoEnabled" => "SetFpsgo",
         "prefSustainedGaming" => "SetSustainedGaming",
         "prefDynamicGpuCap" => "SetDynamicGpuCap",
         "prefDisableAnisotropic" => "SetGedAniso",

@@ -34,15 +34,9 @@ impl App {
             .unwrap_or(false);
         self.host.root = root;
         self.host.connected = root;
-        if !root {
-            if full {
-                self.toast("Root access required", "lock");
-            }
-            self.render_host_telemetry();
-            return;
-        }
-        let previous_profile = self.host.profile;
 
+        // Device identity comes from the Java shell, so it is available even
+        // before root is granted. This is what keeps the Home cards honest.
         if let Some(device) = snapshot.get("device") {
             if let Some(model) = text(device.get("model")) {
                 self.host.model = model;
@@ -53,7 +47,51 @@ impl App {
             if let Some(cores) = number(device.get("cores")) {
                 self.host.cores = (cores as u32).max(1);
             }
+            if let Some(value) = text(device.get("soc")) {
+                self.host.soc_model = value;
+            }
+            if let Some(value) = text(device.get("kernel")) {
+                self.host.kernel = value;
+            }
+            if let Some(value) = text(device.get("rootManager")) {
+                self.host.root_manager = value;
+            }
+            if let Some(value) = text(device.get("appVersion")) {
+                self.host.app_version = value;
+            }
+            if let Some(value) = number(device.get("appVersionCode")) {
+                self.host.app_version_code = value as i64;
+            }
+            if let Some(value) = text(device.get("appPackage")) {
+                self.host.app_package = value;
+            }
+            if let Some(value) = text(device.get("cache")) {
+                self.cache = value;
+            }
+            if let Some(value) = text(device.get("appUpdated")) {
+                self.host.app_updated = value;
+            }
+            let width = number(device.get("width")).unwrap_or(0.0) as i32;
+            let height = number(device.get("height")).unwrap_or(0.0) as i32;
+            if width > 0 && height > 0 {
+                self.host.display = format!("{width} × {height}");
+            }
+            if let Some(refresh) = number(device.get("refresh")) {
+                let refresh = refresh as u32;
+                if refresh > 0 {
+                    self.host.refresh = refresh;
+                }
+            }
         }
+
+        if !root {
+            if full {
+                self.toast("Root access required", "lock");
+            }
+            self.render_host_telemetry();
+            return;
+        }
+        let previous_profile = self.host.profile;
         if let Some(available) = snapshot.get("available") {
             self.host.available_cpu = strings(available.get("cpu"));
             self.host.available_io = strings(available.get("io"));
@@ -82,9 +120,12 @@ impl App {
                 .map(|value| value as u64)
                 .unwrap_or(0);
             self.host.fps = number(status.get("fps")).unwrap_or(0.0);
-            self.host.refresh = number(status.get("refresh"))
-                .map(|value| value as u32)
-                .unwrap_or(0);
+            if let Some(refresh) = number(status.get("refresh")) {
+                let refresh = refresh as u32;
+                if refresh > 0 {
+                    self.host.refresh = refresh;
+                }
+            }
             if self.host.refresh > 0 {
                 self.tweaks.refresh = self.host.refresh.to_string();
             }
@@ -115,6 +156,14 @@ impl App {
                     self.parity.bypass_node = value;
                 }
             }
+            if let Some(engine) = snapshot.get("engine") {
+                if let Some(value) = text(engine.get("version")) {
+                    self.host.engine_version = value;
+                }
+                if let Some(value) = text(engine.get("versionCode")) {
+                    self.host.engine_code = value;
+                }
+            }
             self.apply_prefs(snapshot.get("prefs"));
             self.load_host_applist(&snapshot);
         }
@@ -127,13 +176,13 @@ impl App {
         };
         if full || previous_profile != profile {
             self.render_tweaks();
+            self.render_parity_summaries();
         }
         if full {
             self.render_governor();
             self.render_bypass();
             self.render_color();
             self.render_guard_controls();
-            self.render_parity_summaries();
             self.render_apps();
             self.render_game_space();
             self.populate_app();
@@ -451,11 +500,44 @@ impl App {
 
     pub fn render_host_telemetry(&self) {
         let host = &self.host;
+        self.render_host_identity();
+
         if !host.connected {
             dom::set_html(
                 "#homeServiceChip",
                 "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Root offline",
             );
+            for (selector, value) in [
+                ("#homeCpuValue", "—"),
+                ("#homeCpuSub", "Root access required"),
+                ("#homeTempValue", "—"),
+                ("#homeTempSub", "Root access required"),
+                ("#homeRamValue", "—"),
+                ("#homeRamSub", "Root access required"),
+                ("#homeRefreshValue", "—"),
+                ("#homeRefreshSub", "—"),
+            ] {
+                dom::set_text(selector, value);
+            }
+            for element in dom::qsa("[data-banner-el='status'] .banner-status") {
+                dom::set_html_el(
+                    &element,
+                    "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Root required",
+                );
+            }
+            for element in dom::qsa("[data-banner-el='alive'] .chip") {
+                dom::set_html_el(
+                    &element,
+                    "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Waiting for root",
+                );
+            }
+            for element in dom::qsa("[data-banner-el='kernel'] .chip") {
+                dom::set_html_el(
+                    &element,
+                    "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Root required",
+                );
+            }
+            self.render_host_gate();
             return;
         }
 
@@ -520,9 +602,7 @@ impl App {
         }
         if host.refresh > 0 {
             dom::set_text("#homeRefreshValue", &format!("{} Hz · active", host.refresh));
-        }
-        if !host.model.is_empty() {
-            dom::set_text("#homeDeviceName", &host.model);
+            dom::set_text("#homeRefreshSub", "Current display mode");
         }
         dom::set_html(
             "#homeServiceChip",
@@ -539,23 +619,211 @@ impl App {
             _ => "Balanced",
         };
         let uptime = format_uptime(host.uptime);
-        if let Some(status) = dom::qs("[data-banner-el='status'] .banner-status") {
+        for element in dom::qsa("[data-banner-el='status'] .banner-status") {
             dom::set_html_el(
-                &status,
+                &element,
                 &format!(
                     "<span class=\"dot green\"></span> {profile} <span class=\"sep\"></span> {uptime}"
                 ),
             );
         }
-        if let Some(alive) = dom::qs("[data-banner-el='alive'] .chip") {
+        for element in dom::qsa("[data-banner-el='alive'] .chip") {
             dom::set_html_el(
-                &alive,
+                &element,
                 if host.service {
                     "<span class=\"dot green\"></span>Alive · daemon"
                 } else {
                     "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span>Daemon stopped"
                 },
             );
+        }
+        for element in dom::qsa("[data-banner-el='kernel'] .chip") {
+            dom::set_html_el(
+                &element,
+                "<span class=\"dot green\"></span>Kernel active",
+            );
+        }
+        self.render_host_gate();
+    }
+
+    /// Device identity and version strings come from the shell, not from the
+    /// demo markup. Without this the app keeps showing the values it shipped
+    /// with, which makes a working install look stale.
+    fn render_host_identity(&self) {
+        let host = &self.host;
+        dom::set_text(
+            "#homeSocValue",
+            if host.soc_model.is_empty() {
+                "—"
+            } else {
+                host.soc_model.as_str()
+            },
+        );
+        dom::set_text("#homeSocSub", &format!("{} cores", host.cores));
+        dom::set_text(
+            "#homeDisplayValue",
+            if host.display.is_empty() {
+                "—"
+            } else {
+                host.display.as_str()
+            },
+        );
+        dom::set_text(
+            "#homeDisplaySub",
+            &if host.refresh > 0 {
+                format!("{} Hz", host.refresh)
+            } else {
+                "Refresh rate unavailable".to_string()
+            },
+        );
+        dom::set_text(
+            "#homeKernelValue",
+            if host.kernel.is_empty() {
+                "—"
+            } else {
+                host.kernel.as_str()
+            },
+        );
+        dom::set_text(
+            "#homeKernelSub",
+            if host.root_manager.is_empty() {
+                "Root manager unknown"
+            } else {
+                host.root_manager.as_str()
+            },
+        );
+        dom::set_text(
+            "#homeRootManager",
+            if host.root_manager.is_empty() {
+                "Unknown"
+            } else {
+                host.root_manager.as_str()
+            },
+        );
+        dom::set_text("#homeRootSub", &format!("Android {}", host.android));
+        if !host.model.is_empty() {
+            dom::set_text("#homeDeviceName", &host.model);
+        }
+        dom::set_text(
+            "#settingsDeviceSub",
+            &format!(
+                "{} · Android {}",
+                if host.model.is_empty() { "—" } else { host.model.as_str() },
+                if host.android.is_empty() { "—" } else { host.android.as_str() }
+            ),
+        );
+        dom::set_text(
+            "#settingsSocValue",
+            if host.soc_model.is_empty() {
+                "—"
+            } else {
+                host.soc_model.as_str()
+            },
+        );
+        if let Some(chip) = dom::by_id("settingsRootChip") {
+            dom::remove_class(&chip, "chip-green");
+            dom::remove_class(&chip, "chip-red");
+            dom::remove_class(&chip, "chip-dim");
+            if host.root {
+                dom::add_class(&chip, "chip-green");
+            } else {
+                dom::add_class(&chip, "chip-red");
+            }
+            dom::set_text_el(&chip, if host.root { "Granted" } else { "Not granted" });
+        }
+        dom::set_text(
+            "#settingsPackage",
+            if host.app_package.is_empty() {
+                "—"
+            } else {
+                host.app_package.as_str()
+            },
+        );
+        dom::set_text(
+            "#settingsVersionCode",
+            &host.app_version_code.to_string(),
+        );
+        dom::set_text("#cacheValue", &self.cache);
+        dom::set_text(
+            "#settingsBuildDate",
+            if host.app_updated.is_empty() {
+                "—"
+            } else {
+                host.app_updated.as_str()
+            },
+        );
+        dom::set_text(
+            "#settingsIdentitySub",
+            &format!(
+                "v{} · {}",
+                if host.app_version.is_empty() {
+                    "—"
+                } else {
+                    host.app_version.as_str()
+                },
+                if host.model.is_empty() {
+                    "—"
+                } else {
+                    host.model.as_str()
+                }
+            ),
+        );
+        dom::set_text(
+            "#settingsVersionValue",
+            if host.app_version.is_empty() {
+                "—"
+            } else {
+                host.app_version.as_str()
+            },
+        );
+        dom::set_text(
+            "#settingsChangelogVersion",
+            if host.app_version.is_empty() {
+                "—"
+            } else {
+                host.app_version.as_str()
+            },
+        );
+        let version = if host.app_version.is_empty() {
+            "Stellarium".to_string()
+        } else {
+            format!("Version {} ({})", host.app_version, host.app_version_code)
+        };
+        let version = if host.engine_code.is_empty() {
+            version
+        } else {
+            format!("{version} · Module {}", host.engine_code)
+        };
+        dom::set_text("#aboutVersion", &version);
+    }
+
+    /// The gate is the difference between "broken" and "needs permission".
+    /// It stays hidden in the browser build because refresh_host never runs.
+    fn render_host_gate(&self) {
+        let Some(gate) = dom::qs("#hostGate") else {
+            return;
+        };
+        if self.host.connected && self.host.service {
+            dom::set_hidden_el(&gate, true);
+            return;
+        }
+        dom::set_hidden_el(&gate, false);
+        if !self.host.connected {
+            dom::set_text("#hostGateTitle", "Root access required");
+            dom::set_text(
+                "#hostGateBody",
+                "Open your root manager → Superuser → Stellarium → Allow root, then tap Retry. Without root the app cannot read the daemon.",
+            );
+            dom::set_hidden("#hostGateStart", true);
+            dom::set_hidden("#hostGateRoot", false);
+        } else {
+            dom::set_text("#hostGateTitle", "Daemon offline");
+            dom::set_text(
+                "#hostGateBody",
+                "Root is granted, but sys.azenith-service is not running. Start it here; if it stays offline, reboot and check the module Action output.",
+            );
+            dom::set_hidden("#hostGateStart", false);
+            dom::set_hidden("#hostGateRoot", true);
         }
     }
 
@@ -629,6 +897,12 @@ impl App {
             format!("{offset:.0}")
         };
         host::set_config("freq_offset", &value);
+        // Mirror the daemon's own transition logic: the balance pass only owns
+        // the clock ceiling while Balanced or Eco is active and the screen is
+        // on. Applying it in Performance would undo that profile's freq locks.
+        if matches!(self.host.profile, 2 | 3) {
+            host::profilesettings("applyfreqbalance", "");
+        }
     }
 
     pub fn push_bypass(&self) {
