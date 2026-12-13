@@ -574,6 +574,15 @@ impl App {
         // configured instead of showing the demo library.
         if installed.is_some() {
             self.apps.retain(|app| seen.contains(&app.pkg));
+            // Launcher icons come from PackageManager through the bridge. The
+            // bridge caches each PNG, so later full refreshes are cheap.
+            if host::present() {
+                for app in &mut self.apps {
+                    if app.icon_data.is_empty() && app.pkg.contains('.') {
+                        app.icon_data = host::app_icon(&app.pkg);
+                    }
+                }
+            }
         }
 
         // The active app may have disappeared from the list.
@@ -786,25 +795,25 @@ impl App {
             },
         );
         let manager = host.root_manager.trim();
-        if host.root {
-            dom::set_text(
-                "#homeRootManager",
-                if manager.is_empty() || manager.eq_ignore_ascii_case("unknown") {
-                    "Root granted"
-                } else {
-                    manager
-                },
-            );
-            dom::set_text("#homeRootSub", &format!("Android {}", host.android));
+        let known_manager = !manager.is_empty() && !manager.eq_ignore_ascii_case("unknown");
+        // The 24 px value is the state, not the manager name: a long manager
+        // label used to collide with the chevron. The manager moves to the
+        // supporting line.
+        let device = if host.android.is_empty() {
+            "Android version unavailable".to_string()
         } else {
-            dom::set_text("#homeRootManager", "Not granted");
-            let sub = if manager.is_empty() || manager.eq_ignore_ascii_case("unknown") {
-                format!("Android {}", host.android)
-            } else {
-                format!("{manager} · Android {}", host.android)
-            };
-            dom::set_text("#homeRootSub", &sub);
-        }
+            format!("Android {}", host.android)
+        };
+        let sub = if known_manager {
+            format!("{manager} · {device}")
+        } else {
+            device
+        };
+        dom::set_text(
+            "#homeRootManager",
+            if host.root { "Granted" } else { "Not granted" },
+        );
+        dom::set_text("#homeRootSub", &sub);
         if !host.model.is_empty() {
             dom::set_text("#homeDeviceName", &host.model);
         }
@@ -1206,6 +1215,7 @@ fn new_app(pkg: &str, name: String, version: String, category: &str, cat: &str) 
         cat: cat.to_string(),
         category: category.to_string(),
         icon: "gen".into(),
+        icon_data: String::new(),
         initials: initials(&name),
         fps: 60.0,
         res: 100.0,

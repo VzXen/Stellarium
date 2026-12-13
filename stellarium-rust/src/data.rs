@@ -454,6 +454,7 @@ pub fn seed_apps() -> Vec<AppProfile> {
                 cat: cat.into(),
                 category: category.into(),
                 icon: icon.into(),
+                icon_data: String::new(),
                 initials: initials.into(),
                 fps,
                 res,

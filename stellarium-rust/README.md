@@ -49,9 +49,13 @@ python3 scripts/package_module.py \
   "5.7.1" "<version-code>"
 ```
 
-The result is `Stellarium-App-5.7.1-<version-code>.zip`. It contains
-`module.prop`, the installer scripts, and `Stellarium.apk`; there is no
-`webroot`, so KernelSU does not show a WebUI button.
+The result is two architecture-specific zips:
+`Stellarium-App-5.7.1-<version-code>-arm64-v8a.zip` and
+`Stellarium-App-5.7.1-<version-code>-armeabi-v7a.zip`. Each one contains
+`module.prop`, the installer scripts, `Stellarium.apk` and only the daemons
+for that CPU. Pass one or more architecture names as extra arguments to build
+a subset. Flashing the wrong one aborts with a message naming the right
+package. There is no `webroot`, so KernelSU does not show a WebUI button.
 
 ## Easter eggs
 

@@ -329,6 +329,7 @@ pub struct AppProfile {
     pub cat: String,
     pub category: String,
     pub icon: String,
+    pub icon_data: String,
     pub initials: String,
     pub fps: f64,
     pub res: f64,
@@ -580,6 +581,17 @@ impl App {
         } else {
             total
         }
+    }
+
+    /// Auto Mode lets the daemon own the profile. The settings toggle is
+    /// stored inverted as `disableAutoMode`.
+    pub fn auto_mode(&self) -> bool {
+        !self
+            .parity
+            .toggles
+            .get("disableAutoMode")
+            .copied()
+            .unwrap_or(false)
     }
 
     pub fn app_override(&self, key: &str) -> String {

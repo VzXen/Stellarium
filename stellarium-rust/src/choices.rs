@@ -730,6 +730,7 @@ impl App {
                     }
                 }
             }
+            self.sync_app_boost_lock();
             return;
         }
         if let Some((governor_key, kind)) = governor_key(key) {

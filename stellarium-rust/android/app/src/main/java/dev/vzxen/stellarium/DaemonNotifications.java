@@ -45,7 +45,7 @@ final class DaemonNotifications {
         manager.createNotificationChannel(channel);
     }
 
-    static void update(Context context, int profile, boolean running) {
+    static synchronized void update(Context context, int profile, boolean running) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) {
             return;
@@ -58,14 +58,15 @@ final class DaemonNotifications {
         createChannel(context);
 
         String mode = profile == 1
-                ? "Performance mode"
-                : profile == 3 ? "Eco mode" : "Balanced mode";
-        String title = running
-                ? "AZenith service running"
-                : "AZenith service stopped";
+                ? "Performance Mode"
+                : profile == 3 ? "Eco Mode" : "Balanced Mode";
+        // Keep the shade card in the shape the user expects while a game is
+        // running: "Stellarium" on top, the live profile underneath.
+        String title = "Stellarium";
+        String line = running ? mode : "Daemon stopped";
         String detail = running
-                ? mode + " · daemon online"
-                : mode + " · daemon offline";
+                ? mode + " · AZenith daemon online"
+                : mode + " · AZenith daemon offline";
 
         boolean active = false;
         try {
@@ -93,7 +94,7 @@ final class DaemonNotifications {
         Notification.Builder builder = new Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_zenith_notification)
                 .setContentTitle(title)
-                .setContentText(mode)
+                .setContentText(line)
                 .setStyle(new Notification.BigTextStyle().bigText(detail))
                 .setContentIntent(content)
                 .setOngoing(true)

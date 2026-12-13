@@ -89,6 +89,21 @@ pub fn set_launcher_icon(enabled: bool) -> bool {
         .unwrap_or(false)
 }
 
+/// Launcher icon as a PNG data URI, or an empty string in the browser build.
+pub fn app_icon(pkg: &str) -> String {
+    call1("appIcon", &JsValue::from_str(pkg))
+        .and_then(|value| value.as_string())
+        .unwrap_or_default()
+}
+
+/// Writes the kernel FPSGO force node directly. Used because some MediaTek
+/// kernels expose the node under a vendor path the daemon binary cannot see.
+pub fn set_fpsgo(enabled: bool) -> bool {
+    call1("setFpsgo", &JsValue::from_bool(enabled))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
 /// Opens an https link in the native browser. The web build falls back to a
 /// new tab in `onboard::open_external`.
 pub fn open_url(url: &str) -> bool {

@@ -102,5 +102,15 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Mirrors AZenith profile broadcasts into the ongoing status card
+             even while the WebView is paused behind a running game. -->
+        <receiver
+            android:name=".DaemonStatusReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="zx.azenith.ACTION_MANAGE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

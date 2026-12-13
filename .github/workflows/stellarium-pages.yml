@@ -113,12 +113,15 @@ jobs:
         if: always()
         run: rm -f android/app/stellarium.jks
 
-      - name: Package flashable module
+      - name: Package flashable modules
         run: |
           python3 scripts/package_module.py \
             "Stellarium-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.apk" \
             "$STELLARIUM_VERSION" "$STELLARIUM_VERSION_CODE"
-          unzip -l "Stellarium-App-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.zip"
+          for zip in Stellarium-App-*.zip; do
+            echo "== $zip"
+            unzip -l "$zip"
+          done
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7.0.1
@@ -140,8 +143,9 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
-            env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh \
-              "Stellarium-App-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.zip"
+            for zip in Stellarium-App-*.zip; do
+              env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh "$zip"
+            done
           else
             echo "Telegram bot token or chat id is undefined!"
             exit 1

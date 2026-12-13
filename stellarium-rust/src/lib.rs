@@ -225,7 +225,11 @@ impl App {
         if let Some(launch) = dom::closest(&target, "[data-gs-launch]") {
             let pkg = dom::get_attr_el(&launch, "data-gs-launch").unwrap_or_default();
             if host::launch_app(&pkg) {
-                self.toast("Launching game…", "gamepad");
+                if self.auto_mode() {
+                    self.toast("Launching game · Performance mode", "gamepad");
+                } else {
+                    self.toast("Launching game…", "gamepad");
+                }
             } else {
                 self.toast("This app is not installed", "alert");
             }
@@ -246,6 +250,9 @@ impl App {
             return;
         }
         if let Some(choice) = dom::closest(&target, "[data-choice]") {
+            if dom::has_class(&choice, "is-locked") {
+                return;
+            }
             let key = dom::get_attr_el(&choice, "data-choice").unwrap_or_default();
             self.open_choice(&key);
             return;
@@ -394,7 +401,16 @@ impl App {
         let action = dom::get_attr_el(&action_el, "data-action").unwrap_or_default();
         match action.as_str() {
             "power" => self.open_power_menu(),
-            "profile-choose" => self.open_choice("profile"),
+            "profile-choose" => {
+                if self.auto_mode() {
+                    self.toast(
+                        "Auto Mode is choosing the profile. Turn it off in Preferences.",
+                        "sparkles",
+                    );
+                } else {
+                    self.open_choice("profile");
+                }
+            }
             "onboard-next" => self.onboard_next(),
             "onboard-back" => self.onboard_back(),
             "onboard-skip" => self.finish_onboard(),
@@ -1438,10 +1454,21 @@ impl App {
                     }
                     self.sync_switches();
                     if key == "fpsgoEnabled" || key == "fpsgoGed" {
+                        if key == "fpsgoEnabled" {
+                            // The daemon's fixed path is missing on some MediaTek
+                            // kernels. Write every known force_onoff location
+                            // directly so the switch still takes effect.
+                            let wrote = host::set_fpsgo(on);
+                            if !wrote && self.host.root {
+                                self.toast(
+                                    "FPSGO force node is not available on this kernel",
+                                    "alert",
+                                );
+                            }
+                        }
                         if key == "fpsgoEnabled" && self.host.connected {
-                            // The daemon writes force_onoff synchronously; read
-                            // it back so the status chip reflects the node, not
-                            // the switch we just flipped.
+                            // Read the node back so the status chip reflects the
+                            // kernel, not the switch we just flipped.
                             self.refresh_host(false);
                         }
                         self.render_parity_summaries();
@@ -1450,6 +1477,12 @@ impl App {
                         self.render_apps();
                     }
                     if key == "dndGaming" || key == "bypassEnabled" || key == "gameLaunchBoost" {
+                        self.render_game_space();
+                    }
+                    if key == "disableAutoMode" {
+                        // Home shows the profile as read-only while Auto Mode
+                        // owns it, so refresh the card immediately.
+                        self.render_tweaks();
                         self.render_game_space();
                     }
                     if key == "thermalGuard" || key == "gameLaunchBoost" {

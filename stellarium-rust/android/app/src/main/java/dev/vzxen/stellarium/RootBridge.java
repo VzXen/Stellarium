@@ -8,6 +8,9 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -105,6 +108,16 @@ public final class RootBridge {
     private String suBinary;
     private volatile String rootManagerCache;
     private JSONObject gpuCache;
+    private final Map<String, String> iconCache = new LinkedHashMap<>();
+    private static final String[] FPSGO_PATHS = {
+            "/sys/kernel/fpsgo/common/force_onoff",
+            "/sys/kernel/debug/fpsgo/common/force_onoff",
+            "/sys/module/mtk_fpsgo/parameters/force_onoff",
+            "/proc/fpsgo/force_onoff",
+            "/sys/kernel/fpsgo/fstb/force_onoff",
+            "/sys/kernel/fpsgo/common/fpsgo_enable",
+            "/sys/pnpmgr/fpsgo_boost/boost_enable"
+    };
 
     /* Diagnostics run from a worker thread so a multi-minute compatibility
        check never blocks the WebView's JavaScript thread. The UI polls it. */
@@ -309,6 +322,68 @@ public final class RootBridge {
     public boolean updateStatusNotification(int profile, boolean running) {
         DaemonNotifications.update(context, profile, running);
         return true;
+    }
+
+    /** Launcher icon for one package as a PNG data URI. Cached per process. */
+    @JavascriptInterface
+    public String appIcon(String pkg) {
+        if (!validPackage(pkg)) {
+            return "";
+        }
+        synchronized (iconCache) {
+            String cached = iconCache.get(pkg);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        String data = "";
+        try {
+            Drawable drawable = context.getPackageManager().getApplicationIcon(pkg);
+            int size = 128;
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, png);
+            bitmap.recycle();
+            data = "data:image/png;base64,"
+                    + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception ignored) {
+        }
+        synchronized (iconCache) {
+            iconCache.put(pkg, data);
+        }
+        return data;
+    }
+
+    /**
+     * Writes the FPSGO force node directly.
+     *
+     * <p>The daemon binary only knows {@code /sys/kernel/fpsgo/common}, but a
+     * number of MediaTek kernels expose the same switch under mtk_fpsgo,
+     * /proc/fpsgo or pnpmgr. Probing all of them keeps the switch working on
+     * devices where the daemon's fixed path is absent.
+     */
+    @JavascriptInterface
+    public boolean setFpsgo(boolean enabled) {
+        if (!root()) {
+            return false;
+        }
+        // MediaTek FPSGO force_onoff is not a boolean. The daemon itself uses
+        // 2 = free/active and 0 = disabled; writing 1 left the engine off.
+        // pnpmgr's boost_enable is a plain boolean and expects 1 instead.
+        StringBuilder command = new StringBuilder();
+        for (String path : FPSGO_PATHS) {
+            boolean forceNode = path.contains("force_onoff");
+            boolean enableNode = path.contains("fpsgo_enable");
+            String on = forceNode ? "2" : "1";
+            command.append("if [ -e ").append(q(path)).append(" ]; then echo ")
+                    .append(enabled ? on : "0").append(" > ").append(q(path))
+                    .append(" && echo WROTE; fi; ");
+        }
+        Result result = exec(command.toString(), 15);
+        return result.code == 0 && result.out.contains("WROTE");
     }
 
     /**
@@ -843,7 +918,7 @@ public final class RootBridge {
                 "echo @load; cat /proc/loadavg 2>/dev/null; " +
                 "echo @refresh; settings get system peak_refresh_rate 2>/dev/null; " +
                 "echo @running; /system/bin/toybox pidof sys.azenith-service 2>/dev/null; " +
-                "echo @fpsgo; cat /sys/kernel/fpsgo/common/force_onoff 2>/dev/null; " +
+                "echo @fpsgo; for p in /sys/kernel/fpsgo/common/force_onoff /sys/kernel/debug/fpsgo/common/force_onoff /sys/module/mtk_fpsgo/parameters/force_onoff /proc/fpsgo/force_onoff /sys/kernel/fpsgo/fstb/force_onoff /sys/kernel/fpsgo/common/fpsgo_enable /sys/pnpmgr/fpsgo_boost/boost_enable; do [ -e \"$p\" ] && echo \"$p=$(cat \"$p\" 2>/dev/null)\"; done; " +
                 "echo @state; getprop sys.azenith.state 2>/dev/null; " +
                 "echo @service; getprop sys.azenith.service 2>/dev/null; " +
                 "echo @meminfo; cat /proc/meminfo 2>/dev/null";
@@ -895,7 +970,44 @@ public final class RootBridge {
             status.put("service", notBlank(running) || notBlank(service)
                     || (state != null && state.trim().equalsIgnoreCase("running")));
             status.put("state", state == null ? "" : state.trim());
-            status.put("fpsgoNode", (int) number(field(raw, "@fpsgo"), -1));
+            String fpsgoPath = "";
+            int fpsgoNode = -1;
+            int forceValue = -1;
+            int boostValue = -1;
+            String boostPath = "";
+            for (String line : field(raw, "@fpsgo").split("\n")) {
+                int eq = line.indexOf('=');
+                if (eq <= 0) {
+                    continue;
+                }
+                String path = line.substring(0, eq).trim();
+                int value = (int) number(line.substring(eq + 1), -1);
+                if (!path.startsWith("/") || value < 0) {
+                    continue;
+                }
+                if (path.contains("force_onoff")) {
+                    // Several MediaTek kernels alias the same FPSGO switch
+                    // under common/fstb/mtk_fpsgo. Any enabled alias means the
+                    // engine is on, even when another one reads back zero.
+                    if (value > forceValue) {
+                        forceValue = value;
+                        fpsgoPath = path;
+                    }
+                } else {
+                    // pnpmgr's boost_enable is a separate switch; only use it
+                    // when the kernel exposes no canonical force_onoff node.
+                    boostValue = value;
+                    boostPath = path;
+                }
+            }
+            if (forceValue >= 0) {
+                fpsgoNode = forceValue;
+            } else if (boostValue >= 0) {
+                fpsgoNode = boostValue;
+                fpsgoPath = boostPath;
+            }
+            status.put("fpsgoNode", fpsgoNode);
+            status.put("fpsgoPath", fpsgoPath);
             if (notBlank(running)) {
                 status.put("pid", running.trim().split("\\s+")[0]);
             }

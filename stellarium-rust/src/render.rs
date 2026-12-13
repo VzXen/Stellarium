@@ -88,6 +88,14 @@ impl App {
         let rows: String = visible
             .iter()
             .map(|app| {
+                let mark = if app.icon_data.is_empty() {
+                    dom::html_escape(&app.initials)
+                } else {
+                    format!(
+                        "<img src=\"{}\" alt=\"\" loading=\"lazy\">",
+                        app.icon_data
+                    )
+                };
                 format!(
                     r##"<button class="row app-row" data-app="{}" aria-label="Open {} settings">
         <span class="app-icon {}">{}</span>
@@ -101,7 +109,7 @@ impl App {
                     dom::html_escape(&app.id),
                     dom::html_escape(&app.name),
                     dom::html_escape(&app.icon),
-                    dom::html_escape(&app.initials),
+                    mark,
                     dom::html_escape(&app.name),
                     dom::html_escape(&app.pkg),
                     app_chips(app)
@@ -214,7 +222,14 @@ impl App {
         dom::set_text("#appVersion", &format!("v{}", app.version));
         if let Some(icon) = dom::by_id("appIcon") {
             let _ = icon.set_attribute("class", &format!("app-icon xl {}", app.icon));
-            dom::set_text_el(&icon, &app.initials);
+            if app.icon_data.is_empty() {
+                dom::set_text_el(&icon, &app.initials);
+            } else {
+                dom::set_html_el(
+                    &icon,
+                    &format!("<img src=\"{}\" alt=\"\">", app.icon_data),
+                );
+            }
         }
         if let Some(chip) = dom::qs("[data-app-cat-chip]") {
             dom::set_text_el(&chip, &app.cat);
@@ -291,6 +306,23 @@ impl App {
             &tweaks.cpu
         };
         dom::set_text("#homeProfileSub", &data::tweak_display("cpu", active_cpu).0);
+        let auto_profile = self.auto_mode();
+        if let Some(card) = dom::by_id("homeProfileCard") {
+            dom::toggle_class(&card, "is-auto", auto_profile);
+            dom::set_attr_el(
+                &card,
+                "aria-disabled",
+                if auto_profile { "true" } else { "false" },
+            );
+        }
+        dom::set_text(
+            "#homeProfileKicker",
+            if auto_profile {
+                "Auto profile"
+            } else {
+                "Current profile"
+            },
+        );
         self.sync_switches();
     }
 
@@ -580,6 +612,7 @@ impl App {
             let key = dom::get_attr_el(&target, "data-override-value").unwrap_or_default();
             dom::set_text_el(&target, &self.app_override(&key));
         }
+        self.sync_app_boost_lock();
     }
 
     pub fn render_game_space(&self) {
@@ -1072,6 +1105,40 @@ impl App {
                     "<span class=\"dot\" style=\"background:var(--red)\"></span> Paused · profile saved"
                 },
             );
+        }
+        self.sync_app_boost_lock();
+    }
+
+    /// Boost Duration is meaningless while Launch Boost is off for this game.
+    /// A per-app On/Off override wins over the global Launch Boost switch.
+    pub fn sync_app_boost_lock(&self) {
+        let override_value = self
+            .current_app()
+            .and_then(|app| app.overrides.get("launchBoost"))
+            .map(String::as_str);
+        let enabled = match override_value {
+            Some("On") => true,
+            Some("Off") => false,
+            _ => self.read_toggle("gameLaunchBoost"),
+        };
+        let locked = !enabled;
+        for row in dom::qsa("[data-choice='app_boostDuration']") {
+            dom::toggle_class(&row, "is-locked", locked);
+            dom::set_attr_el(
+                &row,
+                "aria-disabled",
+                if locked { "true" } else { "false" },
+            );
+            if let Some(sub) = dom::qs_within(&row, ".row-sub") {
+                dom::set_text_el(
+                    &sub,
+                    if locked {
+                        "Turn Launch Boost on to choose a duration"
+                    } else {
+                        "How long the launch boost stays active"
+                    },
+                );
+            }
         }
     }
 

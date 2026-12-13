@@ -154,7 +154,18 @@ abort_arch() {
   echo "! Your device architecture is not compatible with this build of Stellarium."
   echo "! Supported architectures:"
   echo "  - arm64-v8a"
-  abort "  - armeabi-v7a"
+  echo "  - armeabi-v7a"
+  abort "! Download the package that matches your device."
+}
+
+abort_package_arch() {
+  clear
+  echo ""
+  echo "! Installation Aborted"
+  echo "! This Stellarium download contains $PACKAGE_ARCH binaries."
+  echo "! Your device needs $ARCH_TMP."
+  echo ""
+  abort "! Download the $ARCH_TMP package and flash that instead."
 }
 
 installation_complete() {
@@ -213,6 +224,17 @@ case $ARCH in
 "arm") ARCH_TMP="armeabi-v7a" ;;
 *) abort_arch ;;
 esac
+
+# The zip ships one architecture only. Older universal packages have no
+# module.arch and keep working through the detection above.
+unzip -o "$ZIPFILE" 'module.arch' -d "$TMPDIR" >&2 || true
+if [ -f "$TMPDIR/module.arch" ]; then
+    PACKAGE_ARCH=$(cat "$TMPDIR/module.arch")
+    rm -f "$TMPDIR/module.arch"
+    if [ "$PACKAGE_ARCH" != "$ARCH_TMP" ]; then
+        abort_package_arch
+    fi
+fi
 
 echo "- Extracting binaries for $ARCH_TMP..."
 extract "$ZIPFILE" "libs/$ARCH_TMP/sys.azenith-service" "$TMPDIR"
