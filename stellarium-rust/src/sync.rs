@@ -5,7 +5,7 @@
 //! the source of truth for profiles, the 40 shared toggles, guard limits,
 //! bypass thresholds, governor choices, color calibration and the app list.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
 
@@ -84,12 +84,45 @@ impl App {
                     self.host.refresh = refresh;
                 }
             }
+            if let Some(gpu) = device.get("gpu") {
+                if let Some(value) = text(gpu.get("vendor")) {
+                    self.host.gpu_vendor = value;
+                }
+                if let Some(value) = text(gpu.get("model")) {
+                    self.host.gpu_model = value;
+                }
+                self.host.hwui_vulkan = gpu
+                    .get("vulkan")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(self.host.hwui_vulkan);
+                let renderers = strings(gpu.get("renderers"));
+                if !renderers.is_empty() {
+                    self.host.renderer_options = renderers;
+                }
+                let drivers = strings(gpu.get("drivers"));
+                if !drivers.is_empty() {
+                    self.host.gpu_drivers = drivers;
+                }
+            }
+        }
+
+        if full {
+            // Preferences and the installed package list are readable without
+            // root. Loading them here keeps the GPU/renderer choices and the
+            // library real even while the daemon gate is showing.
+            self.apply_prefs(snapshot.get("prefs"));
+            self.sanitize_hardware_choices();
+            self.load_host_applist(&snapshot);
         }
 
         if !root {
+            self.host.service = false;
             if full {
                 self.toast("Root access required", "lock");
+                self.render_advanced();
+                self.render_apps();
             }
+            self.sync_status_notification();
             self.render_host_telemetry();
             return;
         }
@@ -169,8 +202,6 @@ impl App {
                     self.host.engine_code = value;
                 }
             }
-            self.apply_prefs(snapshot.get("prefs"));
-            self.load_host_applist(&snapshot);
         }
 
         let profile = self.host.profile;
@@ -188,10 +219,13 @@ impl App {
             self.render_bypass();
             self.render_color();
             self.render_guard_controls();
+            self.render_advanced();
+            self.render_more();
             self.render_apps();
             self.render_game_space();
             self.populate_app();
         }
+        self.sync_status_notification();
         self.render_host_telemetry();
     }
 
@@ -242,7 +276,12 @@ impl App {
             self.load_host_color(&raw);
         }
         if let Some(raw) = text(config.get("renderer")) {
-            self.parity.render_engine = host::renderer_from_config(&raw);
+            let value = host::renderer_from_config(&raw);
+            self.parity.render_engine = if self.host.renderer_options.is_empty() {
+                value
+            } else {
+                crate::choices::sanitize_renderer_value(&self.host.renderer_options, &value)
+            };
         }
         if let Some(raw) = text(config.get("preload_budget")) {
             self.parity.preload_budget = raw;
@@ -413,14 +452,15 @@ impl App {
     /* ------------------------------------------------------------------ */
 
     fn load_host_applist(&mut self, snapshot: &Value) {
-        let Some(Value::Object(applist)) = snapshot.get("applist") else {
+        let applist = snapshot.get("applist").and_then(Value::as_object);
+        let installed = snapshot.get("installed").and_then(Value::as_array);
+        if applist.is_none() && installed.is_none() {
             return;
-        };
+        }
         let labels = snapshot.get("labels").and_then(Value::as_object);
         let versions = snapshot.get("versions").and_then(Value::as_object);
+        let renderer_choices = self.renderer_options();
 
-        // Seed entries that are configured keep their artwork and names; every
-        // other seed is shown as paused until it is added.
         for app in &mut self.apps {
             app.service = false;
             app.overrides.clear();
@@ -431,61 +471,109 @@ impl App {
             .enumerate()
             .map(|(index, app)| (app.pkg.clone(), index))
             .collect();
+        let mut seen: HashSet<String> = HashSet::new();
 
-        for (pkg, value) in applist {
-            if !pkg.contains('.') {
-                continue;
-            }
-            let config = value.as_object();
-            let index = if let Some(index) = known.get(pkg).copied() {
-                index
-            } else {
-                let name = labels
-                    .and_then(|map| map.get(pkg))
+        // Installed launcher apps are the source of truth for the library.
+        // Demo entries are only used by the browser preview, never on a phone.
+        if let Some(installed) = installed {
+            for row in installed {
+                let Some(pkg) = row.get("pkg").and_then(Value::as_str) else {
+                    continue;
+                };
+                if !pkg.contains('.') {
+                    continue;
+                }
+                let name = row
+                    .get("label")
+                    .and_then(Value::as_str)
+                    .filter(|value| !value.trim().is_empty())
+                    .map(str::to_string)
+                    .or_else(|| label_for(labels, pkg))
+                    .unwrap_or_else(|| prettify_package(pkg));
+                let version = row
+                    .get("version")
                     .and_then(Value::as_str)
                     .map(str::to_string)
-                    .unwrap_or_else(|| prettify_package(pkg));
-                let version = versions
-                    .and_then(|map| map.get(pkg))
+                    .or_else(|| label_for(versions, pkg))
+                    .unwrap_or_else(|| "—".to_string());
+                let category = match row.get("category").and_then(Value::as_str) {
+                    Some("game") => "game",
+                    Some("media") => "media",
+                    _ => "tools",
+                };
+                let cat = row
+                    .get("cat")
                     .and_then(Value::as_str)
-                    .unwrap_or("—")
-                    .to_string();
-                self.apps.push(AppProfile {
-                    id: pkg.clone(),
-                    name: name.clone(),
-                    pkg: pkg.clone(),
-                    version,
-                    cat: "Game".into(),
-                    category: "game".into(),
-                    icon: "gen".into(),
-                    initials: initials(&name),
-                    fps: 60.0,
-                    res: 100.0,
-                    graphics: "Balanced".into(),
-                    texture: "High".into(),
-                    bypass: false,
-                    boot: false,
-                    service: true,
-                    ue4: false,
-                    overrides: HashMap::new(),
-                });
-                let index = self.apps.len() - 1;
-                known.insert(pkg.clone(), index);
-                index
-            };
+                    .map(str::to_string)
+                    .unwrap_or_else(|| category_title(category).to_string());
 
-            let Some(app) = self.apps.get_mut(index) else {
-                continue;
-            };
-            app.service = true;
-            app.boot = self
-                .prefs
-                .get(&format!("app.boot.{}", app.pkg))
-                .map(|value| matches!(value.as_str(), "true" | "1" | "on" | "yes"))
-                .unwrap_or(false);
-            if let Some(config) = config {
-                apply_app_config(app, config);
+                let index = match known.get(pkg).copied() {
+                    Some(index) => index,
+                    None => {
+                        let app = new_app(pkg, name.clone(), version.clone(), category, &cat);
+                        self.apps.push(app);
+                        let index = self.apps.len() - 1;
+                        known.insert(pkg.to_string(), index);
+                        index
+                    }
+                };
+                let Some(app) = self.apps.get_mut(index) else {
+                    continue;
+                };
+                app.name = name.clone();
+                app.version = version;
+                app.category = category.to_string();
+                app.cat = cat;
+                app.initials = initials(&name);
+                seen.insert(pkg.to_string());
             }
+        }
+
+        // Configured profiles keep working even if the package is currently
+        // missing, so the daemon config stays visible after an uninstall.
+        if let Some(applist) = applist {
+            for (pkg, value) in applist {
+                if !pkg.contains('.') {
+                    continue;
+                }
+                let config = value.as_object();
+                let index = if let Some(index) = known.get(pkg).copied() {
+                    index
+                } else {
+                    let name = label_for(labels, pkg).unwrap_or_else(|| prettify_package(pkg));
+                    let version = label_for(versions, pkg).unwrap_or_else(|| "—".to_string());
+                    let app = new_app(pkg, name.clone(), version, "game", "Game");
+                    self.apps.push(app);
+                    let index = self.apps.len() - 1;
+                    known.insert(pkg.clone(), index);
+                    index
+                };
+
+                let Some(app) = self.apps.get_mut(index) else {
+                    continue;
+                };
+                app.service = true;
+                app.boot = self
+                    .prefs
+                    .get(&format!("app.boot.{}", app.pkg))
+                    .map(|value| matches!(value.as_str(), "true" | "1" | "on" | "yes"))
+                    .unwrap_or(false);
+                if let Some(config) = config {
+                    apply_app_config(app, config);
+                    if let Some(value) = app.overrides.get("renderer").cloned() {
+                        let sanitized =
+                            crate::choices::sanitize_renderer_value(&renderer_choices, &value);
+                        app.overrides.insert("renderer".into(), sanitized);
+                    }
+                }
+                seen.insert(pkg.clone());
+            }
+        }
+
+        // On a real phone, hide anything that is neither installed nor
+        // configured instead of showing the demo library.
+        if installed.is_some() {
+            self.apps.retain(|app| seen.contains(&app.pkg));
         }
 
         // The active app may have disappeared from the list.
@@ -1003,7 +1091,18 @@ impl App {
         self.render_tweaks();
         self.render_parity_summaries();
         self.render_game_space();
+        self.sync_status_notification();
         applied
+    }
+
+    /// Posts the ongoing daemon/profile card through the Android shell.
+    pub fn sync_status_notification(&self) {
+        // Without root the daemon state cannot be read, so a "stopped" card
+        // would be a guess. Leave the last known card alone instead.
+        if !host::present() || !self.host.root {
+            return;
+        }
+        host::update_status_notification(self.host.profile, self.host.service);
     }
 }
 
@@ -1083,6 +1182,40 @@ fn prettify_package(pkg: &str) -> String {
     match chars.next() {
         Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
         None => pkg.to_string(),
+    }
+}
+
+fn label_for(map: Option<&Map<String, Value>>, pkg: &str) -> Option<String> {
+    map?.get(pkg)?.as_str().map(str::to_string)
+}
+
+fn category_title(category: &str) -> &'static str {
+    match category {
+        "game" => "Game",
+        "media" => "Media",
+        _ => "Tools",
+    }
+}
+
+fn new_app(pkg: &str, name: String, version: String, category: &str, cat: &str) -> AppProfile {
+    AppProfile {
+        id: pkg.to_string(),
+        name: name.clone(),
+        pkg: pkg.to_string(),
+        version,
+        cat: cat.to_string(),
+        category: category.to_string(),
+        icon: "gen".into(),
+        initials: initials(&name),
+        fps: 60.0,
+        res: 100.0,
+        graphics: "Balanced".into(),
+        texture: "High".into(),
+        bypass: false,
+        boot: false,
+        service: false,
+        ue4: false,
+        overrides: HashMap::new(),
     }
 }
 

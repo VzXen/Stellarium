@@ -3,6 +3,7 @@ use web_sys::{HtmlElement, HtmlInputElement};
 
 use crate::data;
 use crate::dom;
+use crate::host;
 use crate::state::{App, AppProfile};
 
 impl App {
@@ -234,7 +235,7 @@ impl App {
         if let Some(texture) = dom::qs("[data-setting='texture']") {
             dom::set_text_el(&texture, &app.texture);
         }
-        dom::set_text("#uninstallLabel", &format!("Uninstall {}", app.name));
+        dom::set_text("#uninstallLabel", &format!("Remove {} profile", app.name));
         self.render_service();
         self.render_parity_summaries();
     }
@@ -298,7 +299,14 @@ impl App {
             dom::set_text_el(&el, &self.advanced.scheduler);
         }
         if let Some(el) = dom::qs("[data-advanced-value='gpuDriver']") {
-            dom::set_text_el(&el, &self.advanced.gpu_driver);
+            dom::set_text_el(
+                &el,
+                if self.advanced.gpu_driver.is_empty() {
+                    "Detecting…"
+                } else {
+                    &self.advanced.gpu_driver
+                },
+            );
         }
         dom::set_input_value("#swappinessSlider", &self.advanced.swappiness.to_string());
         dom::set_text("#swappinessValue", &format!("{}%", self.advanced.swappiness));
@@ -360,6 +368,9 @@ impl App {
             .get("offset")
             .cloned()
             .unwrap_or_else(|| "100".into());
+        let offset_value = ((offset.parse::<f64>().unwrap_or(100.0) / 10.0).round() * 10.0)
+            .clamp(10.0, 100.0);
+        let offset = format!("{offset_value:.0}");
         dom::set_input_value("#govOffset", &offset);
         dom::set_text("#govOffsetValue", &format!("{offset}%"));
         dom::set_text(
@@ -421,6 +432,10 @@ impl App {
 
     pub fn render_bypass_nodes(&self) {
         if self.parity.bypass_nodes.is_empty() {
+            dom::set_html(
+                "#bypassNodeSelect",
+                r#"<option value="">No charge node detected</option>"#,
+            );
             return;
         }
         let options: String = self
@@ -543,7 +558,7 @@ impl App {
         dom::set_text(
             "#tweakRendererValue",
             if self.parity.render_engine == "Default" {
-                "Default (SkiaGL)"
+                "System default"
             } else {
                 &self.parity.render_engine
             },
@@ -1263,6 +1278,12 @@ impl App {
         let Some(app) = self.current_app().cloned() else {
             return;
         };
+        // Drop the daemon-side profile as well, otherwise the next full
+        // snapshot would put the app straight back into the list.
+        if self.host.connected {
+            host::set_app_enabled(&app.pkg, false);
+        }
+        let _ = host::set_pref(&format!("app.boot.{}", app.pkg), "false");
         self.apps.retain(|item| item.id != app.id);
         if self.current_app_id.as_deref() == Some(app.id.as_str()) {
             self.current_app_id = self.apps.first().map(|item| item.id.clone());
@@ -1272,7 +1293,7 @@ impl App {
             self.populate_app();
         }
         self.go("apps");
-        self.toast(&format!("{} uninstalled", app.name), "trash");
+        self.toast(&format!("{} profile removed", app.name), "trash");
     }
 }
 

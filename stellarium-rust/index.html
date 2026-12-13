@@ -628,7 +628,7 @@
                     <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
                     <span class="row-main">
                       <span class="row-title">Current Render Engine</span>
-                      <span class="row-sub">Skia, OpenGL ES or Vulkan</span>
+                      <span class="row-sub">Backends this device can switch to</span>
                     </span>
                     <span class="row-value" data-override-value="renderer">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -700,7 +700,7 @@
                 <div class="group danger-group">
                   <button class="row danger" data-action="uninstall-app">
                     <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
-                    <span class="row-main"><span class="row-title" id="uninstallLabel">Uninstall Moonlight</span></span>
+                    <span class="row-main"><span class="row-title" id="uninstallLabel">Remove Moonlight profile</span></span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
@@ -751,14 +751,6 @@
                     <span class="quick-label">I/O scheduler</span>
                     <span class="quick-value" data-tweak-value="io">Kyber</span>
                     <span class="quick-sub" data-tweak-sub="io">Low-latency queueing</span>
-                  </span>
-                </button>
-                <button class="quick-card" data-choice="thermal">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-thermometer"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">Thermal profile</span>
-                    <span class="quick-value" data-tweak-value="thermal">Balanced</span>
-                    <span class="quick-sub" data-tweak-sub="thermal">Thermal profile</span>
                   </span>
                 </button>
               </div>
@@ -883,7 +875,7 @@
                   <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Current Render Engine</span>
-                    <span class="row-sub">Default, Skia, OpenGL ES or Vulkan</span>
+                    <span class="row-sub">Only backends supported by this device</span>
                   </span>
                   <span class="row-value" id="tweakRendererValue">Default</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -1158,9 +1150,12 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <button class="row" data-action="uninstall-app">
+                <button class="row" data-action="uninstall-self">
                   <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
-                  <span class="row-main"><span class="row-title">Uninstall</span></span>
+                  <span class="row-main">
+                    <span class="row-title">Uninstall Stellarium</span>
+                    <span class="row-sub">Remove the app and the AZenith module</span>
+                  </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
               </div>
@@ -1314,7 +1309,7 @@
                 <button class="row" data-choice="gpuDriver">
                   <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
                   <span class="row-main"><span class="row-title">GPU driver</span></span>
-                  <span class="row-value" data-advanced-value="gpuDriver">Turnip 24.1</span>
+                  <span class="row-value" data-advanced-value="gpuDriver">Detecting…</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
                 <div class="row">
@@ -1455,8 +1450,8 @@
                   <span class="slider-value" id="govOffsetValue">100%</span>
                 </div>
                 <p class="slider-help" id="govOffsetHelp">Use the full frequency table. Applies in Balanced and Eco.</p>
-                <input id="govOffset" type="range" min="60" max="100" step="1" value="100" aria-label="Frequency offset">
-                <div class="slider-ends"><span>60%</span><span>100%</span></div>
+                <input id="govOffset" type="range" min="10" max="100" step="10" value="100" aria-label="Frequency offset">
+                <div class="slider-ends"><span>10%</span><span>100%</span></div>
               </section>
 
               <div class="section-head"><h2>I/O settings</h2></div>

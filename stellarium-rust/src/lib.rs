@@ -48,6 +48,18 @@ pub fn start() -> Result<(), JsValue> {
     Ok(())
 }
 
+/// Android back-button bridge. Returns true when the shell consumed the press.
+#[wasm_bindgen]
+pub fn back() -> bool {
+    with_app_mut(|app| app.handle_back())
+}
+
+/// Re-posts the status card after the notification permission result.
+#[wasm_bindgen(js_name = refreshNotification)]
+pub fn refresh_notification() {
+    with_app(|app| app.sync_status_notification());
+}
+
 impl App {
     pub fn boot(&mut self) {
         self.apply_shell_mode();
@@ -417,6 +429,7 @@ impl App {
             "reset-all" => self.confirm_reset_all(),
             "preset" => self.confirm_preset(),
             "uninstall-app" => self.confirm_uninstall(),
+            "uninstall-self" => self.confirm_uninstall_self(),
             "app-more" => self.show_app_info(),
             "reset-tweaks" => self.confirm_reset_tweaks(),
             "reset-advanced" => self.confirm_reset_advanced(),
@@ -554,10 +567,12 @@ impl App {
                 dom::paint_range(input);
             }
             "govOffset" => {
-                let value = input.value().parse().unwrap_or(100.0);
+                let value =
+                    ((input.value().parse::<f64>().unwrap_or(100.0) / 10.0).round() * 10.0)
+                        .clamp(10.0, 100.0);
                 self.parity
                     .governor
-                    .insert("offset".into(), value.to_string());
+                    .insert("offset".into(), format!("{value:.0}"));
                 self.render_governor();
             }
             "bypassThreshold" => {
@@ -964,6 +979,58 @@ impl App {
             _ => "home",
         };
         self.go(parent);
+    }
+
+    /// Handles one Android back press. Layers close first, then the current
+    /// detail screen returns to its parent. Home does not consume the press so
+    /// Android can leave the app normally.
+    pub fn handle_back(&mut self) -> bool {
+        if self.layer_open("searchLayer") {
+            self.close_search();
+            return true;
+        }
+        if self.layer_open("modalLayer") {
+            self.close_modal();
+            return true;
+        }
+        if self.layer_open("sheetLayer") {
+            self.close_sheet();
+            return true;
+        }
+        if self.layer_open("eggSheetLayer") {
+            self.close_egg_sheet();
+            return true;
+        }
+        if self.layer_open("powerLayer") {
+            self.close_power_menu();
+            return true;
+        }
+        if self.layer_open("bannerMenuLayer") {
+            self.close_banner_menu();
+            return true;
+        }
+        if self.onboard.visible {
+            if self.onboard.step > 0 {
+                self.onboard_back();
+            }
+            return true;
+        }
+        if self.active_screen == "apps" {
+            if let Some(search) = dom::by_id("appSearch") {
+                if let Some(input) = search.dyn_ref::<HtmlInputElement>() {
+                    if !input.value().is_empty() {
+                        input.set_value("");
+                        self.render_apps();
+                        return true;
+                    }
+                }
+            }
+        }
+        if self.active_screen.is_empty() || self.active_screen == "home" {
+            return false;
+        }
+        self.go_back();
+        true
     }
 
     pub fn go_rail(&mut self, screen_id: &str) {
@@ -1638,7 +1705,8 @@ impl App {
                     Some((name, path))
                 })
                 .collect();
-            if !nodes.is_empty() {
+            let definitive = done && mode == "nodes";
+            if !nodes.is_empty() || definitive {
                 self.parity.bypass_nodes = nodes;
                 self.render_bypass_nodes();
             }

@@ -1,15 +1,20 @@
 package dev.vzxen.stellarium;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -40,6 +45,7 @@ public class MainActivity extends Activity {
     private static final String ROOT = "/assets/www/";
     protected static final String START_URL = "https://" + HOST + ROOT + "index.html?app=1";
     private static final int FILE_CHOOSER_REQUEST = 41;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 42;
 
     private WebView web;
     private ValueCallback<Uri[]> fileChooserCallback;
@@ -50,6 +56,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         try {
             startShell();
+            requestNotificationPermission();
         } catch (Throwable error) {
             showFatal(error);
         }
@@ -58,7 +65,7 @@ public class MainActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     private void startShell() {
         getWindow().setBackgroundDrawableResource(R.color.stellarium_bg);
-        applyImmersiveMode();
+        applySystemBars();
 
         WebView view = new WebView(this);
         view.setBackgroundColor(Color.rgb(8, 8, 12));
@@ -169,24 +176,53 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
-    private void applyImmersiveMode() {
-        // The deprecated flags are used on every supported release. They keep
-        // working on Android 11+ and avoid loading the API 30
-        // WindowInsetsController classes on older ART runtimes.
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    private void applySystemBars() {
+        // Keep the status and navigation bars visible. The old shell hid both
+        // with immersive-sticky flags, which also swallowed the standard
+        // insets the WebView needs for its bottom tab bar.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(true);
+            WindowInsetsController controller = getWindow().getDecorView()
+                    .getWindowInsetsController();
+            if (controller != null) {
+                controller.show(WindowInsets.Type.systemBars());
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_DEFAULT);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    NOTIFICATION_PERMISSION_REQUEST);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST && web != null) {
+            // The next telemetry poll posts the card with the new permission.
+            web.evaluateJavascript(
+                    "window.wasmBindings && window.wasmBindings.refreshNotification"
+                            + " ? window.wasmBindings.refreshNotification() : null",
+                    null);
+        }
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            applyImmersiveMode();
+            applySystemBars();
         }
     }
 
@@ -218,11 +254,27 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) {
-            web.goBack();
-        } else {
+        if (web == null) {
             super.onBackPressed();
+            return;
         }
+        // The Rust shell owns navigation. It closes layers and search first,
+        // then walks back to the parent screen; only a main screen reports
+        // false so the native activity can finish.
+        web.evaluateJavascript(
+                "(function(){try{return !!(window.wasmBindings"
+                        + " && window.wasmBindings.back"
+                        + " && window.wasmBindings.back());}"
+                        + "catch(e){return false;}})()",
+                value -> {
+                    if (!"true".equals(value)) {
+                        finishShell();
+                    }
+                });
+    }
+
+    private void finishShell() {
+        super.onBackPressed();
     }
 
     private final class ChromeClient extends WebChromeClient {

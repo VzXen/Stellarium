@@ -2,11 +2,14 @@
 <resources>
     <style name="Theme.Stellarium" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/stellarium_bg</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@color/stellarium_bg</item>
+        <item name="android:navigationBarColor">@color/stellarium_bg</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <!-- Android 15 forces edge-to-edge for targetSdk 35. Keep the normal
+             system-bar insets so the navigation bar never covers the tab bar. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 </resources>

@@ -196,6 +196,13 @@ impl App {
             }
             Some(ModalAction::Preset) => self.apply_heavy_preset(),
             Some(ModalAction::Uninstall) => self.uninstall_current_app(),
+            Some(ModalAction::UninstallSelf) => {
+                if host::uninstall_self() {
+                    self.toast("Removing Stellarium and the AZenith module…", "trash");
+                } else {
+                    self.toast("Root access is required to uninstall", "lock");
+                }
+            }
             Some(ModalAction::ClearCache) => {
                 let freed = self.cache.clone();
                 if host::clear_cache() {
@@ -508,19 +515,33 @@ impl App {
             return;
         };
         let name = app.name.clone();
-        let mut options = ModalOptions::new(&format!("Uninstall {name}?"));
+        let mut options = ModalOptions::new(&format!("Remove {name} profile?"));
         options.body =
-            "This removes the app, its local data, and its Stellarium profile. It cannot be undone."
+            "This removes the saved tuning profile only. The app stays installed on your phone."
                 .into();
         options.icon = "i-trash".into();
         options.tone = "danger".into();
-        options.confirm_label = "Uninstall".into();
+        options.confirm_label = "Remove profile".into();
         options.list = vec![
             "Saved profile and tuned values".into(),
-            "App data on this device".into(),
-            "Home-screen shortcuts".into(),
+            "The app itself is not uninstalled".into(),
         ];
         options.action = Some(ModalAction::Uninstall);
+        self.open_modal(options);
+    }
+
+    pub fn confirm_uninstall_self(&mut self) {
+        let mut options = ModalOptions::new("Uninstall Stellarium?");
+        options.body = "This stops the AZenith daemons, clears their config, removes the Stellarium app, and marks the AZenith module for removal. It cannot be undone.".into();
+        options.icon = "i-trash".into();
+        options.tone = "danger".into();
+        options.confirm_label = "Uninstall all".into();
+        options.list = vec![
+            "Stellarium APK and its data".into(),
+            "AZenith daemon config and API state".into(),
+            "AZenith module removal on the next reboot".into(),
+        ];
+        options.action = Some(ModalAction::UninstallSelf);
         self.open_modal(options);
     }
 

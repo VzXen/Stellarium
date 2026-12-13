@@ -292,6 +292,24 @@ pub fn set_pref(key: &str, value: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// Keeps the ongoing AZenith card aligned with the daemon and active profile.
+pub fn update_status_notification(profile: u8, running: bool) -> bool {
+    call2(
+        "updateStatusNotification",
+        &JsValue::from_f64(profile as f64),
+        &JsValue::from_bool(running),
+    )
+    .and_then(|value| value.as_bool())
+    .unwrap_or(false)
+}
+
+/// Runs the module uninstall hook, which also removes this APK.
+pub fn uninstall_self() -> bool {
+    call0("uninstallSelf")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
 
 fn call3(name: &str, a: &JsValue, b: &JsValue, c: &JsValue) -> Option<JsValue> {
     let host = host()?;

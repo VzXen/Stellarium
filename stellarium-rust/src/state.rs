@@ -138,7 +138,7 @@ impl Default for Advanced {
             boost: true,
             core_isolation: false,
             swappiness: 60.0,
-            gpu_driver: "Turnip 24.1".into(),
+            gpu_driver: String::new(),
             adb: false,
             force_gpu: true,
         }
@@ -198,6 +198,11 @@ pub struct HostStatus {
     pub available_cpu: Vec<String>,
     pub available_io: Vec<String>,
     pub available_mali: Vec<String>,
+    pub gpu_vendor: String,
+    pub gpu_model: String,
+    pub hwui_vulkan: bool,
+    pub renderer_options: Vec<String>,
+    pub gpu_drivers: Vec<String>,
 }
 
 impl Default for HostStatus {
@@ -237,6 +242,11 @@ impl Default for HostStatus {
             available_cpu: Vec::new(),
             available_io: Vec::new(),
             available_mali: Vec::new(),
+            gpu_vendor: String::new(),
+            gpu_model: String::new(),
+            hwui_vulkan: false,
+            renderer_options: Vec::new(),
+            gpu_drivers: Vec::new(),
         }
     }
 }
@@ -384,6 +394,7 @@ pub enum ModalAction {
     DeviceCopy,
     Preset,
     Uninstall,
+    UninstallSelf,
     ClearCache,
     ResetTweaks,
     ResetAdvanced,

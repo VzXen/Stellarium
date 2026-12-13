@@ -35,13 +35,18 @@ fn opts(list: &[(&str, &str, &str)]) -> Vec<ChoiceOption> {
 }
 
 fn override_spec(title: &str, subtitle: &str, values: &[&str]) -> ChoiceSpec {
+    let owned: Vec<String> = values.iter().map(|value| value.to_string()).collect();
+    override_spec_values(title, subtitle, &owned)
+}
+
+fn override_spec_values(title: &str, subtitle: &str, values: &[String]) -> ChoiceSpec {
     let options = values
         .iter()
         .map(|value| {
             ChoiceOption::new(
                 value,
                 value,
-                if *value == "Default" {
+                if value == "Default" {
                     "Use the global preference"
                 } else {
                     "Applied only while this app is active"
@@ -55,6 +60,49 @@ fn override_spec(title: &str, subtitle: &str, values: &[&str]) -> ChoiceSpec {
         foot: "Default follows the global setting. On or Off applies only while this app is active."
             .into(),
         options,
+    }
+}
+
+/// The concrete renderers the daemon can select on this device.
+pub fn sanitize_renderer_value(choices: &[String], value: &str) -> String {
+    if choices.iter().any(|choice| choice == value) {
+        return value.to_string();
+    }
+    let wants_vulkan = matches!(
+        value,
+        "SkiaVK" | "SkiaVK (Threaded)" | "Vulkan" | "OpenGL ES" | "OpenGL ES (Threaded)"
+    );
+    if wants_vulkan && choices.iter().any(|choice| choice == "SkiaVK") {
+        "SkiaVK".to_string()
+    } else if choices.iter().any(|choice| choice == "SkiaGL") {
+        "SkiaGL".to_string()
+    } else if choices.iter().any(|choice| choice == "Default") {
+        "Default".to_string()
+    } else {
+        choices.first().cloned().unwrap_or_else(|| "Default".into())
+    }
+}
+
+fn renderer_sub(value: &str) -> &'static str {
+    match value {
+        "Default" => "Follow the system renderer",
+        "SkiaVK" => "Vulkan-backed Skia",
+        "SkiaGL" => "OpenGL-backed Skia",
+        _ => "Available on this device",
+    }
+}
+
+fn driver_sub(value: &str) -> &'static str {
+    if value.contains("Turnip") {
+        "Adreno Vulkan driver"
+    } else if value.contains("Mesa") {
+        "Open-source driver · experimental"
+    } else if value.contains("Mali") {
+        "Vendor Mali driver · most compatible"
+    } else if value.contains("Adreno") {
+        "Vendor Adreno driver · most compatible"
+    } else {
+        "Detected on this device"
     }
 }
 
@@ -303,20 +351,14 @@ impl App {
                 "Override the global panel refresh mode.",
                 &["Default", "60 Hz", "90 Hz", "120 Hz"],
             ),
-            "app_renderer" => override_spec(
-                "Render Engine",
-                "Select a graphics backend for this app.",
-                &[
-                    "Default",
-                    "SkiaVK",
-                    "SkiaVK (Threaded)",
-                    "SkiaGL",
-                    "SkiaGL (Threaded)",
-                    "OpenGL ES",
-                    "OpenGL ES (Threaded)",
-                    "Vulkan",
-                ],
-            ),
+            "app_renderer" => {
+                let values = self.renderer_options();
+                override_spec_values(
+                    "Render Engine",
+                    "Select a graphics backend for this app.",
+                    &values,
+                )
+            }
             "app_gpuCap" => {
                 let mut values: Vec<&str> = vec!["Default"];
                 values.extend(data::DEVICE_GPU_OPP.iter());
@@ -472,34 +514,20 @@ impl App {
                     .map(|value| ChoiceOption::new(value, value, "Mali GPU policy"))
                     .collect(),
             },
-            "renderEngine" => ChoiceSpec {
-                title: "Current Render Engine".into(),
-                subtitle: "Select a preferred Android composition backend.".into(),
-                foot: "Default allows the system to choose the most compatible renderer.".into(),
-                options: [
-                    "Default",
-                    "SkiaVK",
-                    "SkiaVK (Threaded)",
-                    "SkiaGL",
-                    "SkiaGL (Threaded)",
-                    "OpenGL ES",
-                    "OpenGL ES (Threaded)",
-                    "Vulkan",
-                ]
-                .iter()
-                .map(|value| {
-                    ChoiceOption::new(
-                        value,
-                        value,
-                        if *value == "Default" {
-                            "System managed · SkiaGL"
-                        } else {
-                            "Use when supported by the app"
-                        },
-                    )
-                })
-                .collect(),
-            },
+            "renderEngine" => {
+                let values = self.renderer_options();
+                ChoiceSpec {
+                    title: "Current Render Engine".into(),
+                    subtitle: "Select a preferred Android composition backend.".into(),
+                    foot: "Only renderers this device can actually switch to are listed. The daemon falls back to SkiaGL when Vulkan composition is disabled.".into(),
+                    options: values
+                        .iter()
+                        .map(|value| {
+                            ChoiceOption::new(value, value, renderer_sub(value))
+                        })
+                        .collect(),
+                }
+            }
             "haptics" => ChoiceSpec {
                 title: "Haptics".into(),
                 subtitle: "Strength of taps, toggles, and sliders.".into(),
@@ -520,16 +548,38 @@ impl App {
                     ("EEVDF", "EEVDF", "Latency-aware · newer kernel"),
                 ]),
             },
-            "gpuDriver" => ChoiceSpec {
-                title: "GPU driver".into(),
-                subtitle: "Vulkan driver used by supported apps.".into(),
-                foot: "Compatibility varies by app. Stock is the safest fallback.".into(),
-                options: opts(&[
-                    ("Turnip 24.1", "Turnip 24.1", "Recommended for emulators"),
-                    ("Mesa 24.2", "Mesa 24.2", "Newer · experimental"),
-                    ("Stock Adreno", "Stock Adreno", "Vendor driver · most compatible"),
-                ]),
-            },
+            "gpuDriver" => {
+                let values = if self.host.gpu_drivers.is_empty() {
+                    vec![
+                        "Turnip 24.1".to_string(),
+                        "Mesa 24.2".to_string(),
+                        "Stock Adreno".to_string(),
+                    ]
+                } else {
+                    self.host.gpu_drivers.clone()
+                };
+                ChoiceSpec {
+                    title: "GPU driver".into(),
+                    subtitle: if self.host.gpu_vendor.is_empty() {
+                        "Vulkan driver used by supported apps.".into()
+                    } else {
+                        format!(
+                            "{} · {}",
+                            self.host.gpu_vendor,
+                            if self.host.gpu_model.is_empty() {
+                                "detected driver"
+                            } else {
+                                self.host.gpu_model.as_str()
+                            }
+                        )
+                    },
+                    foot: "Only driver families that match this GPU are listed. Stock is the safest fallback.".into(),
+                    options: values
+                        .iter()
+                        .map(|value| ChoiceOption::new(value, value, driver_sub(value)))
+                        .collect(),
+                }
+            }
             "sort" => ChoiceSpec {
                 title: "Sort apps".into(),
                 subtitle: "Applies to the profile library only.".into(),
@@ -559,6 +609,38 @@ impl App {
                 .collect()
         } else {
             live.clone()
+        }
+    }
+
+    /// Renderer backends the daemon can really select on this device.
+    pub fn renderer_options(&self) -> Vec<String> {
+        if self.host.renderer_options.is_empty() {
+            return vec!["Default".to_string(), "SkiaGL".to_string()];
+        }
+        let mut values = self.host.renderer_options.clone();
+        if !values.iter().any(|value| value == "Default") {
+            values.insert(0, "Default".to_string());
+        }
+        values
+    }
+
+    /// Drops saved choices that this GPU/renderer stack cannot honour.
+    pub fn sanitize_hardware_choices(&mut self) {
+        if !self.host.gpu_drivers.is_empty()
+            && !self
+                .host
+                .gpu_drivers
+                .iter()
+                .any(|driver| driver == &self.advanced.gpu_driver)
+        {
+            self.advanced.gpu_driver = self.host.gpu_drivers[0].clone();
+            host::set_pref("ui.gpuDriver", &self.advanced.gpu_driver);
+        }
+        if !self.host.renderer_options.is_empty() {
+            self.parity.render_engine = sanitize_renderer_value(
+                &self.host.renderer_options,
+                &self.parity.render_engine,
+            );
         }
     }
 

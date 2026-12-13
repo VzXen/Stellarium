@@ -34,6 +34,7 @@ public final class StellariumApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        DaemonNotifications.createChannel(this);
         final Thread.UncaughtExceptionHandler previous =
                 Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {

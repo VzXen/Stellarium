@@ -1,4 +1,14 @@
 ## Stellarium App 5.7.1
+- The app library now enumerates launcher apps actually installed on the phone (with real labels, versions and categories) instead of showing the demo seed list
+- GPU driver choices are hardware-aware: Mali devices only see Stock Mali, while Adreno keeps Turnip/Mesa; saved choices from another GPU are corrected on load
+- Current Render Engine and per-app renderers now list only the backends the daemon can select on this device: Default, SkiaGL, and SkiaVK only when `ro.hwui.use_vulkan` is enabled
+- The Android back button now closes sheets, modals and search first, then walks detail screens back to their parent instead of finishing the activity
+- The status and navigation bars stay visible; Android 15 edge-to-edge enforcement is opted out so the tab bar is not covered
+- The Thermal profile quick-access card was removed; thermal handling stays external
+- Frequency offset now steps through 10, 20, … 100% and still follows a drag
+- Bypass charging now reads the daemon's `-bpl` table strictly, shows only nodes present on this kernel with their exact paths, and clears stale results
+- Added an ongoing status notification showing whether the AZenith daemon is running followed by Performance, Balanced or Eco mode
+- Settings now offers a real Uninstall Stellarium action that stops the daemons, removes the app and marks the AZenith module for removal; the per-app action is labelled profile removal
 - Home now tells the truth when the engine is unreachable: a Root access required / Daemon offline gate appears with Retry, Open KernelSU and Start daemon actions instead of leaving demo values on screen
 - Device cards, package name, version code, update date, SoC, kernel, display and root-manager version now come from the installed APK and module instead of static demo strings
 - FPSGO defaults now write `use_fpsgo` and `fpsged` back to the daemon, and the dead Preference Tweaks switch (no daemon key) was removed

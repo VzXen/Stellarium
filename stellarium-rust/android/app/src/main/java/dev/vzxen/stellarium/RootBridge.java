@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.hardware.display.DisplayManager;
@@ -27,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
@@ -101,6 +104,7 @@ public final class RootBridge {
     private volatile long rootCheckedAt;
     private String suBinary;
     private volatile String rootManagerCache;
+    private JSONObject gpuCache;
 
     /* Diagnostics run from a worker thread so a multi-minute compatibility
        check never blocks the WebView's JavaScript thread. The UI polls it. */
@@ -169,6 +173,7 @@ public final class RootBridge {
             root.put("root", hasRoot);
             root.put("config", config);
             root.put("applist", parseObject(hasRoot ? readFile(APPLIST_PATH) : ""));
+            root.put("installed", installedApps());
             root.put("status", hasRoot ? status() : new JSONObject());
             root.put("device", device());
             root.put("engine", engine(hasRoot));
@@ -299,6 +304,39 @@ public final class RootBridge {
         return Build.MANUFACTURER + " " + Build.MODEL;
     }
 
+    /** Keeps the ongoing AZenith card in sync with the live daemon state. */
+    @JavascriptInterface
+    public boolean updateStatusNotification(int profile, boolean running) {
+        DaemonNotifications.update(context, profile, running);
+        return true;
+    }
+
+    /**
+     * Removes Stellarium and marks the AZenith module for removal.
+     *
+     * <p>The packaged uninstall hook stops the daemons, clears their config and
+     * uninstalls the app. It runs detached so it survives this process being
+     * killed by the package uninstall.
+     */
+    @JavascriptInterface
+    public boolean uninstallSelf() {
+        if (!root()) {
+            return false;
+        }
+        String script = "/data/adb/modules/AZenith/uninstall.sh";
+        String command = "if [ -f " + q(script) + " ]; then "
+                + "nohup /system/bin/sh " + q(script) + " >/dev/null 2>&1 & "
+                + "else "
+                + "mkdir -p /data/adb/modules/AZenith; "
+                + ": > /data/adb/modules/AZenith/remove; "
+                + "am force-stop dev.vzxen.stellarium >/dev/null 2>&1; "
+                + "(pm uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1 &); "
+                + "fi";
+        // Do not wait for the script: it force-stops this process.
+        new Thread(() -> exec(command, 10), "stellarium-uninstall").start();
+        return true;
+    }
+
     /* ------------------------------------------------------------------ */
     /* Bypass charging diagnostics                                        */
     /* ------------------------------------------------------------------ */
@@ -344,17 +382,24 @@ public final class RootBridge {
             try {
                 String clean = stripAnsi(exec(SERVICE_BIN + " -bpl 2>&1", 120).out);
                 JSONArray nodes = new JSONArray();
+                java.util.Set<String> seen = new java.util.HashSet<>();
                 for (String line : clean.split("\n")) {
-                    if (!line.contains("FOUND") || line.contains("NOT FOUND")) {
+                    String[] parts = line.split("\\|");
+                    if (parts.length < 3) {
                         continue;
                     }
-                    String[] parts = line.split("\\|");
-                    if (parts.length < 2) {
+                    // Only rows the daemon marked as present on this kernel.
+                    if (!parts[1].trim().equalsIgnoreCase("[FOUND]")) {
+                        continue;
+                    }
+                    String name = parts[0].trim();
+                    String path = parts[2].trim();
+                    if (name.isEmpty() || !path.startsWith("/") || !seen.add(name)) {
                         continue;
                     }
                     JSONObject node = new JSONObject();
-                    node.put("name", parts[0].trim());
-                    node.put("path", parts.length > 2 ? parts[2].trim() : "");
+                    node.put("name", name);
+                    node.put("path", path);
                     nodes.put(node);
                 }
                 synchronized (diagLock) {
@@ -888,6 +933,7 @@ public final class RootBridge {
             device.put("kernel", System.getProperty("os.version", ""));
             device.put("soc", socName());
             device.put("rootManager", rootManager());
+            device.put("gpu", gpu());
             Activity current = activity.get();
             if (current != null) {
                 Display display = current.getWindowManager().getDefaultDisplay();
@@ -1105,6 +1151,219 @@ public final class RootBridge {
         }
         return versions;
     }
+
+    /** Every app with a launcher entry that is actually installed on the phone. */
+    private JSONArray installedApps() {
+        JSONArray out = new JSONArray();
+        try {
+            PackageManager manager = context.getPackageManager();
+            Intent launcher = new Intent(Intent.ACTION_MAIN);
+            launcher.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> resolved = manager.queryIntentActivities(launcher, 0);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            List<JSONObject> rows = new ArrayList<>();
+            String self = context.getPackageName();
+            for (ResolveInfo info : resolved) {
+                ActivityInfo activity = info.activityInfo;
+                if (activity == null) {
+                    continue;
+                }
+                String pkg = activity.packageName;
+                if (pkg == null || pkg.equals(self) || pkg.equals("zx.azenith")
+                        || !seen.add(pkg)) {
+                    continue;
+                }
+                ApplicationInfo app = activity.applicationInfo;
+                if (app == null) {
+                    continue;
+                }
+                // Pure system apps (Settings, launcher, phone) are not tuning
+                // targets and would bury the user's games under dozens of rows.
+                if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                        && (app.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) {
+                    continue;
+                }
+                JSONObject row = new JSONObject();
+                row.put("pkg", pkg);
+                row.put("label", app.loadLabel(manager).toString());
+                try {
+                    String version = manager.getPackageInfo(pkg, 0).versionName;
+                    if (version != null) {
+                        row.put("version", version);
+                    }
+                } catch (Exception ignored) {
+                }
+                String category = "tools";
+                String categoryLabel = "Tools";
+                if (app.category == ApplicationInfo.CATEGORY_GAME) {
+                    category = "game";
+                    categoryLabel = "Game";
+                } else if (app.category == ApplicationInfo.CATEGORY_AUDIO
+                        || app.category == ApplicationInfo.CATEGORY_VIDEO
+                        || app.category == ApplicationInfo.CATEGORY_IMAGE) {
+                    category = "media";
+                    categoryLabel = "Media";
+                }
+                row.put("category", category);
+                row.put("cat", categoryLabel);
+                row.put("system", (app.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                        && (app.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0);
+                rows.add(row);
+            }
+            Collections.sort(rows, new Comparator<JSONObject>() {
+                @Override
+                public int compare(JSONObject left, JSONObject right) {
+                    return left.optString("label").toLowerCase(Locale.US)
+                            .compareTo(right.optString("label").toLowerCase(Locale.US));
+                }
+            });
+            for (JSONObject row : rows) {
+                out.put(row);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    /**
+     * GPU family and renderer capabilities used to keep the UI honest.
+     *
+     * <p>The renderer list mirrors the daemon's {@code normalize_renderer}:
+     * SkiaVK only exists when {@code ro.hwui.use_vulkan} is enabled, otherwise
+     * every Vulkan request collapses to SkiaGL. Cached because telemetry is
+     * polled frequently.
+     */
+    private JSONObject gpu() {
+        if (gpuCache != null) {
+            return gpuCache;
+        }
+        JSONObject gpu = new JSONObject();
+        try {
+            String egl = readProp("ro.hardware.egl").toLowerCase(Locale.US);
+            String hardware = Build.HARDWARE == null
+                    ? ""
+                    : Build.HARDWARE.toLowerCase(Locale.US);
+            String soc = socName().toLowerCase(Locale.US);
+            boolean maliNode = new File("/sys/class/misc/mali0").exists()
+                    || new File("/sys/class/misc/mali0/device").exists();
+            boolean kgslNode = new File("/sys/class/kgsl/kgsl-3d0").exists();
+
+            String vendor;
+            if (egl.contains("mali") || maliNode
+                    || hardware.startsWith("mt") || soc.startsWith("mt")) {
+                vendor = "Mali";
+            } else if (egl.contains("adreno") || kgslNode
+                    || hardware.startsWith("qcom") || soc.contains("snapdragon")) {
+                vendor = "Adreno";
+            } else {
+                vendor = "Unknown";
+            }
+
+            boolean vulkan = truthy(readProp("ro.hwui.use_vulkan"));
+            JSONArray renderers = new JSONArray();
+            renderers.put("Default");
+            if (vulkan) {
+                renderers.put("SkiaVK");
+            }
+            renderers.put("SkiaGL");
+
+            JSONArray drivers = new JSONArray();
+            if ("Mali".equals(vendor)) {
+                drivers.put("Stock Mali");
+            } else if ("Adreno".equals(vendor)) {
+                drivers.put("Turnip 24.1");
+                drivers.put("Mesa 24.2");
+                drivers.put("Stock Adreno");
+            } else {
+                drivers.put("System driver");
+            }
+
+            String model = "";
+            for (String path : new String[]{
+                    "/sys/class/misc/mali0/device/gpuinfo",
+                    "/sys/kernel/gpu/gpu_model",
+                    "/sys/class/kgsl/kgsl-3d0/gpu_model"
+            }) {
+                model = firstLine(readTextFile(new File(path)));
+                if (!model.isEmpty()) {
+                    break;
+                }
+            }
+            if (model.isEmpty()) {
+                model = "Mali".equals(vendor) ? "Mali GPU"
+                        : "Adreno".equals(vendor) ? "Adreno GPU" : socName();
+            }
+
+            gpu.put("vendor", vendor);
+            gpu.put("model", model);
+            gpu.put("vulkan", vulkan);
+            gpu.put("renderers", renderers);
+            gpu.put("drivers", drivers);
+        } catch (Exception ignored) {
+        }
+        gpuCache = gpu;
+        return gpu;
+    }
+
+    private static boolean truthy(String value) {
+        String raw = value == null ? "" : value.trim().toLowerCase(Locale.US);
+        return raw.equals("1") || raw.equals("true") || raw.equals("on")
+                || raw.equals("yes");
+    }
+
+    private static String firstLine(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        for (String line : raw.split("\n")) {
+            String value = line.trim();
+            if (!value.isEmpty()) {
+                return value;
+            }
+        }
+        return "";
+    }
+
+    /** Reads a world-readable proc/sysfs node without waking the root shell. */
+    private static String readTextFile(File file) {
+        if (file == null || !file.isFile() || !file.canRead()) {
+            return "";
+        }
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[2048];
+            int read;
+            while ((read = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, read);
+                if (buffer.size() > 8192) {
+                    break;
+                }
+            }
+            return text(buffer).trim();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** Reads a system property without requiring root. */
+    private static String readProp(String key) {
+        try {
+            Process process = new ProcessBuilder("getprop", key).start();
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            try (InputStream input = process.getInputStream()) {
+                byte[] chunk = new byte[512];
+                int read;
+                while ((read = input.read(chunk)) != -1) {
+                    buffer.write(chunk, 0, read);
+                }
+            }
+            process.waitFor();
+            return text(buffer).trim();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
 
     private static int profileNumber(String raw) {
         if (raw == null) {
