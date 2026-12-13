@@ -432,9 +432,14 @@ impl App {
 
     pub fn render_bypass_nodes(&self) {
         if self.parity.bypass_nodes.is_empty() {
+            let label = if self.parity.bypass_nodes_scanned {
+                "No charge node detected"
+            } else {
+                "Run a node scan first"
+            };
             dom::set_html(
                 "#bypassNodeSelect",
-                r#"<option value="">No charge node detected</option>"#,
+                &format!(r#"<option value="">{label}</option>"#),
             );
             return;
         }

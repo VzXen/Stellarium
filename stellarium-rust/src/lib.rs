@@ -1706,6 +1706,9 @@ impl App {
                 })
                 .collect();
             let definitive = done && mode == "nodes";
+            if definitive {
+                self.parity.bypass_nodes_scanned = true;
+            }
             if !nodes.is_empty() || definitive {
                 self.parity.bypass_nodes = nodes;
                 self.render_bypass_nodes();

@@ -282,6 +282,7 @@ pub struct Parity {
     pub bypass_node: String,
     pub bypass_running: bool,
     pub bypass_done: bool,
+    pub bypass_nodes_scanned: bool,
     pub bypass_message: String,
     pub bypass_nodes: Vec<(String, String)>,
 }
@@ -312,6 +313,7 @@ impl Default for Parity {
             bypass_node: String::new(),
             bypass_running: false,
             bypass_done: false,
+            bypass_nodes_scanned: false,
             bypass_message: String::new(),
             bypass_nodes: Vec::new(),
         }
