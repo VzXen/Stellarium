@@ -38,10 +38,6 @@ q sys.azenith-service
 q sys.azenith-appmonitoring
 q sys.azenith-fpsclient
 
-am force-stop dev.vzxen.stellarium >/dev/null 2>&1
-pm uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1 &
-cmd package uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1 &
-
 for dir in "/data/adb/ap/bin" "/data/adb/ksu/bin"; do
     [ -d "$dir/zx" ] && rm -rf "$dir/zx"
 done
@@ -49,3 +45,8 @@ done
 for dir in "/data/adb/ap/bin" "/data/adb/ksu/bin"; do
     [ -d "$dir" ] && find "$dir" -name "sys.azenith-*" -exec rm -f {} +
 done
+
+# Remove the app last: pm uninstall stops the package and can tear down this
+# shell with it, so every cleanup step above must already be finished.
+pm uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1
+cmd package uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1

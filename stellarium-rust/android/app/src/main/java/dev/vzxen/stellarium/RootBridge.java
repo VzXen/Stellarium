@@ -329,8 +329,7 @@ public final class RootBridge {
                 + "else "
                 + "mkdir -p /data/adb/modules/AZenith; "
                 + ": > /data/adb/modules/AZenith/remove; "
-                + "am force-stop dev.vzxen.stellarium >/dev/null 2>&1; "
-                + "(pm uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1 &); "
+                + "pm uninstall --user 0 dev.vzxen.stellarium >/dev/null 2>&1; "
                 + "fi";
         // Do not wait for the script: it force-stops this process.
         new Thread(() -> exec(command, 10), "stellarium-uninstall").start();
