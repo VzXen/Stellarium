@@ -5,7 +5,8 @@
 - Resetting governor or preference tweaks now writes the defaults back to config.json and applies the active profile instead of only redrawing the UI
 - Frequency offset now applies immediately through `applyfreqbalance` and the screen states that it takes effect in Balanced and Eco
 - The Home update card now opens the GitHub Actions build history instead of offering a fake 5.7.2 install, and the cache figure is read from the real app cache directory
-- FPSGO status rows now reflect the live toggle and profile instead of showing fixed "Active / +8 fps / Balanced" demo values
+- FPSGO status now reads `/sys/kernel/fpsgo/common/force_onoff` instead of inferring the node state from the switch, and the old fixed "Active / +8 fps / Balanced" rows are gone
+- The per-app resolution preview now uses the real panel size reported by Android instead of assuming the demo 1080 × 2460 display, and the Home root card says "Not granted" until KernelSU actually allows the app
 - Settings and the profile sheet now use the real device name, SoC, root manager and build version, and the device-report copy is built from live values
 - Flashing the module now removes the retired AZenith manager (`zx.azenith`), which was also labelled "Stellarium" and could open the old Compose UI from a second, identical launcher icon
 - Added the native Get Started tour as a four-step first-run flow (welcome, root probe, basic toggles, summary) that only appears in the Android shell until it is finished, and can be replayed from About > Setup

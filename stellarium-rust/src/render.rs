@@ -181,6 +181,28 @@ impl App {
         self.sync_switches();
     }
 
+    /// Per-app resolution copy built from the real panel size reported by the
+    /// Android shell, instead of assuming the demo device's 1080 × 2460 panel.
+    pub(crate) fn res_help(&self, res: f64) -> String {
+        let width = self.host.width;
+        let height = self.host.height;
+        if res >= 99.5 {
+            if width > 0 && height > 0 {
+                format!("Native {width} × {height}")
+            } else {
+                "Native resolution".to_string()
+            }
+        } else if width > 0 && height > 0 {
+            format!(
+                "Renders at {} × {}",
+                (f64::from(width) * res / 100.0).round(),
+                (f64::from(height) * res / 100.0).round()
+            )
+        } else {
+            format!("Renders at {res:.0}% of the panel")
+        }
+    }
+
     pub fn populate_app(&self) {
         let Some(app) = self.current_app() else {
             return;
@@ -201,18 +223,8 @@ impl App {
         dom::set_input_value("#fpsSlider", &app.fps.to_string());
         dom::set_text("#resValue", &format!("{}%", app.res));
         dom::set_text("#fpsValue", &format!("{} fps", app.fps));
-        dom::set_text(
-            "#resHelp",
-            &if app.res == 100.0 {
-                "Native 1080p".to_string()
-            } else {
-                format!(
-                    "Renders at {} × {}",
-                    (1080.0 * app.res / 100.0).round(),
-                    (2460.0 * app.res / 100.0).round()
-                )
-            },
-        );
+        let help = self.res_help(app.res);
+        dom::set_text("#resHelp", &help);
         dom::paint_range_sel("#resSlider");
         dom::paint_range_sel("#fpsSlider");
 
@@ -466,44 +478,42 @@ impl App {
     }
 
     pub fn render_parity_summaries(&self) {
-        dom::set_text(
-            "#fpsgoSummary",
-            if self
-                .parity
-                .toggles
-                .get("fpsgoEnabled")
-                .copied()
-                .unwrap_or(false)
-            {
-                "Performance only"
-            } else {
-                "Off"
-            },
-        );
         let fpsgo_on = self
             .parity
             .toggles
             .get("fpsgoEnabled")
             .copied()
             .unwrap_or(false);
+        dom::set_text(
+            "#fpsgoSummary",
+            if !self.host.connected {
+                "Unknown"
+            } else if fpsgo_on {
+                "Enabled"
+            } else {
+                "Off"
+            },
+        );
         let ged_on = self
             .parity
             .toggles
             .get("fpsgoGed")
             .copied()
             .unwrap_or(false);
+        let fpsgo_node = self.host.fpsgo_node;
         if let Some(chip) = dom::by_id("fpsgoStateChip") {
             dom::remove_class(&chip, "chip-green");
             dom::remove_class(&chip, "chip-outline");
             dom::remove_class(&chip, "chip-dim");
             let (label, class) = if !self.host.connected {
                 ("Unknown", "chip-dim")
-            } else if !fpsgo_on {
-                ("Off", "chip-dim")
-            } else if self.host.profile == 1 {
+            } else if fpsgo_node > 0 {
                 ("Active", "chip-green")
+            } else if fpsgo_node == 0 {
+                ("Off", "chip-dim")
             } else {
-                ("Waiting for Performance", "chip-outline")
+                // No readable force_onoff node; do not claim a state.
+                ("Unavailable", "chip-dim")
             };
             dom::add_class(&chip, class);
             dom::set_text_el(&chip, label);

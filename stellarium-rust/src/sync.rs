@@ -74,6 +74,8 @@ impl App {
             let width = number(device.get("width")).unwrap_or(0.0) as i32;
             let height = number(device.get("height")).unwrap_or(0.0) as i32;
             if width > 0 && height > 0 {
+                self.host.width = width;
+                self.host.height = height;
                 self.host.display = format!("{width} × {height}");
             }
             if let Some(refresh) = number(device.get("refresh")) {
@@ -120,6 +122,9 @@ impl App {
                 .map(|value| value as u64)
                 .unwrap_or(0);
             self.host.fps = number(status.get("fps")).unwrap_or(0.0);
+            self.host.fpsgo_node = number(status.get("fpsgoNode"))
+                .map(|value| value as i32)
+                .unwrap_or(-1);
             if let Some(refresh) = number(status.get("refresh")) {
                 let refresh = refresh as u32;
                 if refresh > 0 {
@@ -692,15 +697,26 @@ impl App {
                 host.root_manager.as_str()
             },
         );
-        dom::set_text(
-            "#homeRootManager",
-            if host.root_manager.is_empty() {
-                "Unknown"
+        let manager = host.root_manager.trim();
+        if host.root {
+            dom::set_text(
+                "#homeRootManager",
+                if manager.is_empty() || manager.eq_ignore_ascii_case("unknown") {
+                    "Root granted"
+                } else {
+                    manager
+                },
+            );
+            dom::set_text("#homeRootSub", &format!("Android {}", host.android));
+        } else {
+            dom::set_text("#homeRootManager", "Not granted");
+            let sub = if manager.is_empty() || manager.eq_ignore_ascii_case("unknown") {
+                format!("Android {}", host.android)
             } else {
-                host.root_manager.as_str()
-            },
-        );
-        dom::set_text("#homeRootSub", &format!("Android {}", host.android));
+                format!("{manager} · Android {}", host.android)
+            };
+            dom::set_text("#homeRootSub", &sub);
+        }
         if !host.model.is_empty() {
             dom::set_text("#homeDeviceName", &host.model);
         }

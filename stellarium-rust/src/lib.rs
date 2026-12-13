@@ -537,24 +537,13 @@ impl App {
             "appSearch" => self.render_apps(),
             "globalSearch" => self.render_search(),
             "resSlider" => {
+                let res = input.value().parse().unwrap_or(100.0);
                 if let Some(app) = self.current_app_mut() {
-                    app.res = input.value().parse().unwrap_or(100.0);
-                    let res = app.res;
-                    dom::set_text("#resValue", &format!("{res}%"));
-                    dom::set_text(
-                        "#resHelp",
-                        if res == 100.0 {
-                            "Native 1080p".to_string()
-                        } else {
-                            format!(
-                                "Renders at {} × {}",
-                                (1080.0 * res / 100.0).round(),
-                                (2460.0 * res / 100.0).round()
-                            )
-                        }
-                        .as_str(),
-                    );
+                    app.res = res;
                 }
+                dom::set_text("#resValue", &format!("{res}%"));
+                let help = self.res_help(res);
+                dom::set_text("#resHelp", &help);
                 dom::paint_range(input);
             }
             "fpsSlider" => {
@@ -1382,6 +1371,12 @@ impl App {
                     }
                     self.sync_switches();
                     if key == "fpsgoEnabled" || key == "fpsgoGed" {
+                        if key == "fpsgoEnabled" && self.host.connected {
+                            // The daemon writes force_onoff synchronously; read
+                            // it back so the status chip reflects the node, not
+                            // the switch we just flipped.
+                            self.refresh_host(false);
+                        }
                         self.render_parity_summaries();
                     }
                     if key == "gameSpaceShortcut" {

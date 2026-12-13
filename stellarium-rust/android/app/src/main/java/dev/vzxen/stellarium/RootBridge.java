@@ -799,6 +799,7 @@ public final class RootBridge {
                 "echo @load; cat /proc/loadavg 2>/dev/null; " +
                 "echo @refresh; settings get system peak_refresh_rate 2>/dev/null; " +
                 "echo @running; /system/bin/toybox pidof sys.azenith-service 2>/dev/null; " +
+                "echo @fpsgo; cat /sys/kernel/fpsgo/common/force_onoff 2>/dev/null; " +
                 "echo @state; getprop sys.azenith.state 2>/dev/null; " +
                 "echo @service; getprop sys.azenith.service 2>/dev/null; " +
                 "echo @meminfo; cat /proc/meminfo 2>/dev/null";
@@ -850,6 +851,7 @@ public final class RootBridge {
             status.put("service", notBlank(running) || notBlank(service)
                     || (state != null && state.trim().equalsIgnoreCase("running")));
             status.put("state", state == null ? "" : state.trim());
+            status.put("fpsgoNode", (int) number(field(raw, "@fpsgo"), -1));
             if (notBlank(running)) {
                 status.put("pid", running.trim().split("\\s+")[0]);
             }
