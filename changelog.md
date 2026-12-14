@@ -19,7 +19,7 @@
 - Added Game Launch Boost: for a configurable 10–60 seconds after a game starts, Sustained Gaming and GPU-cap ceilings are lifted so assets and shaders load faster; the normal caps return automatically. A separate Launch Memory &amp; I/O Boost compacts memory and raises the storage read-ahead queue once at session start, then restores the normal game I/O preset. Both are Auto Mode only and are configured in Preferences
 - Launch Boost and Memory &amp; I/O Boost can now be overridden per game (on, off, or follow the global default), including a per-game duration; the same rows are available in GameSpace and the classic per-app settings
 - Launch Boost now reads the SoC temperature first: it is skipped when the SoC is already at the guard limit and shortened to 10 seconds when there is little headroom, so the boost does not fight ThermalCore
-- Eco/Balanced switching from Battery Saver is debounced for 10 seconds, fixing the profile flapping that occurred right around the 15% battery mark
+- Eco/Balanced switching from Battery Saver is debounced for 1 second (down from 10) and the daemon wakes exactly when the debounce expires, fixing the profile flapping that occurred right around the 15% battery mark without the long delay
 - The guard and boost keys now accept their legacy `persist.sys.azenithconf.*` properties, so old configs and automation scripts keep working
 - Added a Game Session Summary notification: when a game closes, AZenith reports the session duration, average FPS, 1% low, peak SoC temperature, battery delta and how long the launch boost was active. It samples in memory only and can be turned off in Preferences
 - Completed sessions are also kept in a rolling history (last 50, at least 10 seconds each). Expand the Game Space home wall to see the Recent sessions card with the same stats and a clear action
@@ -35,6 +35,14 @@
 - The Game Space module card shows the daemon PID when the root bridge reports one; the wallpaper panel reuses the banner photo when set and falls back to the MoonShot artwork
 - The manager's Game Space Appearance resets now use the same RestartAlt icon as General and Audio
 - Telegram delivery now sends only the flashable module ZIP; the standalone APK upload was removed because the ZIP already installs the same build
+- Governor Settings moved from Settings to Tweaks as a dedicated card while the old Quick access tiles were removed; the CPU governor, I/O scheduler and GPU governor arrows on that screen now follow the text colour, and the Haptic Feedback toggle was removed from Settings
+- Bypass Charging now picks its node from a modern card list instead of a dropdown, remembers the selection for Apply/Test, and shows an empty state before the first scan
+- Adaptive Android app icons are rendered full-bleed and clipped to the shared squircle, and search results and Game Space logos use the same icon treatment
+- The Stellarium brand is visible again in the app-mode top bar and stays on the mobile Game Space top bar
+- About lists Vzxen as Fork maintainer with the original AZenith maintainers (Zexshia) below, wired to the real GitHub, X and Telegram destinations
+- Example 1 and Example 2 were removed from the app library and shipped applists; com.example.* packages are ignored on the phone
+- Battery Saver keeps the status card in step: the Eco/Balanced debounce is cut to 1 second with an exact debounce wake-up, system Battery Saver broadcasts and app resume sync the card, and toggling Saver in Tweaks flips the profile and notification immediately while the next poll reconciles
+- Banner gradient opacity now scales the hero, banner preview and Banner Studio scrims from fully clear (0%) to full strength (100%)
 
 
 ## Stellarium 5.7.0

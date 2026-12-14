@@ -540,7 +540,7 @@ impl App {
                 let Some(pkg) = row.get("pkg").and_then(Value::as_str) else {
                     continue;
                 };
-                if !pkg.contains('.') {
+                if !pkg.contains('.') || is_example_package(pkg) {
                     continue;
                 }
                 let name = row
@@ -593,7 +593,7 @@ impl App {
         // missing, so the daemon config stays visible after an uninstall.
         if let Some(applist) = applist {
             for (pkg, value) in applist {
-                if !pkg.contains('.') {
+                if !pkg.contains('.') || is_example_package(pkg) {
                     continue;
                 }
                 let config = value.as_object();
@@ -633,7 +633,8 @@ impl App {
         // On a real phone, hide anything that is neither installed nor
         // configured instead of showing the demo library.
         if installed.is_some() {
-            self.apps.retain(|app| seen.contains(&app.pkg));
+            self.apps
+                .retain(|app| seen.contains(&app.pkg) && !is_example_package(&app.pkg));
             // Launcher icons come from PackageManager through the bridge. The
             // bridge caches each PNG, so later full refreshes are cheap.
             if host::present() {
@@ -1243,6 +1244,12 @@ fn bool_value(raw: &str) -> Option<bool> {
         "false" | "0" | "off" | "no" | "disabled" => Some(false),
         _ => None,
     }
+}
+
+/// Sample entries shipped with the AZenith applist (`com.example.example1`…)
+/// are placeholders, not real launcher apps, so they never enter the library.
+fn is_example_package(pkg: &str) -> bool {
+    pkg.starts_with("com.example.")
 }
 
 fn prettify_package(pkg: &str) -> String {

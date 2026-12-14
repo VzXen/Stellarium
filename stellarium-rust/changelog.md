@@ -31,3 +31,11 @@
 - Personalization now offers two real color engines: Material You derives Noph tonal roles from the accent palette and intensity, while Material Expressive keeps the original flat Stellarium palette
 - Navigation can be tuned with an 80-140% size slider, selected/always/never labels, and a floating or docked bar that grows with the chosen size instead of clipping its icons
 - Banner Studio's dim and blur controls now do what they say: dim drives a two-axis scrim over the photo, and disabling blur removes the backdrop filter from cards, sheets and the tab bar
+- Governor Settings moved from Settings to Tweaks as its own card while the old Quick access tiles were removed; the CPU governor, I/O scheduler and GPU governor arrows now use the text colour, and the Haptic Feedback toggle is gone from Settings
+- Banner gradient opacity now scales the hero, banner preview and Banner Studio scrims, from fully clear at 0% to full strength at 100%
+- Bypass Charging picks its node from a modern card list instead of a dropdown, remembers the picked node for Apply/Test, and shows an empty state until the first scan
+- Adaptive Android app icons are drawn full-bleed and clipped to the same squircle as the built-in icons, including search results and Game Space logos
+- The Stellarium wordmark is back in the app-mode top bar and stays visible on the mobile Game Space top bar
+- About now credits Vzxen as Fork maintainer with the original AZenith maintainers (Zexshia) underneath and working GitHub, X and Telegram links
+- Example 1 and Example 2 were removed from the app library and both shipped applists; com.example.* packages are filtered out on the phone too
+- Battery Saver now updates the status card right away: the Eco/Balanced debounce is cut from 10 seconds to 1 with an exact wake-up, system Battery Saver broadcasts and app resume sync the card, and toggling Saver in Tweaks flips the profile and notification immediately while the next poll reconciles

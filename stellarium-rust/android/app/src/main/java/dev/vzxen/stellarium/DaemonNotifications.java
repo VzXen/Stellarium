@@ -7,8 +7,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.PowerManager;
 
 /**
  * Ongoing AZenith status card: daemon state first, active profile second.
@@ -21,10 +23,80 @@ import android.os.Build;
 final class DaemonNotifications {
     static final String CHANNEL_ID = "stellarium_daemon_status";
     private static final int NOTIFICATION_ID = 0x2847;
+    private static final String PREFS = "stellarium_status_card";
+    private static final String KEY_PROFILE = "profile";
+    private static final String KEY_RUNNING = "running";
     private static String lastTitle = "";
     private static String lastText = "";
+    // Last posted state, remembered across process restarts so a broadcast can
+    // flip only the mode while keeping the daemon online/offline state intact.
+    private static boolean stateLoaded = false;
+    private static boolean stateKnown = false;
+    private static int lastProfile = 2;
+    private static boolean lastRunning = false;
 
     private DaemonNotifications() {
+    }
+
+    private static synchronized void loadState(Context context) {
+        if (stateLoaded) {
+            return;
+        }
+        stateLoaded = true;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            stateKnown = prefs.contains(KEY_RUNNING);
+            int profile = prefs.getInt(KEY_PROFILE, 2);
+            if (profile >= 1 && profile <= 3) {
+                lastProfile = profile;
+            }
+            lastRunning = prefs.getBoolean(KEY_RUNNING, false);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static synchronized void remember(Context context, int profile, boolean running) {
+        loadState(context);
+        stateKnown = true;
+        lastProfile = profile;
+        lastRunning = running;
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt(KEY_PROFILE, profile)
+                    .putBoolean(KEY_RUNNING, running)
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Mirrors a Battery Saver flip right away: Eco while the saver is on and
+     * Balanced when it turns off, without waiting for the daemon broadcast.
+     */
+    static synchronized void applyPowerSave(Context context, boolean enabled) {
+        Context app = context.getApplicationContext();
+        loadState(app);
+        // Never invent a status card before the app has posted a real state.
+        if (!stateKnown) {
+            return;
+        }
+        if (enabled) {
+            if (lastProfile != 1) {
+                update(app, 3, lastRunning);
+            }
+        } else if (lastProfile == 3) {
+            update(app, 2, lastRunning);
+        }
+    }
+
+    /** Reads the system Battery Saver flag and syncs the status card to it. */
+    static synchronized void syncPowerSaveMode(Context context) {
+        Context app = context.getApplicationContext();
+        PowerManager power = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
+        if (power != null) {
+            applyPowerSave(app, power.isPowerSaveMode());
+        }
     }
 
     static void createChannel(Context context) {
@@ -46,10 +118,13 @@ final class DaemonNotifications {
     }
 
     static synchronized void update(Context context, int profile, boolean running) {
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        Context app = context.getApplicationContext();
+        remember(app, profile, running);
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
         if (manager == null) {
             return;
         }
+        context = app;
         if (Build.VERSION.SDK_INT >= 33
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {

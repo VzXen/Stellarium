@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
 import android.media.MediaScannerConnection;
@@ -342,8 +343,25 @@ public final class RootBridge {
             int size = 128;
             Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
-            drawable.setBounds(0, 0, size, size);
-            drawable.draw(canvas);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && drawable instanceof AdaptiveIconDrawable) {
+                // Draw the adaptive layers full-bleed instead of letting the
+                // system mask them, so the CSS squircle is the only silhouette.
+                AdaptiveIconDrawable adaptive = (AdaptiveIconDrawable) drawable;
+                Drawable background = adaptive.getBackground();
+                if (background != null) {
+                    background.setBounds(0, 0, size, size);
+                    background.draw(canvas);
+                }
+                Drawable foreground = adaptive.getForeground();
+                if (foreground != null) {
+                    foreground.setBounds(0, 0, size, size);
+                    foreground.draw(canvas);
+                }
+            } else {
+                drawable.setBounds(0, 0, size, size);
+                drawable.draw(canvas);
+            }
             ByteArrayOutputStream png = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, png);
             bitmap.recycle();
@@ -606,7 +624,13 @@ public final class RootBridge {
         if (!root()) {
             return false;
         }
-        return exec("settings put global low_power " + (enabled ? "1" : "0"), 20).code == 0;
+        boolean ok = exec("settings put global low_power " + (enabled ? "1" : "0"), 20).code == 0;
+        if (ok) {
+            // Update the Eco/Balanced card immediately instead of waiting for
+            // the daemon broadcast or the next WebView telemetry poll.
+            DaemonNotifications.applyPowerSave(context, enabled);
+        }
+        return ok;
     }
 
     /** Write a diagnostics archive to Download and return its path. */

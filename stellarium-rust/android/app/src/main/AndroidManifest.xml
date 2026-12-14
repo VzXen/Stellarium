@@ -111,6 +111,9 @@
             <intent-filter>
                 <action android:name="zx.azenith.ACTION_MANAGE" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.os.action.POWER_SAVE_MODE_CHANGED" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

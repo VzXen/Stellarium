@@ -727,42 +727,17 @@
                 <span>These settings apply to all enabled apps by default. Configure per-app overrides inside each app.</span>
               </div>
 
-              <div class="section-head"><h2>Quick access</h2></div>
-              <div class="quick-grid">
-                <button class="quick-card" data-choice="cpu">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-cpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">CPU governor</span>
-                    <span class="quick-value" data-tweak-value="cpu">Schedutil</span>
-                    <span class="quick-sub" data-tweak-sub="cpu">Balanced · 8 cores</span>
-                  </span>
-                </button>
-                <button class="quick-card" data-choice="gpu">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-gpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">GPU governor</span>
-                    <span class="quick-value" data-tweak-value="gpu">Mali</span>
-                    <span class="quick-sub" data-tweak-sub="gpu">simple_ondemand · 1.0 GHz</span>
-                  </span>
-                </button>
-                <button class="quick-card" data-choice="io">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-drive"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">I/O scheduler</span>
-                    <span class="quick-value" data-tweak-value="io">Kyber</span>
-                    <span class="quick-sub" data-tweak-sub="io">Low-latency queueing</span>
-                  </span>
-                </button>
-              </div>
-
-              <button class="row governor-row" data-nav="governor">
-                <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
-                <span class="row-main">
-                  <span class="row-title">Governor Settings</span>
-                  <span class="row-sub">Configure CPU, GPU and I/O policies</span>
+              <div class="section-head"><h2>Tuning</h2><span class="section-note">Live</span></div>
+              <button class="governor-card" data-nav="governor">
+                <span class="governor-glow" aria-hidden="true"></span>
+                <span class="governor-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                <span class="governor-copy">
+                  <span class="governor-kicker">Tuning</span>
+                  <strong>Governor Settings</strong>
+                  <small>CPU, I/O and Mali policies for each profile</small>
+                  <span class="governor-chips"><span>3 profiles</span><span>Frequency offset</span></span>
                 </span>
-                <span class="row-value">Full</span>
-                <svg class="chev"><use href="#i-chevron-right"/></svg>
+                <span class="governor-go"><svg class="i"><use href="#i-chevron-right"/></svg></span>
               </button>
 
               <div class="section-head"><h2>Performance</h2></div>
@@ -998,19 +973,6 @@
                 <div class="settings-meta-cell"><span>Channel</span><b>MoonShot Beta</b></div>
               </div>
 
-              <div class="section-head"><h2>Performance</h2><span class="section-note">Live</span></div>
-              <button class="governor-card" data-nav="governor">
-                <span class="governor-glow" aria-hidden="true"></span>
-                <span class="governor-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
-                <span class="governor-copy">
-                  <span class="governor-kicker">Tuning</span>
-                  <strong>Governor Settings</strong>
-                  <small>CPU, I/O and Mali policies for each profile</small>
-                  <span class="governor-chips"><span>3 profiles</span><span>Frequency offset</span></span>
-                </span>
-                <span class="governor-go"><svg class="i"><use href="#i-chevron-right"/></svg></span>
-              </button>
-
               <div class="section-head"><h2>Profile</h2></div>
               <div class="group">
                 <button class="row" data-action="edit-name">
@@ -1057,15 +1019,6 @@
 
               <div class="section-head"><h2>Features</h2></div>
               <div class="group">
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Haptic Feedback</div>
-                  </div>
-                  <button class="switch" data-toggle="hapticFeedback" role="switch" aria-checked="true" aria-label="Toggle haptic feedback">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
                 <div class="row">
                   <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
                   <div class="row-main">
@@ -1610,12 +1563,11 @@
                     <svg class="i"><use href="#i-search"/></svg>Scan
                   </button>
                 </div>
-                <div class="node-select">
-                  <svg class="i node-select-icon"><use href="#i-database"/></svg>
-                  <select id="bypassNodeSelect" aria-label="Charge node">
-                    <option value="">Run a node scan first</option>
-                  </select>
-                  <svg class="i node-select-chev"><use href="#i-chevron-down"/></svg>
+                <div class="node-list" id="bypassNodeList" role="listbox" aria-label="Charge node">
+                  <div class="node-empty">
+                    <svg class="i"><use href="#i-database"/></svg>
+                    <span>Run a node scan to list charge nodes.</span>
+                  </div>
                 </div>
                 <p class="node-hint">Candidates come from <code>sys.azenith-service -bpl</code>. Plug in a charger before testing.</p>
                 <div class="node-actions">
@@ -2948,15 +2900,28 @@
                 </button>
               </div>
 
-              <div class="section-head"><h2>Maintainer</h2></div>
+              <div class="section-head"><h2>Fork maintainer</h2></div>
               <section class="maint-card">
                 <span class="avatar sm"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
                 <div class="maint-main">
-                  <div class="maint-name">Rina Aoyama</div>
-                  <div class="maint-role">Design &amp; front-end</div>
+                  <div class="maint-name">Vzxen</div>
+                  <div class="maint-role">Stellarium fork · UI &amp; Android shell</div>
                 </div>
                 <div class="socials">
-                  <button class="social-btn" data-action="social" data-social="GitHub" aria-label="GitHub"><svg class="i"><use href="#i-github"/></svg></button>
+                  <button class="social-btn" data-action="social" data-social="ForkGitHub" aria-label="Stellarium fork on GitHub"><svg class="i"><use href="#i-github"/></svg></button>
+                </div>
+              </section>
+
+              <div class="section-head"><h2>Original maintainer</h2></div>
+              <section class="maint-card">
+                <span class="avatar sm"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+                <div class="maint-main">
+                  <div class="maint-name">Zexshia</div>
+                  <div class="maint-role">@Liliya2727 · AZenith</div>
+                </div>
+                <div class="socials">
+                  <button class="social-btn" data-action="social" data-social="OriginalGitHub" aria-label="Original AZenith repository on GitHub"><svg class="i"><use href="#i-github"/></svg></button>
+                  <button class="social-btn" data-action="social" data-social="OriginalX" aria-label="Original maintainer on X"><svg class="i"><use href="#i-x"/></svg></button>
                   <button class="social-btn" data-action="social" data-social="Telegram" aria-label="Telegram"><svg class="i"><use href="#i-telegram"/></svg></button>
                 </div>
               </section>

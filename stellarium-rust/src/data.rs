@@ -166,7 +166,7 @@ pub fn banner_font_stack(value: &str) -> Option<&'static str> {
 
 pub fn default_toggles() -> HashMap<String, bool> {
     let mut map = HashMap::new();
-    let entries: [(&str, bool); 45] = [
+    let entries: [(&str, bool); 44] = [
         ("performanceLite", false),
         ("gamePreloading", true),
         ("memoryCleaner", false),
@@ -174,7 +174,6 @@ pub fn default_toggles() -> HashMap<String, bool> {
         ("dndGaming", false),
         ("filesystemTrim", true),
         ("thermalCore", true),
-        ("hapticFeedback", true),
         ("toastNotifications", true),
         ("profileNotifications", true),
         ("disableAutoMode", false),
@@ -848,7 +847,6 @@ pub fn toggle_label(key: &str) -> String {
         "dndGaming" => "Do Not Disturb while gaming",
         "filesystemTrim" => "Filesystem trim",
         "thermalCore" => "ThermalCore",
-        "hapticFeedback" => "Haptic feedback",
         "toastNotifications" => "Toast notifications",
         "profileNotifications" => "Profile notifications",
         "disableAutoMode" => "Disable auto mode",

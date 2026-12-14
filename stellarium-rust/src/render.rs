@@ -89,7 +89,8 @@ impl App {
         let rows: String = visible
             .iter()
             .map(|app| {
-                let mark = if app.icon_data.is_empty() {
+                let has_img = !app.icon_data.is_empty();
+                let mark = if !has_img {
                     dom::html_escape(&app.initials)
                 } else {
                     format!(
@@ -99,7 +100,7 @@ impl App {
                 };
                 format!(
                     r##"<button class="row app-row" data-app="{}" aria-label="Open {} settings">
-        <span class="app-icon {}">{}</span>
+        <span class="app-icon {}{}">{}</span>
         <span class="row-main">
           <span class="row-title">{}</span>
           <span class="pkg">{}</span>
@@ -110,6 +111,7 @@ impl App {
                     dom::html_escape(&app.id),
                     dom::html_escape(&app.name),
                     dom::html_escape(&app.icon),
+                    if has_img { " has-img" } else { "" },
                     mark,
                     dom::html_escape(&app.name),
                     dom::html_escape(&app.pkg),
@@ -222,7 +224,11 @@ impl App {
         dom::set_text("#appPkg", &app.pkg);
         dom::set_text("#appVersion", &format!("v{}", app.version));
         if let Some(icon) = dom::by_id("appIcon") {
-            let _ = icon.set_attribute("class", &format!("app-icon xl {}", app.icon));
+            let mut class = format!("app-icon xl {}", app.icon);
+            if !app.icon_data.is_empty() {
+                class.push_str(" has-img");
+            }
+            let _ = icon.set_attribute("class", &class);
             if app.icon_data.is_empty() {
                 dom::set_text_el(&icon, &app.initials);
             } else {
@@ -470,11 +476,13 @@ impl App {
             let label = if self.parity.bypass_nodes_scanned {
                 "No charge node detected"
             } else {
-                "Run a node scan first"
+                "Run a node scan to list charge nodes."
             };
             dom::set_html(
-                "#bypassNodeSelect",
-                &format!(r#"<option value="">{label}</option>"#),
+                "#bypassNodeList",
+                &format!(
+                    r##"<div class="node-empty"><svg class="i"><use href="#i-database"></use></svg><span>{label}</span></div>"##
+                ),
             );
             dom::set_text(
                 "#bypassNodeCount",
@@ -486,29 +494,60 @@ impl App {
             );
             return;
         }
+        let selected = if !self.parity.bypass_selected.is_empty()
+            && self
+                .parity
+                .bypass_nodes
+                .iter()
+                .any(|(name, _)| name == &self.parity.bypass_selected)
+        {
+            self.parity.bypass_selected.clone()
+        } else if self
+            .parity
+            .bypass_nodes
+            .iter()
+            .any(|(name, _)| name == &self.parity.bypass_node)
+        {
+            self.parity.bypass_node.clone()
+        } else {
+            self.parity
+                .bypass_nodes
+                .first()
+                .map(|(name, _)| name.clone())
+                .unwrap_or_default()
+        };
         let options: String = self
             .parity
             .bypass_nodes
             .iter()
             .map(|(name, path)| {
+                let is_selected = name == &selected;
+                let path_html = if path.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        r#"<span class="node-option-path">{}</span>"#,
+                        dom::html_escape(path)
+                    )
+                };
                 format!(
-                    r#"<option value="{}"{}>{}{}</option>"#,
+                    r##"<button class="node-option{}" type="button" role="option" aria-selected="{}" data-bypass-node="{}">
+  <span class="node-option-icon"><svg class="i"><use href="#i-database"></use></svg></span>
+  <span class="node-option-copy">
+    <span class="node-option-name">{}</span>
+    {}
+  </span>
+  <span class="node-option-check"><svg class="i"><use href="#i-check"></use></svg></span>
+</button>"##,
+                    if is_selected { " is-selected" } else { "" },
+                    if is_selected { "true" } else { "false" },
                     dom::html_escape(name),
-                    if name == &self.parity.bypass_node {
-                        " selected"
-                    } else {
-                        ""
-                    },
                     dom::html_escape(name),
-                    if path.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" — {}", dom::html_escape(path))
-                    }
+                    path_html
                 )
             })
             .collect();
-        dom::set_html("#bypassNodeSelect", &options);
+        dom::set_html("#bypassNodeList", &options);
         let count = self.parity.bypass_nodes.len();
         dom::set_text(
             "#bypassNodeCount",
@@ -659,15 +698,24 @@ impl App {
         );
         for (index, app) in games.iter().take(6).enumerate() {
             let tone = index % 6 + 1;
+            let art = if app.icon_data.is_empty() {
+                format!(
+                    r#"<span class="gs-game-art">{}</span>"#,
+                    dom::html_escape(&app.initials)
+                )
+            } else {
+                format!(r#"<img src="{}" alt="">"#, app.icon_data)
+            };
             rail.push_str(&format!(
                 r##"<button class="gs-rail-item" data-gs-launch="{}" aria-label="Launch {}">
-  <span class="gs-game-tile gs-tone-{}"><span class="gs-game-art">{}</span></span>
+  <span class="gs-game-tile gs-tone-{}{}">{}</span>
   <span class="gs-tile-label">{}</span>
 </button>"##,
                 dom::html_escape(&app.pkg),
                 dom::html_escape(&app.name),
                 tone,
-                dom::html_escape(&app.initials),
+                if app.icon_data.is_empty() { "" } else { " has-img" },
+                art,
                 dom::html_escape(&app.name),
             ));
         }
@@ -709,9 +757,21 @@ impl App {
             if let Some(first) = category.get_mut(0..1) {
                 first.make_ascii_uppercase();
             }
+            let recent_icon = if app.icon_data.is_empty() {
+                format!(
+                    r#"<span class="gs-recent-icon gs-tone-{}">{}</span>"#,
+                    tone,
+                    dom::html_escape(&app.initials)
+                )
+            } else {
+                format!(
+                    r#"<span class="gs-recent-icon gs-tone-{} has-img"><img src="{}" alt=""></span>"#,
+                    tone, app.icon_data
+                )
+            };
             recent.push_str(&format!(
                 r##"<button class="gs-recent-card" data-gs-launch="{}" aria-label="Launch {}">
-  <span class="gs-recent-icon gs-tone-{}">{}</span>
+  {}
   <span class="gs-recent-main">
     <strong>{}</strong>
     <small>{}</small>
@@ -721,8 +781,7 @@ impl App {
 </button>"##,
                 dom::html_escape(&app.pkg),
                 dom::html_escape(&app.name),
-                tone,
-                dom::html_escape(&app.initials),
+                recent_icon,
                 dom::html_escape(&app.name),
                 dom::html_escape(&category),
                 chips,
@@ -1276,7 +1335,7 @@ impl App {
         dom::set_style(
             &device,
             "--banner-dim",
-            &format!("{:.3}", 0.06 + look.gradient / 100.0 * 0.78),
+            &format!("{:.3}", look.gradient / 100.0 * 0.85),
         );
 
         let radii = match look.corners.as_str() {

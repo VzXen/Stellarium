@@ -232,6 +232,7 @@ public class MainActivity extends Activity {
         if (web != null) {
             web.onResume();
         }
+        DaemonNotifications.syncPowerSaveMode(getApplicationContext());
     }
 
     @Override

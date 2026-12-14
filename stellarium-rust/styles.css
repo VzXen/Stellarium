@@ -1089,7 +1089,9 @@ button.row:active { background: var(--surface-3); }
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  background: rgba(7, 9, 18, var(--banner-dim, 0.275));
+  background:
+    linear-gradient(180deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.425) * 0.5)) 0%, rgba(7, 9, 18, var(--banner-dim, 0.425)) 100%),
+    linear-gradient(100deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.425) * 0.65)) 0%, transparent 74%);
 }
 .device.no-banner .banner-art,
 .device.no-banner .banner-stars { opacity: 0; }
@@ -1143,12 +1145,8 @@ button.row:active { background: var(--surface-3); }
   background-position: center;
   transition: opacity 0.3s ease;
 }
-.banner-photo::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(7, 9, 18, 0.08) 0%, rgba(7, 9, 18, 0.28) 52%, rgba(7, 9, 18, 0.58) 100%);
-}
+/* Photo scrims come from the shared --banner-dim layer on the banner itself,
+   so the gradient opacity slider controls photos and artwork alike. */
 .device.has-banner-photo .banner-photo { opacity: 1; }
 .device.has-banner-photo .banner-stars { opacity: 0; }
 .device.no-banner .banner-photo { opacity: 0; }
@@ -2216,6 +2214,15 @@ input[type="range"]:disabled { opacity: 0.35; pointer-events: none; }
   background: linear-gradient(145deg, #fff3dd, #d8b5c6);
   box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.07);
 }
+.preview-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.425) * 0.5)) 0%, rgba(7, 9, 18, var(--banner-dim, 0.425)) 100%),
+    linear-gradient(100deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.425) * 0.65)) 0%, transparent 74%);
+}
 .preview-banner .pb-title {
   position: absolute;
   left: 8px;
@@ -2530,6 +2537,16 @@ input[type="range"]:disabled { opacity: 0.35; pointer-events: none; }
   border-radius: 20px;
   background: var(--banner-sky);
   box-shadow: 0 22px 48px -30px rgba(0, 0, 0, 0.9);
+}
+.studio-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.425) * 0.5)) 0%, rgba(7, 9, 18, var(--banner-dim, 0.425)) 100%),
+    linear-gradient(100deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.425) * 0.65)) 0%, transparent 74%);
 }
 .studio-art {
   position: absolute;
@@ -4275,8 +4292,7 @@ html[data-app-mode] .shell-glow,
 html[data-app-mode] .shell-head,
 html[data-app-mode] .screen-rail,
 html[data-app-mode] .stage-caption,
-html[data-app-mode] .statusbar,
-html[data-app-mode] .top-head .eyebrow { display: none !important; }
+html[data-app-mode] .statusbar { display: none !important; }
 
 html[data-app-mode] .stage {
   min-height: 100vh;
@@ -4698,6 +4714,7 @@ html[data-app-mode] .tabbar {
 .app-icon,
 .app-icon.lg,
 .app-icon.xl,
+.egg-app-icon,
 .gs-recent-icon,
 .gs-set-logo,
 .gs-set-icon,
@@ -4709,8 +4726,22 @@ html[data-app-mode] .tabbar {
 .gs-recent-icon img,
 .gs-set-logo img,
 .gs-set-icon img {
+  width: 100%;
+  height: 100%;
   border-radius: 0;
-  object-fit: cover;
+  object-fit: contain;
+  display: block;
+}
+/* Real launcher icons keep a neutral squircle backdrop and drop the synthetic
+   gradient tone + glossy sheen so the bitmap itself defines the silhouette. */
+.app-icon.has-img {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-shadow: none;
+}
+.app-icon.has-img::after { display: none; }
+.gs-recent-icon.has-img {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* Governor entry card in Settings. */
@@ -4801,9 +4832,12 @@ html[data-app-mode] .tabbar {
   place-items: center;
   border-radius: 50%;
   background: var(--surface-2);
-  color: var(--text-3);
+  color: var(--text);
 }
 .governor-go .i { width: 14px; height: 14px; }
+/* Chevrons on governor rows follow the row text colour instead of the muted
+   default so they stay legible against the card surface. */
+#screen-governor .row .chev { color: var(--text); }
 
 /* Detected charge nodes. */
 .node-board {
@@ -4851,37 +4885,104 @@ html[data-app-mode] .tabbar {
   font-weight: 650;
 }
 .node-scan .i { width: 13px; height: 13px; }
-.node-select {
-  position: relative;
+.node-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.node-empty {
   display: flex;
   align-items: center;
-  margin-top: 12px;
-  padding: 0 10px;
-  border: 1px solid var(--line-strong);
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px dashed var(--line-strong);
   border-radius: 14px;
   background: var(--surface-2);
-}
-.node-select-icon { width: 15px; height: 15px; flex: none; color: var(--text-3); }
-.node-select select {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  padding: 11px 22px 11px 8px;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.node-select-chev {
-  position: absolute;
-  right: 10px;
-  width: 13px;
-  height: 13px;
   color: var(--text-3);
-  pointer-events: none;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.node-empty .i { width: 15px; height: 15px; flex: none; }
+.node-option {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.node-option:hover { border-color: var(--line-strong); background: var(--surface-3); }
+.node-option:active { transform: scale(0.985); }
+.node-option-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  border: 1px solid var(--line);
+}
+.node-option-icon .i { width: 16px; height: 16px; }
+.node-option-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 1px;
+}
+.node-option-name {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node-option-path {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  line-height: 1.35;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node-option-check {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  color: transparent;
+  background: transparent;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.node-option-check .i { width: 12px; height: 12px; stroke-width: 2.4; }
+.node-option.is-selected {
+  border-color: var(--accent-line);
+  background:
+    linear-gradient(135deg, var(--accent-soft), transparent 62%),
+    var(--surface-2);
+}
+.node-option.is-selected .node-option-icon {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-ink);
+}
+.node-option.is-selected .node-option-check {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-ink);
 }
 .node-hint {
   margin: 8px 2px 0;
@@ -5007,13 +5108,6 @@ html[data-app-mode] .tabbar {
 .device.no-blur *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-}
-
-/* Gradient opacity drives a real two-axis scrim, not one flat wash. */
-.hero-banner::before {
-  background:
-    linear-gradient(180deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.45) * 0.5)) 0%, rgba(7, 9, 18, var(--banner-dim, 0.45)) 100%),
-    linear-gradient(100deg, rgba(7, 9, 18, calc(var(--banner-dim, 0.45) * 0.65)) 0%, transparent 74%);
 }
 
 /* Material You surfaces lean on the Noph role set. */

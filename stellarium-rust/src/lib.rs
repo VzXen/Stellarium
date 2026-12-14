@@ -427,6 +427,15 @@ impl App {
             return;
         }
 
+        if let Some(option) = dom::closest(&target, "[data-bypass-node]") {
+            let node = dom::get_attr_el(&option, "data-bypass-node").unwrap_or_default();
+            if !node.is_empty() {
+                self.parity.bypass_selected = node;
+                self.render_bypass_nodes();
+            }
+            return;
+        }
+
         let Some(action_el) = dom::closest(&target, "[data-action]") else {
             return;
         };
@@ -560,17 +569,20 @@ impl App {
             "share" => self.share_app(),
             "social" => {
                 let social = dom::get_attr_el(&action_el, "data-social").unwrap_or_else(|| "link".into());
-                let url = match social.as_str() {
-                    "Telegram" => "https://t.me/ArchHavenDisc",
-                    "GitHub" => "https://github.com/Liliya2727/AZenith",
-                    "X" => "https://x.com/Zexshia",
-                    _ => "",
+                let (url, label) = match social.as_str() {
+                    "Telegram" => ("https://t.me/ArchHavenDisc", "Telegram"),
+                    "ForkGitHub" => ("https://github.com/VzXen/Stellarium", "Stellarium fork"),
+                    "GitHub" | "OriginalGitHub" => {
+                        ("https://github.com/Liliya2727/AZenith", "AZenith on GitHub")
+                    }
+                    "X" | "OriginalX" => ("https://x.com/Zexshia", "Zexshia on X"),
+                    _ => ("", ""),
                 };
                 if url.is_empty() {
                     self.toast(&format!("No link configured for {social}"), "link");
                 } else {
                     onboard::open_external(url);
-                    self.toast(&format!("Opening {social}"), "external");
+                    self.toast(&format!("Opening {label}"), "external");
                 }
             }
             _ => {}
@@ -1365,8 +1377,32 @@ impl App {
             }
             "batterySaver" => {
                 self.tweaks.battery_saver = !self.tweaks.battery_saver;
-                host::set_low_power(self.tweaks.battery_saver);
-                self.save_ui_pref("batterySaver", self.tweaks.battery_saver);
+                let enabled = self.tweaks.battery_saver;
+                host::set_low_power(enabled);
+                self.save_ui_pref("batterySaver", enabled);
+                // Flip the profile card and status notification immediately;
+                // the daemon follows after its short debounce, and the delayed
+                // poll below reconciles with the real daemon state.
+                if host::present() && self.host.root {
+                    if enabled && self.host.profile != 1 {
+                        self.host.profile = 3;
+                    } else if !enabled && self.host.profile == 3 {
+                        self.host.profile = 2;
+                    }
+                    self.tweaks.thermal = match self.host.profile {
+                        1 => "performance".to_string(),
+                        3 => "battery".to_string(),
+                        _ => "balanced".to_string(),
+                    };
+                    self.sync_status_notification();
+                    self.render_tweaks();
+                    self.render_parity_summaries();
+                    self.render_game_space();
+                    let timer = Timeout::new(1_800, || {
+                        with_app_mut(|app| app.refresh_host(false));
+                    });
+                    self.layer_timers.insert("battery-saver-poll".into(), timer);
+                }
                 self.sync_switches();
                 self.toast(
                     &format!(
@@ -1694,13 +1730,24 @@ impl App {
         self.schedule_bypass_poll();
     }
 
+    fn selected_bypass_node(&self) -> String {
+        let picked = self.parity.bypass_selected.trim();
+        if !picked.is_empty() {
+            return picked.to_string();
+        }
+        let known = self.parity.bypass_node.trim();
+        if !known.is_empty() {
+            return known.to_string();
+        }
+        self.parity
+            .bypass_nodes
+            .first()
+            .map(|(name, _)| name.clone())
+            .unwrap_or_default()
+    }
+
     fn test_bypass_node(&mut self) {
-        let node = dom::input_value("#bypassNodeSelect");
-        let node = if node.trim().is_empty() {
-            self.parity.bypass_node.clone()
-        } else {
-            node.trim().to_string()
-        };
+        let node = self.selected_bypass_node();
         if node.is_empty() {
             self.toast("Pick a charge node first", "info");
             return;
@@ -1716,12 +1763,7 @@ impl App {
     }
 
     fn apply_bypass_node(&mut self) {
-        let node = dom::input_value("#bypassNodeSelect");
-        let node = if node.trim().is_empty() {
-            self.parity.bypass_node.clone()
-        } else {
-            node.trim().to_string()
-        };
+        let node = self.selected_bypass_node();
         if node.is_empty() {
             self.toast("Pick a charge node first", "info");
             return;
@@ -1730,7 +1772,8 @@ impl App {
             self.toast("Could not save the charge node", "alert");
             return;
         }
-        self.parity.bypass_node = node;
+        self.parity.bypass_node = node.clone();
+        self.parity.bypass_selected = node;
         self.parity.bypass_message = "Charge node saved to the daemon config.".into();
         self.render_bypass();
         self.toast("Charge node applied", "check");
@@ -1800,6 +1843,7 @@ impl App {
         self.parity.bypass_done = done;
         if !node.is_empty() {
             self.parity.bypass_node = node.to_string();
+            self.parity.bypass_selected = node.to_string();
         }
         if done {
             if !node.is_empty() {

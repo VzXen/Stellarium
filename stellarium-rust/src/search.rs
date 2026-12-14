@@ -15,11 +15,19 @@ fn matches(entry: &SearchEntry, term: &str) -> bool {
 
 fn entry_markup(entry: &SearchEntry, index: usize) -> String {
     let visual = if entry.kind == SearchKind::App {
-        format!(
-            r#"<span class="app-icon {}">{}</span>"#,
-            dom::html_escape(&entry.icon),
-            dom::html_escape(&entry.initials)
-        )
+        if entry.icon_data.is_empty() {
+            format!(
+                r#"<span class="app-icon {}">{}</span>"#,
+                dom::html_escape(&entry.icon),
+                dom::html_escape(&entry.initials)
+            )
+        } else {
+            format!(
+                r#"<span class="app-icon {} has-img"><img src="{}" alt=""></span>"#,
+                dom::html_escape(&entry.icon),
+                entry.icon_data
+            )
+        }
     } else {
         format!(
             r##"<span class="icon-tile {}"><svg class="i"><use href="#i-{}"></use></svg></span>"##,
@@ -67,6 +75,7 @@ fn page_entry(page: &data::SearchPage, kind: SearchKind, tone: &str) -> SearchEn
         title: page.title.into(),
         sub: page.sub.into(),
         icon: page.icon.into(),
+        icon_data: String::new(),
         initials: String::new(),
         keywords: page.keywords.into(),
         tone: tone.into(),
@@ -115,6 +124,7 @@ impl App {
                 title: app.name.clone(),
                 sub: format!("{} · {}", app.pkg, app.graphics),
                 icon: app.icon.clone(),
+                icon_data: app.icon_data.clone(),
                 initials: app.initials.clone(),
                 keywords: format!(
                     "{} {} {} {}",

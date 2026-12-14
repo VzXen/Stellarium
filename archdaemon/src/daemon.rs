@@ -51,9 +51,9 @@ use std::time::Duration;
 // main_daemon
 // ---------------------------------------------------------------------------
 /// Battery Saver flips around the 15% mark while charging, so require the new
-/// state to survive this long before Eco/Balanced follows it. Acting on the
-/// raw flag made the daemon apply Eco then Balanced every few seconds.
-const LOW_POWER_DEBOUNCE_MS: u64 = 10_000;
+/// state to survive a short beat before Eco/Balanced follows it. Kept short so
+/// the status card and profile switch feel immediate to the user.
+const LOW_POWER_DEBOUNCE_MS: u64 = 1_000;
 
 fn update_low_power_debounce(ctx: &mut DaemonContext) {
     let raw = get_low_power_state(&ctx.current_system_cache);
@@ -261,6 +261,19 @@ pub fn main_daemon() -> c_int {
         // inotify event).
         if !need_loop && (poll_timeout < 0 || poll_timeout > 5000) {
             poll_timeout = 5000;
+        }
+        // Wake exactly when the pending Battery Saver debounce expires so the
+        // Eco <-> Balanced switch never waits for an unrelated inotify event.
+        if ctx.low_power_raw != ctx.low_power_active {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            let elapsed = now.saturating_sub(ctx.low_power_changed_ms);
+            let remaining = LOW_POWER_DEBOUNCE_MS.saturating_sub(elapsed).max(1) as i32;
+            if poll_timeout < 0 || poll_timeout > remaining {
+                poll_timeout = remaining;
+            }
         }
 
         let should_exit = process_inotify_events(inotify_fd, &mut ctx, &mut recorder, poll_timeout);

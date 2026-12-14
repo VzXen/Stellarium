@@ -3,6 +3,7 @@ package dev.vzxen.stellarium;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.PowerManager;
 
 import java.util.Locale;
 
@@ -18,8 +19,17 @@ import java.util.Locale;
 public final class DaemonStatusReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null
-                || !"zx.azenith.ACTION_MANAGE".equals(intent.getAction())) {
+        if (intent == null) {
+            return;
+        }
+        String action = intent.getAction();
+        if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(action)) {
+            // System Battery Saver can flip from Quick Settings or on its own
+            // at the low-battery mark; reflect it before the daemon catches up.
+            DaemonNotifications.syncPowerSaveMode(context.getApplicationContext());
+            return;
+        }
+        if (!"zx.azenith.ACTION_MANAGE".equals(action)) {
             return;
         }
         String title = intent.getStringExtra("notifytitle");
