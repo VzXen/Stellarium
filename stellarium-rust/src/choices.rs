@@ -168,11 +168,10 @@ impl App {
                 .current_app()
                 .map(|app| app.texture.clone())
                 .unwrap_or_else(|| "High".into()),
-            "displayColor" => self.more.display_color.clone(),
+            "displayColor" => data::display_color_label(&self.parity.color.preset).to_string(),
             "gpuPowerCap" => self.parity.gpu_power_cap.clone(),
             "preloadBudget" => self.parity.preload_budget.clone(),
             "renderEngine" => self.parity.render_engine.clone(),
-            "haptics" => self.more.haptics.clone(),
             "scheduler" => self.advanced.scheduler.clone(),
             "gpuDriver" => self.advanced.gpu_driver.clone(),
             "sort" => self.sort_mode.clone(),
@@ -318,12 +317,14 @@ impl App {
             },
             "displayColor" => ChoiceSpec {
                 title: "Display color".into(),
-                subtitle: "How the AMOLED panel renders colour.".into(),
-                foot: "This changes the panel profile only, not the app theme.".into(),
+                subtitle: "A panel-wide preset, applied through SurfaceFlinger.".into(),
+                foot: "Pick a quick look here. Tweaks > Color Scheme exposes the exact RGB balance and saturation behind the preset.".into(),
                 options: opts(&[
-                    ("Natural", "Natural", "Closest to sRGB · calmer"),
-                    ("Vivid", "Vivid", "Saturated · punchier games"),
-                    ("sRGB", "sRGB", "Strict colour accuracy"),
+                    ("Natural", "Natural", "Stock panel balance · closest to sRGB"),
+                    ("Vivid", "Vivid", "More saturation · punchier games"),
+                    ("Warm", "Warm", "Softer whites · easier at night"),
+                    ("Cool", "Cool", "Bluer whites · sharper daylight"),
+                    ("AMOLED", "AMOLED", "Deep blacks · high contrast"),
                 ]),
             },
             "app_performanceLite" => override_spec(
@@ -528,17 +529,6 @@ impl App {
                         .collect(),
                 }
             }
-            "haptics" => ChoiceSpec {
-                title: "Haptics".into(),
-                subtitle: "Strength of taps, toggles, and sliders.".into(),
-                foot: "This prototype previews the picker; hardware vibration is unchanged.".into(),
-                options: opts(&[
-                    ("Off", "Off", "No haptic feedback"),
-                    ("Light", "Light", "Subtle taps"),
-                    ("Medium", "Medium", "Recommended balance"),
-                    ("Strong", "Strong", "Firm, noticeable feedback"),
-                ]),
-            },
             "scheduler" => ChoiceSpec {
                 title: "CPU scheduler".into(),
                 subtitle: "The algorithm that places tasks on cores.".into(),
@@ -837,8 +827,12 @@ impl App {
                 self.render_apps();
             }
             "displayColor" => {
-                self.more.display_color = value.into();
+                let preset = data::display_color_key(value);
+                self.apply_color_preset(preset);
+                self.push_color_scheme();
+                host::set_pref("ui.displayColor", value);
                 self.render_more();
+                self.toast(&format!("Display color · {value}"), "palette");
             }
             "gpuPowerCap" => {
                 self.parity.gpu_power_cap = value.into();
@@ -864,10 +858,6 @@ impl App {
                     host::profilesettings("setrender", config);
                 }
                 self.render_parity_summaries();
-            }
-            "haptics" => {
-                self.more.haptics = value.into();
-                self.render_more();
             }
             "scheduler" => {
                 self.advanced.scheduler = value.into();

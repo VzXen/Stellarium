@@ -1156,3 +1156,20 @@ button.gs-set-row:hover { background: rgba(31, 36, 50, 0.82); border-color: rgba
   .gs-set-tab,
   .gs-set-row { transition: none !important; }
 }
+
+/* Squircle app logos: match the main library tiles. This file loads after
+   styles.css, so the ratio is repeated here on purpose. */
+.gs-recent-icon,
+.gs-set-logo,
+.gs-set-icon {
+  border-radius: 24%;
+  overflow: hidden;
+}
+.gs-recent-icon img,
+.gs-set-logo img,
+.gs-set-icon img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}

@@ -998,6 +998,19 @@
                 <div class="settings-meta-cell"><span>Channel</span><b>MoonShot Beta</b></div>
               </div>
 
+              <div class="section-head"><h2>Performance</h2><span class="section-note">Live</span></div>
+              <button class="governor-card" data-nav="governor">
+                <span class="governor-glow" aria-hidden="true"></span>
+                <span class="governor-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                <span class="governor-copy">
+                  <span class="governor-kicker">Tuning</span>
+                  <strong>Governor Settings</strong>
+                  <small>CPU, I/O and Mali policies for each profile</small>
+                  <span class="governor-chips"><span>3 profiles</span><span>Frequency offset</span></span>
+                </span>
+                <span class="governor-go"><svg class="i"><use href="#i-chevron-right"/></svg></span>
+              </button>
+
               <div class="section-head"><h2>Profile</h2></div>
               <div class="group">
                 <button class="row" data-action="edit-name">
@@ -1033,14 +1046,11 @@
                 </button>
                 <button class="row" data-choice="displayColor">
                   <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
-                  <span class="row-main"><span class="row-title">Display color</span></span>
+                  <span class="row-main">
+                    <span class="row-title">Display color</span>
+                    <span class="row-sub">Panel preset. Fine-tune it in Tweaks → Color Scheme.</span>
+                  </span>
                   <span class="row-value" id="displayColorValue">Natural</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-choice="haptics">
-                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
-                  <span class="row-main"><span class="row-title">Haptics strength</span></span>
-                  <span class="row-value" id="hapticsValue">Medium</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
               </div>
@@ -1585,41 +1595,38 @@
                   </div>
                   <span class="chip chip-dim" id="bypassPathChip">bypass_path</span>
                 </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Detected nodes</div>
-                    <p class="row-sub">Read from the AZenith service on this kernel.</p>
+              </div>
+
+              <section class="node-board" aria-label="Charge node discovery">
+                <div class="node-board-head">
+                  <div class="node-board-title">
+                    <span class="node-pulse" aria-hidden="true"></span>
+                    <span class="node-board-copy">
+                      <span class="node-kicker">Detected nodes</span>
+                      <strong id="bypassNodeCount">No scan yet</strong>
+                    </span>
                   </div>
-                  <select id="bypassNodeSelect" class="row-select" aria-label="Charge node">
+                  <button class="node-scan" data-action="bypass-nodes">
+                    <svg class="i"><use href="#i-search"/></svg>Scan
+                  </button>
+                </div>
+                <div class="node-select">
+                  <svg class="i node-select-icon"><use href="#i-database"/></svg>
+                  <select id="bypassNodeSelect" aria-label="Charge node">
                     <option value="">Run a node scan first</option>
                   </select>
+                  <svg class="i node-select-chev"><use href="#i-chevron-down"/></svg>
                 </div>
-                <button class="row" data-action="bypass-nodes">
-                  <span class="row-icon"><svg class="i"><use href="#i-search"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">List candidate nodes</span>
-                    <span class="row-sub">Runs sys.azenith-service -bpl</span>
-                  </span>
-                  <span class="row-tail">List</span>
-                </button>
-                <button class="row" data-action="bypass-test">
-                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Test selected node</span>
-                    <span class="row-sub">Plug in a charger first. Runs -tb without saving.</span>
-                  </span>
-                  <span class="row-tail">Test</span>
-                </button>
-                <button class="row" data-action="bypass-apply">
-                  <span class="row-icon accent"><svg class="i"><use href="#i-check-circle"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Apply selected node</span>
-                    <span class="row-sub">Writes bypass_path to the daemon config</span>
-                  </span>
-                  <span class="row-tail">Apply</span>
-                </button>
-              </div>
+                <p class="node-hint">Candidates come from <code>sys.azenith-service -bpl</code>. Plug in a charger before testing.</p>
+                <div class="node-actions">
+                  <button class="node-action" data-action="bypass-test">
+                    <svg class="i"><use href="#i-zap"/></svg><span>Test selected</span>
+                  </button>
+                  <button class="node-action is-primary" data-action="bypass-apply">
+                    <svg class="i"><use href="#i-check-circle"/></svg><span>Apply node</span>
+                  </button>
+                </div>
+              </section>
 
               <div class="section-head"><h2>Automation</h2></div>
               <div class="group">
@@ -1663,7 +1670,7 @@
             <div class="page-body detail-body">
               <div class="info-note">
                 <svg class="i"><use href="#i-info"/></svg>
-                <span>Adjust screen color saturation and RGB channel intensity for the panel preview.</span>
+                <span>Display color in Settings is a quick preset. These sliders are the exact RGB balance and saturation behind it, applied to the whole panel through SurfaceFlinger.</span>
               </div>
 
               <section class="color-preview-card">
@@ -2444,11 +2451,12 @@
               </section>
 
               <section class="control-section">
-                <div class="control-head"><h2>Color engine</h2></div>
+                <div class="control-head"><h2>Color engine</h2><span class="section-note">Noph UI</span></div>
                 <div class="segmented theme-seg" id="colorEngineSeg" role="group" aria-label="Color engine">
                   <button class="seg-btn" data-color-engine="material-you" aria-pressed="false">Material You</button>
                   <button class="seg-btn is-active" data-color-engine="expressive" aria-pressed="true">Material Expressive</button>
                 </div>
+                <p class="control-note">Material You rebuilds surfaces, containers and text from your accent with Noph UI tonal roles. Material Expressive keeps Stellarium's own palette and uses the accent as a highlight.</p>
               </section>
 
               <section class="control-section">
@@ -2976,16 +2984,16 @@
           <!-- ============================== BOTTOM TABS ============================== -->
           <nav class="tabbar" id="tabbar" aria-label="Primary navigation">
             <button class="tab-item is-active" data-tab="home" aria-current="page">
-              <svg class="i tab-icon"><use href="#i-home"/></svg><span class="tab-label">Home</span>
+              <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-home"/></svg></span><span class="tab-label">Home</span>
             </button>
             <button class="tab-item" data-tab="apps">
-              <svg class="i tab-icon"><use href="#i-apps"/></svg><span class="tab-label">Apps</span>
+              <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-apps"/></svg></span><span class="tab-label">Apps</span>
             </button>
             <button class="tab-item" data-tab="tweaks">
-              <svg class="i tab-icon"><use href="#i-sliders"/></svg><span class="tab-label">Tweaks</span>
+              <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-sliders"/></svg></span><span class="tab-label">Tweaks</span>
             </button>
             <button class="tab-item" data-tab="more">
-              <svg class="i tab-icon"><use href="#i-more"/></svg><span class="tab-label">Settings</span>
+              <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-more"/></svg></span><span class="tab-label">Settings</span>
             </button>
           </nav>
 
@@ -3179,7 +3187,7 @@
           <header class="onboard-top">
             <span class="onboard-brand">
               <span class="onboard-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
-              <span class="onboard-brand-copy"><strong>Stellarium</strong><small>AZENITH ENGINE</small></span>
+              <span class="onboard-brand-copy"><strong>Stellarium</strong><small>MOONSHOT CONTROL</small></span>
             </span>
             <button class="onboard-skip" type="button" data-action="onboard-skip">Skip</button>
           </header>
@@ -3195,7 +3203,7 @@
               </div>
               <p class="onboard-kicker">Welcome to</p>
               <h1 class="onboard-display">Stellarium</h1>
-              <p class="onboard-lede">The MoonShot control surface for the AZenith performance engine. Every profile, tweak and daemon in one place.</p>
+              <p class="onboard-lede">Stellarium is the control surface for the AZenith performance engine. Profiles, thermal limits, display tuning and battery tools all live here.</p>
               <div class="onboard-chips">
                 <span class="chip chip-accent">4 daemons</span>
                 <span class="chip chip-dim">16 screens</span>
@@ -3205,9 +3213,9 @@
 
             <section class="onboard-page" data-onboard-page="1">
               <span class="onboard-icon"><svg class="i"><use href="#i-shield"/></svg></span>
-              <p class="onboard-kicker">One permission</p>
-              <h2>Root access, once.</h2>
-              <p class="onboard-lede">AZenith runs beside the kernel. Grant Stellarium superuser access so the profile, thermal guard and bypass controls can reach the daemon.</p>
+              <p class="onboard-kicker">Root access</p>
+              <h2>Grant it once.</h2>
+              <p class="onboard-lede">Stellarium talks to the AZenith daemons directly. One superuser grant lets it switch profiles, read temperatures and control bypass charging. You can revoke it in your root manager at any time.</p>
               <button class="btn btn-primary onboard-wide" type="button" id="onboardCheck" data-action="onboard-check-root">
                 <span id="onboardCheckLabel">Check environment</span>
               </button>

@@ -8,7 +8,6 @@ pub struct Palette {
     pub hex: &'static str,
     pub hex2: &'static str,
     pub ink: &'static str,
-    pub rgb: &'static str,
     pub light_text: &'static str,
     pub dark_text: &'static str,
 }
@@ -18,7 +17,6 @@ pub const PERIWINKLE: Palette = Palette {
     hex: "#bcc7ff",
     hex2: "#8e9dff",
     ink: "#20264a",
-    rgb: "188, 199, 255",
     light_text: "#4d5bc9",
     dark_text: "#bcc7ff",
 };
@@ -30,7 +28,6 @@ pub fn palette(key: &str) -> Palette {
             hex: "#9fe8c4",
             hex2: "#6ccfa1",
             ink: "#0f2b20",
-            rgb: "159, 232, 196",
             light_text: "#187a52",
             dark_text: "#9fe8c4",
         },
@@ -39,7 +36,6 @@ pub fn palette(key: &str) -> Palette {
             hex: "#ffc9b8",
             hex2: "#f0a088",
             ink: "#3a1a10",
-            rgb: "255, 201, 184",
             light_text: "#a94f31",
             dark_text: "#ffc9b8",
         },
@@ -48,7 +44,6 @@ pub fn palette(key: &str) -> Palette {
             hex: "#ffb7c9",
             hex2: "#f18aab",
             ink: "#3b1020",
-            rgb: "255, 183, 201",
             light_text: "#b03a5e",
             dark_text: "#ffb7c9",
         },
@@ -57,7 +52,6 @@ pub fn palette(key: &str) -> Palette {
             hex: "#a8d8f5",
             hex2: "#78bee8",
             ink: "#0e2433",
-            rgb: "168, 216, 245",
             light_text: "#24678f",
             dark_text: "#a8d8f5",
         },
@@ -66,7 +60,6 @@ pub fn palette(key: &str) -> Palette {
             hex: "#f4d68c",
             hex2: "#dfb95c",
             ink: "#2e2409",
-            rgb: "244, 214, 140",
             light_text: "#8a6414",
             dark_text: "#f4d68c",
         },
@@ -764,6 +757,23 @@ pub fn color_preset(preset: &str) -> Option<[f64; 4]> {
         "Cool" => Some([950.0, 950.0, 1050.0, 1000.0]),
         "AMOLED" => Some([1020.0, 1020.0, 1020.0, 1150.0]),
         _ => None,
+    }
+}
+
+/// The Settings row uses "Natural" for the daemon's stock `Default` preset.
+pub fn display_color_label(preset: &str) -> &str {
+    if preset == "Default" {
+        "Natural"
+    } else {
+        preset
+    }
+}
+
+pub fn display_color_key(label: &str) -> &str {
+    if label == "Natural" {
+        "Default"
+    } else {
+        label
     }
 }
 

@@ -1,5 +1,10 @@
 ## Stellarium 5.7.1
 ### • Changelog
+- Appearance now offers a Material You engine built on Noph UI tonal roles, with Material Expressive keeping the fixed-accent palette; the accent intensity slider recolours the whole interface instead of only the preview
+- Settings opens with a Governor Settings card, the bypass screen uses a live detected-node board, and the navigation bar was redesigned with floating/docked styles, tab gap and corner radius controls
+- Display colour in Settings applies the Natural, Vivid, Warm, Cool and AMOLED presets immediately, while Tweaks > Color Scheme remains the exact RGB balance and saturation editor behind them
+- App icons, search results and Game Space logos now share one squircle shape, and long-press no longer selects text or opens a context menu
+- Expressive blur now covers every glass surface and switches off cleanly, and banner gradient opacity drives a real two-axis scrim
 - Added the native Get Started tour as a four-step first-run flow (welcome, root probe, basic toggles, summary) that only appears in the Android shell until it is finished, and can be replayed from About > Setup
 - The launcher icon can now be hidden and restored from onboarding or Settings; a `.Launcher` activity alias keeps the KSU Action and explicit intents working while the icon is gone
 - About now opens the real support group, update channel and source repository instead of showing demo toasts

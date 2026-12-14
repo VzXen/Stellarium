@@ -1,0 +1,7 @@
+# The inherited AZenith manager tree is kept as an upstream reference. The
+# shipped Stellarium APK is built from stellarium-rust/android, so the old
+# tree should not skew the language bar.
+manager/** linguist-vendored
+
+# Artwork and release screenshots are documentation assets, not source.
+mainfiles/** linguist-documentation

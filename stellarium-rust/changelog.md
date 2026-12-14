@@ -28,3 +28,6 @@
 - GitHub Actions still builds with Trunk and publishes Pages, signs the APK, packages the module, and sends the flashable module ZIP to Telegram as the only deliverable
 - The landscape Game Space was redesigned around the AZenith wall: Games/Settings tabs, game rail, profile/module/library/device cards, recent games, wallpaper quick controls and a four-section settings overlay
 - The Game Space module card reads the daemon PID from the root bridge when available, and the wallpaper panel reuses the banner photo when one is set
+- Personalization now offers two real color engines: Material You derives Noph tonal roles from the accent palette and intensity, while Material Expressive keeps the original flat Stellarium palette
+- Navigation can be tuned with an 80-140% size slider, selected/always/never labels, and a floating or docked bar that grows with the chosen size instead of clipping its icons
+- Banner Studio's dim and blur controls now do what they say: dim drives a two-axis scrim over the photo, and disabling blur removes the backdrop filter from cards, sheets and the tab bar

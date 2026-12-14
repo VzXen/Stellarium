@@ -5,6 +5,7 @@ use crate::data;
 use crate::dom;
 use crate::host;
 use crate::state::{App, AppProfile};
+use crate::theme;
 
 impl App {
     pub fn render_everything(&self) {
@@ -382,8 +383,10 @@ impl App {
     }
 
     pub fn render_more(&self) {
-        dom::set_text("#displayColorValue", &self.more.display_color);
-        dom::set_text("#hapticsValue", &self.more.haptics);
+        dom::set_text(
+            "#displayColorValue",
+            data::display_color_label(&self.parity.color.preset),
+        );
         dom::set_text("#moreNameValue", &self.more.display_name);
         dom::set_text("#cacheValue", &self.cache);
     }
@@ -473,6 +476,14 @@ impl App {
                 "#bypassNodeSelect",
                 &format!(r#"<option value="">{label}</option>"#),
             );
+            dom::set_text(
+                "#bypassNodeCount",
+                if self.parity.bypass_nodes_scanned {
+                    "No compatible nodes"
+                } else {
+                    "No scan yet"
+                },
+            );
             return;
         }
         let options: String = self
@@ -498,6 +509,11 @@ impl App {
             })
             .collect();
         dom::set_html("#bypassNodeSelect", &options);
+        let count = self.parity.bypass_nodes.len();
+        dom::set_text(
+            "#bypassNodeCount",
+            &format!("{count} candidate{}", if count == 1 { "" } else { "s" }),
+        );
     }
 
     pub fn render_color(&self) {
@@ -515,6 +531,7 @@ impl App {
         }
         dom::set_text("#colorPresetLabel", &color.preset);
         dom::set_text("#colorSchemeValue", &color.preset);
+        dom::set_text("#displayColorValue", data::display_color_label(&color.preset));
         if let Some(fan) = dom::by_id("colorFan") {
             dom::set_style(&fan, "--r", &format!("{}", color.red / 1000.0));
             dom::set_style(&fan, "--g", &format!("{}", color.green / 1000.0));
@@ -1172,33 +1189,94 @@ impl App {
         dom::toggle_class(&device, "nav-vibrant", look.nav_vibrant);
         dom::toggle_class(&device, "no-banner", !look.banner);
 
-        dom::set_style(&device, "--accent", palette.hex);
-        dom::set_style(&device, "--accent-2", palette.hex2);
-        dom::set_style(&device, "--accent-ink", palette.ink);
-        dom::set_style(
-            &device,
-            "--accent-text",
-            if light {
-                palette.light_text
-            } else {
-                palette.dark_text
-            },
-        );
-        dom::set_style(&device, "--accent-soft", &format!("rgba({}, .12)", palette.rgb));
-        dom::set_style(&device, "--accent-line", &format!("rgba({}, .30)", palette.rgb));
-        dom::set_style(&device, "--accent-wash", &format!("rgba({}, .18)", palette.rgb));
-        dom::set_style(
-            &device,
-            "--accent-sat",
-            &format!("{:.2}", look.accent_intensity / 100.0),
-        );
+        let intensity = look.accent_intensity / 100.0;
+        let accent = theme::accent_hex(palette.hex, intensity);
+        let accent_2 = theme::accent_hex(palette.hex2, intensity);
+        let accent_text = if light {
+            theme::accent_hex(palette.light_text, intensity)
+        } else {
+            theme::accent_hex(palette.dark_text, intensity)
+        };
+        let accent_rgb = theme::rgb_string(&accent);
+        let material_you = self.parity.color_engine == "material-you";
+        let _ = device.set_attribute("data-theme-engine", &self.parity.color_engine);
+
+        if material_you {
+            let roles = theme::noph_scheme(&accent, !light, intensity);
+            for (name, value) in &roles {
+                dom::set_style(&device, &format!("--np-color-{name}"), value);
+            }
+            let role = |name: &str| theme::role(&roles, name).to_string();
+            let primary = role("primary");
+            let primary_rgb = theme::rgb_string(&primary);
+            let outline = theme::rgb_string(&role("outline-variant"));
+            let outline_strong = theme::rgb_string(&role("outline"));
+            dom::set_style(&device, "--accent", &primary);
+            dom::set_style(&device, "--accent-2", &role("primary-fixed-dim"));
+            dom::set_style(&device, "--accent-ink", &role("on-primary"));
+            dom::set_style(&device, "--accent-text", &primary);
+            dom::set_style(&device, "--accent-soft", &format!("rgba({primary_rgb}, .14)"));
+            dom::set_style(&device, "--accent-line", &format!("rgba({primary_rgb}, .34)"));
+            dom::set_style(&device, "--accent-wash", &format!("rgba({primary_rgb}, .20)"));
+            dom::set_style(&device, "--bg", &role("surface-container-low"));
+            dom::set_style(&device, "--bg-2", &role("surface-container-lowest"));
+            dom::set_style(&device, "--surface", &role("surface-container"));
+            dom::set_style(&device, "--surface-2", &role("surface-container-high"));
+            dom::set_style(&device, "--surface-3", &role("surface-container-highest"));
+            dom::set_style(&device, "--text", &role("on-surface"));
+            dom::set_style(&device, "--text-2", &role("on-surface-variant"));
+            dom::set_style(&device, "--text-3", &role("outline"));
+            dom::set_style(&device, "--line", &format!("rgba({outline}, .42)"));
+            dom::set_style(&device, "--line-strong", &format!("rgba({outline_strong}, .55)"));
+            dom::set_style(
+                &device,
+                "--bar-bg",
+                &format!(
+                    "rgba({}, .84)",
+                    theme::rgb_string(&role("surface-container"))
+                ),
+            );
+            dom::set_style(
+                &device,
+                "--nav-bg",
+                &format!(
+                    "rgba({}, .92)",
+                    theme::rgb_string(&role("surface-container-high"))
+                ),
+            );
+        } else {
+            for name in [
+                "--bg",
+                "--bg-2",
+                "--surface",
+                "--surface-2",
+                "--surface-3",
+                "--text",
+                "--text-2",
+                "--text-3",
+                "--line",
+                "--line-strong",
+                "--bar-bg",
+                "--nav-bg",
+            ] {
+                dom::remove_style(&device, name);
+            }
+            dom::set_style(&device, "--accent", &accent);
+            dom::set_style(&device, "--accent-2", &accent_2);
+            dom::set_style(&device, "--accent-ink", palette.ink);
+            dom::set_style(&device, "--accent-text", &accent_text);
+            dom::set_style(&device, "--accent-soft", &format!("rgba({accent_rgb}, .12)"));
+            dom::set_style(&device, "--accent-line", &format!("rgba({accent_rgb}, .30)"));
+            dom::set_style(&device, "--accent-wash", &format!("rgba({accent_rgb}, .18)"));
+        }
+        dom::set_style(&device, "--accent-sat", &format!("{intensity:.2}"));
         dom::set_style(&device, "--text-scale", &format!("{:.2}", look.text_size / 100.0));
         dom::set_style(&device, "--nav-gap", &format!("{:.2}", look.nav_spacing / 100.0));
         dom::set_style(&device, "--nav-scale", &format!("{:.2}", look.nav_size / 100.0));
         dom::set_style(
             &device,
             "--banner-dim",
-            &format!("{:.3}", look.gradient / 100.0 * 0.55),
+            &format!("{:.3}", 0.06 + look.gradient / 100.0 * 0.78),
         );
 
         let radii = match look.corners.as_str() {
@@ -1232,6 +1310,12 @@ impl App {
         for button in dom::qsa("#navStyleSeg .seg-btn") {
             let active =
                 dom::get_attr_el(&button, "data-nav-style").as_deref() == Some(&look.nav_style);
+            dom::toggle_class(&button, "is-active", active);
+            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        for button in dom::qsa("#colorEngineSeg .seg-btn") {
+            let active = dom::get_attr_el(&button, "data-color-engine").as_deref()
+                == Some(self.parity.color_engine.as_str());
             dom::toggle_class(&button, "is-active", active);
             dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
         }
@@ -1304,11 +1388,8 @@ impl App {
 
     pub fn set_color_engine(&mut self, engine: &str) {
         self.parity.color_engine = engine.to_string();
-        for button in dom::qsa("#colorEngineSeg .seg-btn") {
-            let active = dom::get_attr_el(&button, "data-color-engine").as_deref() == Some(engine);
-            dom::toggle_class(&button, "is-active", active);
-            dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
-        }
+        host::set_pref("ui.colorEngine", engine);
+        self.apply_appearance();
         let label = dom::qs(&format!("#colorEngineSeg [data-color-engine='{engine}']"))
             .map(|el| el.text_content().unwrap_or_default())
             .unwrap_or_else(|| engine.to_string());

@@ -1,29 +1,23 @@
 <p align="center">
-  <img src="mainfiles/module.banner.jpg" alt="AZenith Banner" width="100%">
+  <img src="mainfiles/module.banner.jpg" alt="Stellarium banner" width="100%">
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Stable-green?style=for-the-badge" alt="Status">
   <img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/badge/Android-10+-blue?style=for-the-badge&logo=android" alt="Android Version">
-  <img src="https://img.shields.io/github/downloads/Liliya2727/AZenith/total?style=for-the-badge" alt="Downloads">
+  <img src="https://img.shields.io/github/downloads/VzXen/Stellarium/total?style=for-the-badge" alt="Downloads">
 </p>
 
 ---
 
 ## Overview
 
-**AZenith** is an All-In-One (AIO) Universal Performance module for
-Android — built to work across devices and ROMs, and designed to
-respect your preferences: nothing is forced, every tweak is opt-in and
-stays fully under your control.
+Stellarium is the MoonShot control surface for the AZenith performance engine. It ships as a flashable KernelSU, Magisk or APatch module and pairs a Rust/WASM interface with the daemons that do the real work on your device.
 
-It pairs two Rust daemons with a Material 3 Expressive manager app:
-**archdaemon** (profiles, bypass charging, FPS Recorder) and
-**sysdaemon** (pure-binder app monitor + FPS client). Together they
-auto-switch performance profiles when a game runs, tune kernel
-scheduling, record real frametime stats, and put an in-game Game Space
-overlay on screen — without shell-forking in the hot path.
+Four daemons share the load. `archdaemon` owns profiles, bypass charging and frametime recording. `sysdaemon` watches the foreground app over binder and feeds the FPS client. `binprofiles` applies the boot profile, and `thermalcore` keeps temperatures in check. The interface reads their state and writes the same config keys they expect, so a profile switch never needs a shell fork.
+
+Nothing is forced. Auto Mode can follow the foreground game, or you can turn it off and pick Performance, Balanced or Eco yourself. Thermal limits, bypass charging and the optional tweaks stay opt-in, and every change is written to the daemon config so it survives a reboot.
 
 ---
 
@@ -31,119 +25,86 @@ overlay on screen — without shell-forking in the hot path.
 
 ### Game Space
 
-A landscape, gamepad-first shell built on Material 3 Expressive —
-smooth, playful UI with spring animations, dynamic colors and
-notification-style cards. Launched from the manager, then handed over
-to the overlay service for the rest of the session. Designed for
-gamepad users: D-Pad / joystick navigation, A select, B back, L1/R1
-switch tab, no touch required.
+Game Space is the landscape shell you open from Stellarium or the Game Space shortcut. It is built for a controller first: D-pad or stick to move, A to select, B to go back, L1/R1 to change tabs. Touch still works.
 
-- **Perfect dashboard in one place** — game library tiles, app tiles,
-  spotlight, BGM playlist with now-playing controls, wallpapers,
-  status trophies, battery, service PID, games tracked, FPS, CPU/GPU
-  load and temps all on one landscape screen
-- **Ambient music** — customizable BGM playlist (shuffle / repeat /
-  sequential) with volume control and long-press quick actions
-- **Fun interface** — expressive shapes, dynamic Material You
-  theming, spring micro-animations, boot hand-off sequence
-  (linking, scan, tune, ready), quick toggles for profile,
-  refresh rate and tweaks
-- Settings: appearance (sidepanel side / sensitivity / length /
-  thickness / opacity / blur, custom images), audio, general (boost
-  on launch, renderer, refresh rate, frame-rate target, resolution
-  downscale), tweaks (FPSGO, GED, WAL, SFL, thermal, scheduler),
-  and About
-- Floating app windows on top of the game (open from inside the shell)
-- Crosshair reticle overlay
+- One dashboard for the game library, app tiles, spotlight, BGM, wallpapers, battery, service PID, games tracked, FPS, CPU/GPU load and temperatures
+- Ambient BGM with shuffle, repeat and sequential modes, volume control and long-press quick actions
+- Material You theming, spring transitions and a boot hand-off that links, scans, tunes and reports ready
+- Quick toggles for profile, refresh rate and the tweaks you use most
+- Settings for appearance (panel side, sensitivity, length, thickness, opacity, blur, custom images), audio, launch behaviour, renderer, refresh rate, frame target, resolution downscale, FPSGO/GED/WAL/SFL/thermal/scheduler tweaks, and About
+- Floating app windows and a crosshair overlay on top of the game
 
-### Sidepanel + FPS Monitor
+### Sidepanel and FPS monitor
 
-Edge-bar + expandable Material 3 Expressive dock — every control
-you need lives right inside the game: profile switch, battery, temps
-and framerate without ever leaving the session.
+The sidepanel is an edge bar that expands into a Material 3 dock, so the controls you need sit inside the game instead of behind it.
 
-- Handle bar (swipe-in to expand, vertical drag to reposition,
-  configurable length/thickness/side) — shown only for games in your
-  configured list, app-lunch list, or when force-sidepanel is on
-- **In-game access control** — switch profile, check battery and
-  temps, and watch framerate live, all from the dock
-- **FPS Meter** with small `FPS` badge flush left of the number,
-  frame time (`1000 / fps` ms) and estimated 1% Low
-- **FPS Recorder** — one-tap Start / Stop (record pill with ripple,
-  session timer); writes CSV + JSON summaries with real `ft_avg` /
-  `ft_max` / `low1` / `low01` / `jank` from the frametime histogram
-- **Customizable layout** — widgets (FPS, CPU, GPU, temp, ping,
-  battery, profile) with HUD offsets, global + per-app layouts
-- **Floating apps** — open other apps in floating windows on top of
-  the game from inside the dock
-- Quick Apps row, brightness/volume sliders, auto-mode toggle,
-  profile switcher, toasts
+- Handle bar with swipe-to-expand, drag-to-reposition and configurable side, length and thickness
+- Shown for games in your list, apps on the launch list, or whenever force-sidepanel is enabled
+- In-game profile switch, battery and temperature readouts, and a live framerate display
+- FPS meter with a small `FPS` badge, frame time (`1000 / fps` ms) and an estimated 1% low
+- FPS Recorder with one-tap start and stop, a session timer and CSV/JSON summaries using real `ft_avg`, `ft_max`, `low1`, `low01` and `jank` values from the frametime histogram
+- Customizable widgets (FPS, CPU, GPU, temperature, ping, battery, profile) with global and per-app HUD layouts
+- Quick Apps row, brightness and volume sliders, auto-mode toggle, profile switcher and toasts
 
-### Per-App Tuning
+### Per-app tuning
 
-Per-app tweaks override every global setting for the selected game —
-set each parameter once per game and it applies on game focus,
-falling back to the global values otherwise:
+Per-app overrides beat the global setting whenever the selected game is in front. Everything falls back to the global value when it leaves.
 
-- Per-app Lite Mode (cap at ~90% CPU freq, mid-frequency ladder)
-- Per-app rendering (renderer override: default / SkiaVulkan /
-  SkiaGLES / software)
-- Per-app refresh rate (target from the device's mode list)
-- Per-app downscaler (resolution downscale 0–100% + target FPS slider)
-- Per-app DND (do-not-disturb during gaming)
-- App Priority (process priority boost)
-- Game Preload (libs + page-cache preload, with budget)
-- Resolution downscale badge always shows the live divider
+- Lite Mode (cap at roughly 90% CPU frequency and use the mid-frequency ladder)
+- Renderer override (default, SkiaVulkan, SkiaGLES or software)
+- Refresh rate target from the modes your panel actually reports
+- Resolution downscale from 0 to 100%, plus a target FPS slider
+- Do Not Disturb, process priority and game preload with a memory budget
+- The downscale badge always shows the live divider
 
-_(Display config is not per-app — there is no per-app display filter.)_
+Display colour is a panel-wide setting, not a per-app filter.
 
 ### Profiles
 
-AZenith switches profile automatically depending on what you need —
-gaming in foreground → Performance, battery saver on → ECO,
-everything else → Balanced (with a 10 s screen-off grace and 30 s
-foreground-away grace before dropping back).
+Auto Mode picks Performance while a game is in front, Eco when battery saver is on, and Balanced the rest of the time. It waits 10 seconds after the screen turns off and 30 seconds after the game leaves the foreground before dropping back.
 
-You can also take manual control: turn off **Auto Mode** in Settings
-and pick **Performance**, **Balanced** or **ECO** yourself whenever
-you want.
+You can also take over: turn off Auto Mode in Settings and choose Performance, Balanced or Eco from Home.
 
-### Custom Governor
+### Custom governor
 
-AZenith lets you set a custom CPU governor **per profile** — pick
-your own governor for Performance, Balanced and ECO instead of the
-stock defaults:
+Each profile can use its own CPU governor, I/O scheduler and Mali GPU governor instead of the stock defaults.
 
 - Custom CPU governor per profile (`custom_*_cpu_gov`)
 - Custom I/O scheduler per profile (`custom_*_IO`)
 - Custom Mali GPU governor per profile (`custom_*_maligpu_gov`)
-- Stock defaults stay untouched unless you override them; `balanced`
-  can also restore the saved baseline governor
+- Stock values stay in place until you override them; Balanced can also restore the saved baseline
 - `disabletweak` master switch
 
 ### Thermalcore
 
-Intelligent thermal throttling — watches CPU/GPU temps and adapts
-limits so you hold a stable FPS floor instead of thermal-crashing.
+Thermalcore watches CPU and GPU temperatures and adjusts the limits as heat builds. The goal is a stable FPS floor instead of a sudden thermal crash.
 
-### Bypass Charging
+### Bypass charging
 
-Built-in bypass charging for supported devices:
+Bypass charging is available on supported devices.
 
-- Diagnostic check that tests whether your device actually supports
-  the feature before enabling it
-- Adjustable charging threshold to match your battery health usage
-- Charging-state dynamic bypass while gaming
+- A diagnostic pass checks whether the device really supports the feature before you enable it
+- Adjustable start threshold and cut-off level for the way you use the battery
+- Charging-state aware bypass while a game is running
 
-### Preference Tweaks
+### Preference tweaks
 
-AZenith ships extra add-on tweaks you can enable or disable whenever
-you like — flip each one on/off from the tweaks screen and it applies
-immediately:
+The extra tweaks apply immediately when you flip them in the Tweaks screen.
 
-- schedtunes, WALT tunes
-- FPSGO & GED parameters (MediaTek), Mali scheduler
-- SFL latency, display colour presets
+- schedtunes and WALT tuning
+- FPSGO and GED parameters on MediaTek, plus the Mali scheduler
+- SFL latency and display colour presets
+
+Display colour in Settings is the quick path: pick Natural, Vivid, Warm, Cool or AMOLED and the preset is written to the panel. Tweaks > Color Scheme opens the same calibration with the exact RGB balance and saturation sliders, so you can adjust a preset by hand or build your own.
+
+### Appearance
+
+- Light, dark, black and system themes, with a live preview before you commit
+- Material Expressive, or a Material You engine built on Noph UI's colour role set
+- Accent palettes with an intensity slider that changes the actual accent, not just a preview
+- Roundness, text size, navigation radius, tab gap and icon scale
+- Floating or docked navigation, with a modern icon capsule for the active tab
+- Banner studio for photos, movable labels, gradient opacity and expressive blur
 
 ---
 

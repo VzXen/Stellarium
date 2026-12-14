@@ -344,11 +344,11 @@ impl App {
         options.confirm_label = "Close".into();
         options.hide_cancel = true;
         options.list = vec![
-            "AndroidX Core, AppCompat, Material".into(),
-            "Kotlin Standard Library and Coroutines".into(),
-            "Retrofit + OkHttp".into(),
-            "Moshi JSON".into(),
-            "Coil image loader".into(),
+            "Noph UI color roles (MIT)".into(),
+            "wasm-bindgen + web-sys".into(),
+            "gloo timers".into(),
+            "serde + serde_json".into(),
+            "Trunk build pipeline".into(),
         ];
         self.open_modal(options);
     }

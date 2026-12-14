@@ -147,16 +147,12 @@ impl Default for Advanced {
 
 #[derive(Clone, Debug)]
 pub struct More {
-    pub display_color: String,
-    pub haptics: String,
     pub display_name: String,
 }
 
 impl Default for More {
     fn default() -> Self {
         Self {
-            display_color: "Natural".into(),
-            haptics: "Medium".into(),
             display_name: "Rina".into(),
         }
     }

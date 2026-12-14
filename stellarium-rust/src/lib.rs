@@ -10,6 +10,7 @@ mod render;
 mod search;
 mod state;
 mod sync;
+mod theme;
 
 use std::cell::RefCell;
 
@@ -139,6 +140,32 @@ impl App {
         });
         dom::on_document("pointercancel", |_event| {
             with_app_mut(|app| app.handle_pointerup());
+        });
+        // Android WebView turns a long press into text selection or a context
+        // menu. Cards should just feel like cards, so suppress both unless the
+        // target is a real text field.
+        dom::on_document("contextmenu", |event| {
+            let editable = event
+                .target()
+                .and_then(|target| target.dyn_into::<Element>().ok())
+                .map(|el| {
+                    matches!(el.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT")
+                        || el.get_attribute("contenteditable").as_deref() == Some("true")
+                })
+                .unwrap_or(false);
+            if !editable {
+                dom::prevent(&event);
+            }
+        });
+        dom::on_document("dragstart", |event| {
+            let image = event
+                .target()
+                .and_then(|target| target.dyn_into::<Element>().ok())
+                .map(|el| el.tag_name().eq_ignore_ascii_case("IMG"))
+                .unwrap_or(false);
+            if image {
+                dom::prevent(&event);
+            }
         });
         dom::on_document("input", |event| {
             if let Some(input) = event
@@ -353,6 +380,7 @@ impl App {
         if let Some(button) = dom::closest(&target, "[data-theme-choice]") {
             let theme = dom::get_attr_el(&button, "data-theme-choice").unwrap_or_default();
             self.appearance.theme = theme.clone();
+            self.save_ui_text("theme", &theme);
             self.apply_appearance();
             self.toast(
                 &format!("{} theme", data::theme_label(&theme)),
@@ -363,6 +391,7 @@ impl App {
         if let Some(button) = dom::closest(&target, "[data-palette]") {
             let palette_key = dom::get_attr_el(&button, "data-palette").unwrap_or_default();
             self.appearance.palette = palette_key.clone();
+            self.save_ui_text("palette", &palette_key);
             self.apply_appearance();
             self.toast(
                 &format!("{} accent", data::palette(&palette_key).name),
@@ -373,6 +402,7 @@ impl App {
         if let Some(button) = dom::closest(&target, "[data-corner]") {
             let corners = dom::get_attr_el(&button, "data-corner").unwrap_or_default();
             self.appearance.corners = corners.clone();
+            self.save_ui_text("corners", &corners);
             self.apply_appearance();
             self.toast(
                 &format!("{} corners", data::corner_label(&corners)),
@@ -383,6 +413,7 @@ impl App {
         if let Some(button) = dom::closest(&target, "[data-nav-style]") {
             let style = dom::get_attr_el(&button, "data-nav-style").unwrap_or_default();
             self.appearance.nav_style = style.clone();
+            self.save_ui_text("navStyle", &style);
             self.apply_appearance();
             self.toast(&format!("Navigation bar {style}"), "smartphone");
             return;
@@ -390,6 +421,7 @@ impl App {
         if let Some(button) = dom::closest(&target, "[data-tab-labels-choice]") {
             let labels = dom::get_attr_el(&button, "data-tab-labels-choice").unwrap_or_default();
             self.appearance.tab_labels = labels.clone();
+            self.save_ui_text("tabLabels", &labels);
             self.apply_appearance();
             self.toast(&format!("Tab labels · {labels}"), "apps");
             return;
@@ -674,6 +706,14 @@ impl App {
                 host::set_pref("ui.swappiness", &format!("{:.0}", self.advanced.swappiness));
             }
             "colorR" | "colorG" | "colorB" | "colorSat" => self.push_color_scheme(),
+            "navCorner" => self.save_ui_num("navRadius", self.appearance.nav_radius),
+            "navSpacing" => self.save_ui_num("navSpacing", self.appearance.nav_spacing),
+            "navSize" => self.save_ui_num("navSize", self.appearance.nav_size),
+            "accentIntensity" => {
+                self.save_ui_num("accentIntensity", self.appearance.accent_intensity)
+            }
+            "textSize" => self.save_ui_num("textSize", self.appearance.text_size),
+            "bannerGradient" => self.save_ui_num("gradient", self.appearance.gradient),
             "bannerTextSize" => {
                 let key = self.banner_type_target();
                 let size = self.banner_text_style(&key).size;
@@ -1506,6 +1546,14 @@ impl App {
             &format!("ui.{key}"),
             if value { "true" } else { "false" },
         );
+    }
+
+    fn save_ui_text(&self, key: &str, value: &str) {
+        host::set_pref(&format!("ui.{key}"), value);
+    }
+
+    fn save_ui_num(&self, key: &str, value: f64) {
+        host::set_pref(&format!("ui.{key}"), &format!("{value:.0}"));
     }
 
     fn retry_host(&mut self) {

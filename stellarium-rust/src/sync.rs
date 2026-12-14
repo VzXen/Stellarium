@@ -417,6 +417,66 @@ impl App {
         if let Some(value) = self.prefs.get("ui.gpuDriver").cloned() {
             self.advanced.gpu_driver = value;
         }
+        if let Some(value) = self.prefs.get("ui.colorEngine").cloned() {
+            if value == "material-you" || value == "expressive" {
+                self.parity.color_engine = value;
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.theme").cloned() {
+            if matches!(value.as_str(), "light" | "dark" | "black" | "system") {
+                self.appearance.theme = value;
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.palette").cloned() {
+            if matches!(
+                value.as_str(),
+                "periwinkle" | "mint" | "peach" | "rose" | "sky" | "gold"
+            ) {
+                self.appearance.palette = value;
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.corners").cloned() {
+            if matches!(value.as_str(), "round" | "smooth" | "soft") {
+                self.appearance.corners = value;
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.navStyle").cloned() {
+            if value == "floating" || value == "docked" {
+                self.appearance.nav_style = value;
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.tabLabels").cloned() {
+            if matches!(value.as_str(), "always" | "selected" | "never") {
+                self.appearance.tab_labels = value;
+            }
+        }
+        let number = |key: &str| {
+            self.prefs
+                .get(key)
+                .and_then(|value| value.parse::<f64>().ok())
+        };
+        if let Some(value) = number("ui.navRadius") {
+            self.appearance.nav_radius = value.clamp(0.0, 28.0);
+        }
+        if let Some(value) = number("ui.navSpacing") {
+            self.appearance.nav_spacing = value.clamp(0.0, 200.0);
+        }
+        if let Some(value) = number("ui.navSize") {
+            self.appearance.nav_size = value.clamp(80.0, 140.0);
+        }
+        if let Some(value) = number("ui.accentIntensity") {
+            self.appearance.accent_intensity = value.clamp(0.0, 200.0);
+        }
+        if let Some(value) = number("ui.textSize") {
+            self.appearance.text_size = value.clamp(85.0, 125.0);
+        }
+        if let Some(value) = number("ui.gradient") {
+            self.appearance.gradient = value.clamp(0.0, 100.0);
+        }
+        // Preferences shape the whole shell, not just these controls. Apply
+        // them here so the theme, palette, navigation and colour engine also
+        // survive a cold start when root is unavailable.
+        self.apply_appearance();
     }
 
     fn load_host_color(&mut self, raw: &str) {
