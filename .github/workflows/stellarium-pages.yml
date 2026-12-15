@@ -118,7 +118,7 @@ jobs:
         run: |
           python3 scripts/package_module.py \
             "Stellarium-${STELLARIUM_VERSION}-${STELLARIUM_VERSION_CODE}.apk" \
-            "$STELLARIUM_VERSION" "$STELLARIUM_VERSION_CODE"
+            "$STELLARIUM_VERSION" "$STELLARIUM_VERSION_CODE" arm64-v8a
           for zip in Stellarium-App-*.zip; do
             echo "== $zip"
             unzip -l "$zip"

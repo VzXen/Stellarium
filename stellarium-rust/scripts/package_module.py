@@ -3,10 +3,10 @@
 
 Usage: package_module.py <apk> [version] [version-code] [arch ...]
 
-Each zip contains the daemons for exactly one CPU architecture. The module
-already selects its binaries at flash time, so shipping both trees in every
-download only doubled the daemon payload. Two smaller per-architecture zips
-carry the same features; omit the arch arguments to build both.
+Each zip contains the daemons for exactly one CPU architecture. Stellarium
+now ships 64-bit only, so the default is one arm64-v8a zip whose name has no
+architecture suffix. Pass explicit arch arguments (arm64-v8a, armeabi-v7a) to
+build extra variants; only then does the name include the architecture.
 
 The module metadata lives in ../module. The APK is copied to Stellarium.apk
 so customize.sh can install it on first flash and action.sh can reinstall it.
@@ -73,7 +73,7 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def build(apk: Path, version: str, code: str, arch: str) -> Path:
+def build(apk: Path, version: str, code: str, arch: str, include_arch: bool) -> Path:
     binaries = ARCH_BINARIES[arch]
 
     if STAGE.exists():
@@ -101,7 +101,8 @@ def build(apk: Path, version: str, code: str, arch: str) -> Path:
         sidecar = target.with_name(target.name + ".sha256")
         sidecar.write_text(sha256(target) + "\n", encoding="ascii")
 
-    out = ROOT / f"Stellarium-App-{version}-{code}-{arch}.zip"
+    suffix = f"-{arch}" if include_arch else ""
+    out = ROOT / f"Stellarium-App-{version}-{code}{suffix}.zip"
     if out.exists():
         out.unlink()
 
@@ -141,7 +142,7 @@ def main() -> None:
         else os.environ.get("STELLARIUM_VERSION_CODE", "571")
     ).strip()
 
-    arches = sys.argv[4:] or list(ARCH_BINARIES)
+    arches = sys.argv[4:] or ["arm64-v8a"]
     for arch in arches:
         if arch not in ARCH_BINARIES:
             fail(f"unsupported architecture: {arch} (use {', '.join(ARCH_BINARIES)})")
@@ -149,8 +150,9 @@ def main() -> None:
     if not (META / "module.prop").is_file():
         fail(f"module metadata missing: {META}")
 
+    include_arch = len(arches) > 1
     for arch in arches:
-        out = build(apk, version, code, arch)
+        out = build(apk, version, code, arch, include_arch)
         print(f"{out} ({out.stat().st_size} bytes)")
 
 

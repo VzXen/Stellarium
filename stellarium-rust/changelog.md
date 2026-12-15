@@ -50,4 +50,5 @@
 - Tweaks keeps one Governor Settings card with live CPU, GPU and I/O chips instead of the three Quick access cards, and every reset control shares the same pill button with a circular-arrow icon badge (the apps-screen rescan button uses the same glyph)
 - Profile changes now use real Android toasts: Performance mode when a game starts, Balanced mode when it ends, and Eco mode when Battery Saver turns on, with Balanced again when it turns off. The Show Toast Notifications switch is honoured by the native receiver and toast even while the WebView is paused
 - The About mascot is now the app logo everywhere: Android adaptive launcher icon, ongoing status notification icon, browser favicon and desktop brand mark
+- Telegram builds are 64-bit only: the flashable module ships only the arm64-v8a daemons and its filename no longer carries an architecture suffix
 - About now shows the maintainers' GitHub profile pictures (Vzxen and Liliya2727) directly from GitHub so they refresh when changed on GitHub, falls back to the mascot offline, and With thanks lists Nightly testers

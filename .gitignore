@@ -31,3 +31,6 @@ manager/local.properties
 
 # Internal architecture
 DAEMONWORKFLOWS.md
+
+__pycache__/
+*.pyc
