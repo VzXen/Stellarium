@@ -7,12 +7,18 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use gloo_timers::callback::Timeout;
 use serde_json::{Map, Value};
 
 use crate::data;
 use crate::dom;
 use crate::host;
 use crate::state::{App, AppProfile};
+
+/// How old an in-memory bridge cache may be and still count as live on the
+/// first read. These include a small grace window over the Java TTLs.
+const SNAPSHOT_FRESH_MS: f64 = 21_000.0;
+const TELEMETRY_FRESH_MS: f64 = 6_000.0;
 
 impl App {
     /// Restores the mirrored preferences before the first paint, so a cold
@@ -30,12 +36,67 @@ impl App {
         }
     }
 
-    /// Read the daemon snapshot. `full` also loads config and app list; the
-    /// periodic poll only refreshes telemetry and the active profile.
+    /// Restores the last-known Home dashboard on boot. The persisted snapshot
+    /// only hydrates when the native shell is present and is labelled as
+    /// cached until a fresh live read arrives.
+    pub fn load_home_cache(&mut self) -> bool {
+        if !host::present() {
+            return false;
+        }
+        let Some(raw) = host::load_home_cache_raw() else {
+            return false;
+        };
+        let now = js_sys::Date::now();
+        let Some(cache) = crate::home_cache::HomeCache::decode(&raw, now) else {
+            host::clear_home_cache();
+            return false;
+        };
+        self.host = cache.host;
+        self.telemetry_history = cache.history;
+        self.host_cached = true;
+        self.host_cached_at = cache.saved_at;
+        self.host_live = false;
+        true
+    }
+
+    fn persist_home_cache(&self) {
+        if !host::present() {
+            return;
+        }
+        let now = js_sys::Date::now();
+        let Some(cache) =
+            crate::home_cache::HomeCache::from_live(&self.host, &self.telemetry_history, now)
+        else {
+            return;
+        };
+        let Some(raw) = cache.encode() else {
+            return;
+        };
+        let _ = host::save_home_cache_raw(&raw);
+    }
+
+    /// Refreshes host state. With the cached bridge API this never blocks the
+    /// JavaScript thread: the background worker rebuilds and the UI polls for
+    /// a new build stamp. Older bridges keep the synchronous behaviour.
     pub fn refresh_host(&mut self, full: bool) {
         if !host::present() {
             return;
         }
+        if !host::has_cached_api() {
+            self.refresh_host_sync(full);
+            return;
+        }
+        if full {
+            self.request_host_snapshot(true, true);
+        } else {
+            self.request_host_telemetry();
+        }
+    }
+
+    /// Legacy bridge path: call the blocking bridge methods directly. Boot
+    /// still reaches this only after the first frame so the initial paint is
+    /// not held up by the root probe.
+    fn refresh_host_sync(&mut self, full: bool) {
         let Some(snapshot) = (if full {
             host::snapshot()
         } else {
@@ -43,150 +104,240 @@ impl App {
         }) else {
             return;
         };
+        let stamp = js_sys::Date::now();
+        self.apply_host_payload(&snapshot, full, stamp, full);
+    }
+
+    /// Starts the deferred host sync after the first Home frame has painted.
+    pub fn start_host_sync(&mut self) {
+        if !host::present() || self.host_sync_started {
+            return;
+        }
+        self.host_sync_started = true;
+        if !host::has_cached_api() {
+            self.refresh_host_sync(true);
+            return;
+        }
+        let before = host::snapshot_stamp();
+        let fetched = host::snapshot_cached_with_stamp();
+        let now = js_sys::Date::now();
+        if let Some((value, stamp)) = &fetched {
+            let age = now - *stamp;
+            if age >= -60_000.0 && age <= SNAPSHOT_FRESH_MS {
+                self.apply_host_payload(value, true, *stamp, false);
+                return;
+            }
+        }
+        // The bridge cache was empty or stale; snapshotCached() has already
+        // asked the Java worker to rebuild it. Poll briefly for the new stamp.
+        let baseline = if let Some((_, stamp)) = &fetched {
+            *stamp
+        } else {
+            before
+        };
+        if !self.host_poll_full_pending {
+            self.host_poll_full_pending = true;
+            self.host_poll_full_baseline = baseline;
+            self.host_poll_full_announce = false;
+        }
+        self.host_poll_attempts = 0;
+        self.schedule_host_poll(150);
+    }
+
+    fn request_host_snapshot(&mut self, force: bool, announce: bool) {
+        let before = host::snapshot_stamp();
+        if force {
+            host::refresh_snapshot();
+        }
+        if !self.host_poll_full_pending {
+            self.host_poll_full_pending = true;
+            self.host_poll_full_baseline = before;
+            self.host_poll_full_announce = announce;
+        } else if announce {
+            self.host_poll_full_announce = true;
+        }
+        self.host_poll_attempts = 0;
+        self.schedule_host_poll(150);
+    }
+
+    fn request_host_telemetry(&mut self) {
+        let before = host::telemetry_stamp();
+        let fetched = host::telemetry_cached_with_stamp();
+        let now = js_sys::Date::now();
+        if let Some((value, stamp)) = &fetched {
+            let age = now - *stamp;
+            if *stamp > self.host_telemetry_stamp && age <= TELEMETRY_FRESH_MS {
+                self.apply_host_payload(value, false, *stamp, false);
+                return;
+            }
+            if age <= TELEMETRY_FRESH_MS && *stamp <= self.host_telemetry_stamp {
+                // This build was already applied and is still fresh.
+                return;
+            }
+        }
+        if self.host_poll_full_pending {
+            // A full snapshot rebuild publishes a fresh telemetry cache too.
+            return;
+        }
+        let baseline = if let Some((_, stamp)) = &fetched {
+            *stamp
+        } else {
+            before
+        };
+        if !self.host_poll_telemetry_pending {
+            self.host_poll_telemetry_pending = true;
+            self.host_poll_telemetry_baseline = baseline;
+        }
+        self.host_poll_attempts = 0;
+        self.schedule_host_poll(150);
+    }
+
+    pub fn host_poll_tick(&mut self, generation: u32) {
+        if generation != self.host_sync_gen {
+            return;
+        }
+        if !host::present() || !host::has_cached_api() {
+            return;
+        }
+        let mut applied_full = false;
+        if self.host_poll_full_pending {
+            let stamp = host::snapshot_stamp();
+            if stamp > 0.0 && stamp != self.host_poll_full_baseline {
+                if let Some((value, actual_stamp)) = host::snapshot_cached_with_stamp() {
+                    if actual_stamp != self.host_poll_full_baseline {
+                        let announce = self.host_poll_full_announce;
+                        self.host_poll_full_pending = false;
+                        self.host_poll_full_announce = false;
+                        self.host_poll_telemetry_pending = false;
+                        self.apply_host_payload(&value, true, actual_stamp, announce);
+                        applied_full = true;
+                    }
+                }
+            }
+        }
+        if !applied_full && self.host_poll_telemetry_pending {
+            let stamp = host::telemetry_stamp();
+            if stamp > 0.0 && stamp != self.host_poll_telemetry_baseline {
+                if let Some((value, actual_stamp)) = host::telemetry_cached_with_stamp() {
+                    if actual_stamp != self.host_poll_telemetry_baseline {
+                        let new_build = actual_stamp != self.host_telemetry_stamp;
+                        self.host_poll_telemetry_pending = false;
+                        if new_build {
+                            self.apply_host_payload(&value, false, actual_stamp, false);
+                        }
+                    }
+                }
+            }
+        }
+        if !self.host_poll_full_pending && !self.host_poll_telemetry_pending {
+            self.host_poll_attempts = 0;
+            return;
+        }
+        self.host_poll_attempts = self.host_poll_attempts.saturating_add(1);
+        let limit = if self.host_poll_full_pending { 40 } else { 12 };
+        if self.host_poll_attempts >= limit {
+            self.host_poll_full_pending = false;
+            self.host_poll_full_announce = false;
+            self.host_poll_telemetry_pending = false;
+            self.host_poll_attempts = 0;
+            return;
+        }
+        let shift = self.host_poll_attempts.min(3);
+        let delay = (150u32 << shift).min(1000);
+        self.schedule_host_poll(delay);
+    }
+
+    fn schedule_host_poll(&mut self, delay_ms: u32) {
+        self.host_sync_gen = self.host_sync_gen.wrapping_add(1);
+        let generation = self.host_sync_gen;
+        let timer = gloo_timers::callback::Timeout::new(delay_ms, move || {
+            crate::with_app_mut(|app| app.host_poll_tick(generation));
+        });
+        self.layer_timers.insert("host-sync-poll".into(), timer);
+    }
+
+    /// Applies a full snapshot or a lightweight telemetry payload. `full`
+    /// also loads prefs, app list, config and engine choices. `stamp` is the
+    /// bridge build time in epoch milliseconds (0 when unknown).
+    pub fn apply_host_payload(&mut self, snapshot: &Value, full: bool, stamp: f64, announce: bool) {
+        let was_cached = self.host_cached;
+        let was_live = self.host_live;
         let root = snapshot
             .get("root")
             .and_then(Value::as_bool)
             .unwrap_or(false);
         self.host.root = root;
         self.host.connected = root;
-
-        // Device identity comes from the Java shell, so it is available even
-        // before root is granted. This is what keeps the Home cards honest.
-        if let Some(device) = snapshot.get("device") {
-            if let Some(model) = text(device.get("model")) {
-                self.host.model = model;
-            }
-            if let Some(android) = text(device.get("android")) {
-                self.host.android = android;
-            }
-            if let Some(cores) = number(device.get("cores")) {
-                self.host.cores = (cores as u32).max(1);
-            }
-            if let Some(value) = text(device.get("soc")) {
-                self.host.soc_model = value;
-            }
-            if let Some(value) = text(device.get("kernel")) {
-                self.host.kernel = value;
-            }
-            if let Some(value) = text(device.get("rootManager")) {
-                self.host.root_manager = value;
-            }
-            if let Some(value) = text(device.get("appVersion")) {
-                self.host.app_version = value;
-            }
-            if let Some(value) = number(device.get("appVersionCode")) {
-                self.host.app_version_code = value as i64;
-            }
-            if let Some(value) = text(device.get("appPackage")) {
-                self.host.app_package = value;
-            }
-            if let Some(value) = text(device.get("cache")) {
-                self.cache = value;
-            }
-            if let Some(value) = text(device.get("appUpdated")) {
-                self.host.app_updated = value;
-            }
-            let width = number(device.get("width")).unwrap_or(0.0) as i32;
-            let height = number(device.get("height")).unwrap_or(0.0) as i32;
-            if width > 0 && height > 0 {
-                self.host.width = width;
-                self.host.height = height;
-                self.host.display = format!("{width} × {height}");
-            }
-            if let Some(refresh) = number(device.get("refresh")) {
-                let refresh = refresh as u32;
-                if refresh > 0 {
-                    self.host.refresh = refresh;
-                }
-            }
-            if let Some(gpu) = device.get("gpu") {
-                if let Some(value) = text(gpu.get("vendor")) {
-                    self.host.gpu_vendor = value;
-                }
-                if let Some(value) = text(gpu.get("model")) {
-                    self.host.gpu_model = value;
-                }
-                self.host.hwui_vulkan = gpu
-                    .get("vulkan")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(self.host.hwui_vulkan);
-                let renderers = strings(gpu.get("renderers"));
-                if !renderers.is_empty() {
-                    self.host.renderer_options = renderers;
-                }
-                let drivers = strings(gpu.get("drivers"));
-                if !drivers.is_empty() {
-                    self.host.gpu_drivers = drivers;
-                }
+        self.host_live = true;
+        self.host_cached = false;
+        self.host_cached_at = 0.0;
+        if stamp > 0.0 {
+            if full {
+                self.host_snapshot_stamp = stamp;
+                self.host_telemetry_stamp = stamp;
+            } else {
+                self.host_telemetry_stamp = stamp;
             }
         }
 
+        if let Some(device) = snapshot.get("device") {
+            self.apply_device_snapshot(device);
+        }
+
         if full {
-            // Preferences and the installed package list are readable without
-            // root. Loading them here keeps the GPU/renderer choices and the
-            // library real even while the daemon gate is showing.
             self.apply_prefs(snapshot.get("prefs"));
             self.sanitize_hardware_choices();
-            self.load_host_applist(&snapshot);
+            self.icon_attempted.clear();
+            self.load_host_applist(snapshot);
         }
 
         if !root {
             self.host.service = false;
-            if full {
+            // Status reads are unavailable without root. Clear any transient
+            // values (possibly hydrated from the cache) instead of letting
+            // stale battery, CPU or PID numbers look live next to the gate.
+            self.host.battery = -1;
+            self.host.temperature = 0.0;
+            self.host.cpu = 0;
+            self.host.ram_used = 0.0;
+            self.host.ram_percent = 0;
+            self.host.uptime = 0;
+            self.host.fps = 0.0;
+            self.host.fpsgo_node = -1;
+            self.host.pid.clear();
+            // A root-denied read invalidates the last-known dashboard: drop
+            // the persisted cache and the cached sparkline window so a later
+            // grant never mixes stale cached samples with fresh live ones.
+            self.telemetry_history.clear();
+            if host::present() {
+                host::clear_home_cache();
+            }
+            if full && announce {
                 self.toast("Root access required", "lock");
+            }
+            if full {
                 self.render_advanced();
                 self.render_apps();
             }
+            if full || was_cached || !was_live {
+                self.tweaks.thermal = "balanced".to_string();
+                self.render_tweaks();
+                self.render_parity_summaries();
+                self.render_game_space();
+            }
             self.sync_status_notification();
-            self.render_host_telemetry();
+            self.render_host_telemetry_view(false);
             return;
         }
+
         let previous_profile = self.host.profile;
         if let Some(available) = snapshot.get("available") {
             self.host.available_cpu = strings(available.get("cpu"));
             self.host.available_io = strings(available.get("io"));
             self.host.available_mali = strings(available.get("mali"));
         }
-
         if let Some(status) = snapshot.get("status") {
-            if let Some(profile) = number(status.get("profile")) {
-                let profile = profile as i64;
-                if (1..=3).contains(&profile) {
-                    self.host.profile = profile as u8;
-                }
-            }
-            self.host.battery = number(status.get("battery"))
-                .map(|value| value as i32)
-                .unwrap_or(-1);
-            self.host.temperature = number(status.get("temperature")).unwrap_or(0.0);
-            self.host.cpu = number(status.get("cpu"))
-                .map(|value| value as i32)
-                .unwrap_or(0);
-            self.host.ram_used = number(status.get("ramUsedGb")).unwrap_or(0.0);
-            self.host.ram_percent = number(status.get("ramPercent"))
-                .map(|value| value as i32)
-                .unwrap_or(0);
-            self.host.uptime = number(status.get("uptime"))
-                .map(|value| value as u64)
-                .unwrap_or(0);
-            self.host.fps = number(status.get("fps")).unwrap_or(0.0);
-            self.host.fpsgo_node = number(status.get("fpsgoNode"))
-                .map(|value| value as i32)
-                .unwrap_or(-1);
-            if let Some(refresh) = number(status.get("refresh")) {
-                let refresh = refresh as u32;
-                if refresh > 0 {
-                    self.host.refresh = refresh;
-                }
-            }
-            if self.host.refresh > 0 {
-                self.tweaks.refresh = self.host.refresh.to_string();
-            }
-            self.host.service = status
-                .get("service")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-            self.host.pid = text(status.get("pid")).unwrap_or_default();
+            self.apply_status_snapshot(status);
         }
 
         if full {
@@ -225,7 +376,7 @@ impl App {
             3 => "battery".to_string(),
             _ => "balanced".to_string(),
         };
-        if full || previous_profile != profile {
+        if full || previous_profile != profile || was_cached || !was_live {
             self.render_tweaks();
             self.render_parity_summaries();
         }
@@ -241,7 +392,121 @@ impl App {
             self.populate_app();
         }
         self.sync_status_notification();
-        self.render_host_telemetry();
+        self.render_host_telemetry_view(true);
+        self.persist_home_cache();
+        if full {
+            self.schedule_visible_icons();
+        }
+    }
+
+    fn apply_device_snapshot(&mut self, device: &Value) {
+        if let Some(model) = text(device.get("model")) {
+            self.host.model = model;
+        }
+        if let Some(android) = text(device.get("android")) {
+            self.host.android = android;
+        }
+        if let Some(cores) = number(device.get("cores")) {
+            self.host.cores = (cores as u32).max(1);
+        }
+        if let Some(value) = text(device.get("soc")) {
+            self.host.soc_model = value;
+        }
+        if let Some(value) = text(device.get("kernel")) {
+            self.host.kernel = value;
+        }
+        if let Some(value) = text(device.get("rootManager")) {
+            self.host.root_manager = value;
+        }
+        if let Some(value) = text(device.get("appVersion")) {
+            self.host.app_version = value;
+        }
+        if let Some(value) = number(device.get("appVersionCode")) {
+            self.host.app_version_code = value as i64;
+        }
+        if let Some(value) = text(device.get("appPackage")) {
+            self.host.app_package = value;
+        }
+        if let Some(value) = text(device.get("cache")) {
+            self.cache = value;
+        }
+        if let Some(value) = text(device.get("appUpdated")) {
+            self.host.app_updated = value;
+        }
+        let width = number(device.get("width")).unwrap_or(0.0) as i32;
+        let height = number(device.get("height")).unwrap_or(0.0) as i32;
+        if width > 0 && height > 0 {
+            self.host.width = width;
+            self.host.height = height;
+            self.host.display = format!("{width} \u{00d7} {height}");
+        }
+        if let Some(refresh) = number(device.get("refresh")) {
+            let refresh = refresh as u32;
+            if refresh > 0 {
+                self.host.refresh = refresh;
+            }
+        }
+        if let Some(gpu) = device.get("gpu") {
+            if let Some(value) = text(gpu.get("vendor")) {
+                self.host.gpu_vendor = value;
+            }
+            if let Some(value) = text(gpu.get("model")) {
+                self.host.gpu_model = value;
+            }
+            self.host.hwui_vulkan = gpu
+                .get("vulkan")
+                .and_then(Value::as_bool)
+                .unwrap_or(self.host.hwui_vulkan);
+            let renderers = strings(gpu.get("renderers"));
+            if !renderers.is_empty() {
+                self.host.renderer_options = renderers;
+            }
+            let drivers = strings(gpu.get("drivers"));
+            if !drivers.is_empty() {
+                self.host.gpu_drivers = drivers;
+            }
+        }
+    }
+
+    fn apply_status_snapshot(&mut self, status: &Value) {
+        if let Some(profile) = number(status.get("profile")) {
+            let profile = profile as i64;
+            if (1..=3).contains(&profile) {
+                self.host.profile = profile as u8;
+            }
+        }
+        self.host.battery = number(status.get("battery"))
+            .map(|value| value as i32)
+            .unwrap_or(-1);
+        self.host.temperature = number(status.get("temperature")).unwrap_or(0.0);
+        self.host.cpu = number(status.get("cpu"))
+            .map(|value| value as i32)
+            .unwrap_or(0);
+        self.host.ram_used = number(status.get("ramUsedGb")).unwrap_or(0.0);
+        self.host.ram_percent = number(status.get("ramPercent"))
+            .map(|value| value as i32)
+            .unwrap_or(0);
+        self.host.uptime = number(status.get("uptime"))
+            .map(|value| value as u64)
+            .unwrap_or(0);
+        self.host.fps = number(status.get("fps")).unwrap_or(0.0);
+        self.host.fpsgo_node = number(status.get("fpsgoNode"))
+            .map(|value| value as i32)
+            .unwrap_or(-1);
+        if let Some(refresh) = number(status.get("refresh")) {
+            let refresh = refresh as u32;
+            if refresh > 0 {
+                self.host.refresh = refresh;
+            }
+        }
+        if self.host.refresh > 0 {
+            self.tweaks.refresh = self.host.refresh.to_string();
+        }
+        self.host.service = status
+            .get("service")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.host.pid = text(status.get("pid")).unwrap_or_default();
     }
 
     /* ------------------------------------------------------------------ */
@@ -684,29 +949,156 @@ impl App {
         }
 
         // On a real phone, hide anything that is neither installed nor
-        // configured instead of showing the demo library.
+        // configured instead of showing the demo library. Launcher icons are
+        // fetched later, one per timer tick, only while a screen that shows
+        // them is open; asking PackageManager for every app synchronously
+        // here used to stall the full refresh and the Home first paint.
         if installed.is_some() {
             self.apps
                 .retain(|app| seen.contains(&app.pkg) && !is_example_package(&app.pkg));
-            // Launcher icons come from PackageManager through the bridge. The
-            // bridge caches each PNG, so later full refreshes are cheap.
-            if host::present() {
-                for app in &mut self.apps {
-                    if app.icon_data.is_empty() && app.pkg.contains('.') {
-                        app.icon_data = host::app_icon(&app.pkg);
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Lazy launcher icons                                                 */
+    /* ------------------------------------------------------------------ */
+
+    /// Invalidates any queued icon tick and starts a chunked loader when the
+    /// screen currently on stage shows app icons. Home never triggers icon
+    /// work; visiting Apps, Game Space or an app detail lazily fills the
+    /// visible tiles one per tick.
+    pub fn schedule_visible_icons(&mut self) {
+        self.icon_load_gen = self.icon_load_gen.wrapping_add(1);
+        let generation = self.icon_load_gen;
+        self.layer_timers.remove("icon-load");
+        if !host::present() || self.next_icon_pkg().is_none() {
+            return;
+        }
+        self.queue_icon_tick(generation, 40);
+    }
+
+    fn queue_icon_tick(&mut self, generation: u32, delay_ms: u32) {
+        let timer = Timeout::new(delay_ms, move || {
+            crate::with_app_mut(|app| app.icon_tick(generation));
+        });
+        self.layer_timers.insert("icon-load".into(), timer);
+    }
+
+    fn next_icon_pkg(&self) -> Option<String> {
+        if !host::present() || !self.host_live || !self.host.connected {
+            return None;
+        }
+        let mut ordered: Vec<String> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        match self.active_screen.as_str() {
+            "apps" => {
+                for row in dom::qsa(".app-row[data-app]") {
+                    let id = dom::get_attr_el(&row, "data-app").unwrap_or_default();
+                    if let Some(app) = self.apps.iter().find(|app| app.id == id) {
+                        push_icon_candidate(&mut ordered, &mut seen, &app.pkg);
+                    }
+                }
+                for app in &self.apps {
+                    push_icon_candidate(&mut ordered, &mut seen, &app.pkg);
+                }
+            }
+            "gamespace" => {
+                for card in dom::qsa(".gs-rail-item[data-gs-launch], .gs-recent-card[data-gs-launch]")
+                {
+                    let pkg = dom::get_attr_el(&card, "data-gs-launch").unwrap_or_default();
+                    push_icon_candidate(&mut ordered, &mut seen, &pkg);
+                }
+                let mut games: Vec<&AppProfile> =
+                    self.apps.iter().filter(|app| app.service).collect();
+                games.sort_by(|a, b| {
+                    self.last_used
+                        .get(&b.id)
+                        .copied()
+                        .unwrap_or(0)
+                        .cmp(&self.last_used.get(&a.id).copied().unwrap_or(0))
+                        .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+                });
+                for app in games {
+                    push_icon_candidate(&mut ordered, &mut seen, &app.pkg);
+                }
+            }
+            "app" => {
+                if let Some(app) = self.current_app() {
+                    push_icon_candidate(&mut ordered, &mut seen, &app.pkg);
+                }
+            }
+            _ => {}
+        }
+        ordered.into_iter().find(|pkg| {
+            self.apps.iter().any(|app| {
+                &app.pkg == pkg
+                    && app.icon_data.is_empty()
+                    && !self.icon_attempted.contains(pkg.as_str())
+            })
+        })
+    }
+
+    fn icon_tick(&mut self, generation: u32) {
+        if generation != self.icon_load_gen {
+            return;
+        }
+        let Some(pkg) = self.next_icon_pkg() else {
+            return;
+        };
+        // Remember the attempt even when the bridge has no icon for this
+        // package so an empty result never turns into a retry loop.
+        self.icon_attempted.insert(pkg.clone());
+        let data = host::app_icon(&pkg);
+        if !data.is_empty() {
+            let current_id = self.current_app().map(|app| app.id.clone());
+            let mut changed: Vec<(String, String)> = Vec::new();
+            let mut active_changed = false;
+            for app in &mut self.apps {
+                if app.pkg == pkg {
+                    app.icon_data = data.clone();
+                    changed.push((app.id.clone(), app.icon.clone()));
+                    if current_id.as_deref() == Some(app.id.as_str()) {
+                        active_changed = true;
                     }
                 }
             }
+            let app_img = format!("<img src=\"{data}\" alt=\"\" loading=\"lazy\">");
+            let tile_img = format!("<img src=\"{data}\" alt=\"\">");
+            for (id, icon) in &changed {
+                for row in dom::qsa(".app-row[data-app]") {
+                    if dom::get_attr_el(&row, "data-app").as_deref() != Some(id.as_str()) {
+                        continue;
+                    }
+                    if let Some(el) = dom::qs_within(&row, ".app-icon") {
+                        dom::set_attr_el(&el, "class", &format!("app-icon {icon} has-img"));
+                        dom::set_html_el(&el, &app_img);
+                    }
+                }
+            }
+            for card in dom::qsa(".gs-rail-item[data-gs-launch]") {
+                if dom::get_attr_el(&card, "data-gs-launch").as_deref() != Some(pkg.as_str()) {
+                    continue;
+                }
+                if let Some(tile) = dom::qs_within(&card, ".gs-game-tile") {
+                    dom::add_class(&tile, "has-img");
+                    dom::set_html_el(&tile, &tile_img);
+                }
+            }
+            for card in dom::qsa(".gs-recent-card[data-gs-launch]") {
+                if dom::get_attr_el(&card, "data-gs-launch").as_deref() != Some(pkg.as_str()) {
+                    continue;
+                }
+                if let Some(icon_el) = dom::qs_within(&card, ".gs-recent-icon") {
+                    dom::add_class(&icon_el, "has-img");
+                    dom::set_html_el(&icon_el, &tile_img);
+                }
+            }
+            if active_changed {
+                self.populate_app();
+            }
         }
-
-        // The active app may have disappeared from the list.
-        let current = self.current_app_id.clone();
-        if current
-            .as_ref()
-            .map(|id| !self.apps.iter().any(|app| &app.id == id))
-            .unwrap_or(true)
-        {
-            self.current_app_id = self.apps.first().map(|app| app.id.clone());
+        if generation == self.icon_load_gen && self.next_icon_pkg().is_some() {
+            self.queue_icon_tick(generation, 30);
         }
     }
 
@@ -714,22 +1106,98 @@ impl App {
     /* Telemetry                                                           */
     /* ------------------------------------------------------------------ */
 
+    pub fn host_pending(&self) -> bool {
+        host::present() && !self.host_live && !self.host_cached
+    }
+
+    pub fn host_cached_mode(&self) -> bool {
+        host::present() && self.host_cached && self.host.connected
+    }
+
+    fn cached_age_label(&self) -> String {
+        crate::home_cache::format_age(self.host_cached_at, js_sys::Date::now())
+    }
+
+    /// Renders the Home telemetry cards from the current host state. Only a
+    /// live connected read appends a sparkline sample; cached hydration and
+    /// any pending first read never invent samples.
     pub fn render_host_telemetry(&mut self) {
-        if self.host.connected {
-            let cpu = self.host.cpu.clamp(0, 100) as f64;
-            let temp = if self.host.temperature.is_finite() {
-                self.host.temperature
-            } else {
-                0.0
-            };
-            let ram = if self.host.ram_percent > 0 {
-                Some(self.host.ram_percent.clamp(0, 100) as f64)
-            } else {
-                None
-            };
-            self.telemetry_history.push(cpu, temp, ram);
+        if !host::present() {
+            return;
+        }
+        let push_sample = !self.host_cached && self.host.connected;
+        self.render_host_telemetry_view(push_sample);
+    }
+
+    fn render_host_pending(&self) {
+        self.render_host_identity();
+        dom::set_html(
+            "#homeServiceChip",
+            "<span class=\"dot amber\"></span> Checking root",
+        );
+        for (selector, value) in [
+            ("#homeCpuValue", "—"),
+            ("#homeCpuSub", "Waiting for host"),
+            ("#homeTempValue", "—"),
+            ("#homeTempSub", "Waiting for host"),
+            ("#homeRamValue", "—"),
+            ("#homeRamSub", "Waiting for host"),
+            ("#homeRefreshValue", "—"),
+            ("#homeRefreshSub", "Waiting for host"),
+        ] {
+            dom::set_text(selector, value);
+        }
+        reset_telemetry_visuals();
+        dom::set_text("#homeTelemetrySamples", "Waiting for host");
+        for element in dom::qsa("[data-banner-el='status'] .banner-status") {
+            dom::set_html_el(
+                &element,
+                "<span class=\"dot amber\"></span> Checking host",
+            );
+        }
+        for element in dom::qsa("[data-banner-el='alive'] .chip") {
+            dom::set_html_el(
+                &element,
+                "<span class=\"dot amber\"></span>Checking daemon",
+            );
+        }
+        for element in dom::qsa("[data-banner-el='kernel'] .chip") {
+            dom::set_html_el(
+                &element,
+                "<span class=\"dot amber\"></span>Checking root",
+            );
+        }
+        self.render_host_gate();
+    }
+
+    pub fn render_host_telemetry_view(&mut self, push_sample: bool) {
+        if self.host_pending() {
+            self.render_host_pending();
+            return;
+        }
+        let cached = self.host_cached_mode();
+        let cached_age = if cached {
+            self.cached_age_label()
         } else {
-            self.telemetry_history.clear();
+            String::new()
+        };
+        if push_sample {
+            if self.host.connected {
+                let cpu = self.host.cpu.clamp(0, 100) as f64;
+                let temp = if self.host.temperature.is_finite() {
+                    self.host.temperature
+                } else {
+                    0.0
+                };
+                let ram = if self.host.ram_percent > 0 {
+                    Some(self.host.ram_percent.clamp(0, 100) as f64)
+                } else {
+                    None
+                };
+                self.telemetry_history.push(cpu, temp, ram);
+            } else {
+                self.telemetry_history.clear();
+            }
         }
 
         let host = &self.host;
@@ -873,10 +1341,14 @@ impl App {
         let samples = history.cpu.len();
         dom::set_text(
             "#homeTelemetrySamples",
-            &match samples {
-                0 => String::new(),
-                1 => "1 sample".to_string(),
-                n => format!("{n} samples"),
+            &if cached {
+                format!("Last known · {cached_age}")
+            } else {
+                match samples {
+                    0 => String::new(),
+                    1 => "1 sample".to_string(),
+                    n => format!("{n} samples"),
+                }
             },
         );
         for pill in dom::qsa("[data-gs-battery]") {
@@ -934,15 +1406,25 @@ impl App {
         if host.refresh > 0 {
             dom::set_text("#homeRefreshValue", &format!("{} Hz · active", host.refresh));
             dom::set_text("#homeRefreshSub", "Current display mode");
+        } else {
+            dom::set_text("#homeRefreshValue", "—");
+            dom::set_text("#homeRefreshSub", "Refresh rate unavailable");
         }
-        dom::set_html(
-            "#homeServiceChip",
-            if host.service {
-                "<span class=\"dot green\"></span> Service active"
-            } else {
-                "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Service offline"
-            },
-        );
+        if cached {
+            dom::set_html(
+                "#homeServiceChip",
+                &format!("<span class=\"dot amber\"></span> Last known · {cached_age}"),
+            );
+        } else {
+            dom::set_html(
+                "#homeServiceChip",
+                if host.service {
+                    "<span class=\"dot green\"></span> Service active"
+                } else {
+                    "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span> Service offline"
+                },
+            );
+        }
 
         let profile = match host.profile {
             1 => "Performance",
@@ -951,27 +1433,40 @@ impl App {
         };
         let uptime = format_uptime(host.uptime);
         for element in dom::qsa("[data-banner-el='status'] .banner-status") {
-            dom::set_html_el(
-                &element,
-                &format!(
+            let html = if cached {
+                format!(
+                    "<span class=\"dot amber\"></span> {profile} <span class=\"sep\"></span> Last known · {cached_age}"
+                )
+            } else {
+                format!(
                     "<span class=\"dot green\"></span> {profile} <span class=\"sep\"></span> {uptime}"
-                ),
-            );
+                )
+            };
+            dom::set_html_el(&element, &html);
         }
         for element in dom::qsa("[data-banner-el='alive'] .chip") {
-            dom::set_html_el(
-                &element,
+            let html = if cached {
                 if host.service {
-                    "<span class=\"dot green\"></span>Alive · daemon"
+                    "<span class=\"dot amber\"></span>Daemon · last known".to_string()
                 } else {
-                    "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span>Daemon stopped"
-                },
-            );
+                    "<span class=\"dot amber\"></span>Daemon offline · last known".to_string()
+                }
+            } else if host.service {
+                "<span class=\"dot green\"></span>Alive · daemon".to_string()
+            } else {
+                "<span class=\"dot\" style=\"background:var(--red,#ff5a5f)\"></span>Daemon stopped"
+                    .to_string()
+            };
+            dom::set_html_el(&element, &html);
         }
         for element in dom::qsa("[data-banner-el='kernel'] .chip") {
             dom::set_html_el(
                 &element,
-                "<span class=\"dot green\"></span>Kernel active",
+                if cached {
+                    "<span class=\"dot amber\"></span>Kernel · last known"
+                } else {
+                    "<span class=\"dot green\"></span>Kernel active"
+                },
             );
         }
         self.render_host_gate();
@@ -981,6 +1476,11 @@ impl App {
     /// demo markup. Without this the app keeps showing the values it shipped
     /// with, which makes a working install look stale.
     fn render_host_identity(&self) {
+        if self.host_pending() {
+            dom::set_text("#homeRootManager", "Checking root");
+            dom::set_text("#homeRootSub", "Waiting for host");
+            return;
+        }
         let host = &self.host;
         dom::set_text(
             "#homeSocValue",
@@ -1145,6 +1645,12 @@ impl App {
         let Some(gate) = dom::qs("#hostGate") else {
             return;
         };
+        // Before a live read lands, a cached or pending screen must not claim
+        // root is missing or the daemon is down; wait for the real probe.
+        if host::present() && !self.host_live {
+            dom::set_hidden_el(&gate, true);
+            return;
+        }
         if self.host.connected && self.host.service {
             dom::set_hidden_el(&gate, true);
             return;
@@ -1452,6 +1958,15 @@ fn spark_paths(
     }
     let area = format!("{line} L64.0 18.0 L0.0 18.0 Z");
     (line, area)
+}
+
+fn push_icon_candidate(ordered: &mut Vec<String>, seen: &mut HashSet<String>, pkg: &str) {
+    if pkg.is_empty() || !pkg.contains('.') || is_example_package(pkg) {
+        return;
+    }
+    if seen.insert(pkg.to_string()) {
+        ordered.push(pkg.to_string());
+    }
 }
 
 fn apply_app_config(app: &mut AppProfile, config: &Map<String, Value>) {

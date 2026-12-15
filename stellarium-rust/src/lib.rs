@@ -3,6 +3,7 @@ mod choices;
 mod data;
 mod dom;
 mod eggs;
+mod home_cache;
 mod host;
 mod modals;
 mod onboard;
@@ -67,12 +68,16 @@ impl App {
         self.apply_shell_mode();
         self.inject_search_buttons();
         self.init_banner_studio();
-        // Restore the mirrored UI preferences before the first render so the
-        // saved theme, corners, text size and name are painted immediately.
+        // Restore the mirrored UI preferences and the last-known Home
+        // snapshot before the first render so the screen opens with real
+        // values instead of flashing defaults while the bridge warms up.
         self.load_local_prefs();
         self.search_history = crate::search::load_search_history();
+        self.load_home_cache();
         self.render_everything();
-        self.refresh_host(true);
+        if host::present() {
+            self.render_host_telemetry();
+        }
         self.update_update_card();
         self.update_egg_badges();
         self.update_clock();
@@ -88,6 +93,14 @@ impl App {
 
         self.wire_events();
 
+        // Let the first Home frame paint before the host sync starts. The
+        // native worker is already warming its cache, so this usually finds
+        // a fresh build and never blocks the initial paint on a root probe.
+        let host_start = Timeout::new(50, || {
+            with_app_mut(|app| app.start_host_sync());
+        });
+        host_start.forget();
+
         let clock = Interval::new(30_000, || {
             with_app_mut(|app| app.update_clock());
         });
@@ -97,7 +110,15 @@ impl App {
         });
         uptime.forget();
         let host_poll = Interval::new(10_000, || {
-            with_app_mut(|app| app.refresh_host(false));
+            with_app_mut(|app| {
+                if app.host_snapshot_stamp <= 0.0 {
+                    // The first full read never landed; keep asking for it
+                    // instead of settling for telemetry without device/prefs.
+                    app.refresh_host(true);
+                } else {
+                    app.refresh_host(false);
+                }
+            });
         });
         host_poll.forget();
         self.schedule_banner_whisper(8_000);
@@ -1107,6 +1128,9 @@ impl App {
             self.render_game_space();
             self.render_gs_view();
         }
+        // Launcher icons load one per tick, and only for screens that show
+        // them; leaving those screens cancels any queued tick.
+        self.schedule_visible_icons();
     }
 
     pub fn go_back(&mut self) {
@@ -1237,22 +1261,38 @@ impl App {
                 self.apply_appearance();
             }
         }
+        if self.host_cached {
+            // Keep the "Last known" age label honest while the cached Home
+            // waits for the live read to replace it.
+            self.render_host_telemetry_view(false);
+        }
         self.render_greeting();
     }
 
     fn update_uptime(&mut self) {
-        let uptime = if self.host.connected && self.host.uptime > 0 {
-            self.host.uptime
+        let uptime = if host::present() {
+            if self.host_live && self.host.connected && self.host.uptime > 0 {
+                Some(self.host.uptime)
+            } else {
+                // Never show the browser demo clock on a phone while the
+                // first live read is pending, cached, or root is missing.
+                None
+            }
+        } else if self.host.connected && self.host.uptime > 0 {
+            Some(self.host.uptime)
         } else {
-            ((js_sys::Date::now() - self.boot_time) / 1000.0).floor() as u64 + 42 * 60 + 19
+            Some(((js_sys::Date::now() - self.boot_time) / 1000.0).floor() as u64 + 42 * 60 + 19)
         };
-        let hours = uptime / 3600;
-        let minutes = (uptime % 3600) / 60;
-        let seconds = uptime % 60;
-        dom::set_text(
-            "#deviceUptime",
-            &format!("{hours}h {minutes}m {seconds}s"),
-        );
+        let label = match uptime {
+            Some(uptime) => {
+                let hours = uptime / 3600;
+                let minutes = (uptime % 3600) / 60;
+                let seconds = uptime % 60;
+                format!("{hours}h {minutes}m {seconds}s")
+            }
+            None => "—".to_string(),
+        };
+        dom::set_text("#deviceUptime", &label);
     }
 
     fn render_greeting(&self) {

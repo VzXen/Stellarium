@@ -562,6 +562,10 @@ a { color: inherit; text-decoration: none; }
   animation: screenIn var(--dur-slow) var(--ease-out) both;
 }
 .no-motion .screen.is-active { animation: none; }
+/* Home is the heaviest screen. Replaying the enter animation every time the
+   tab bar returns to it caused a visible frame drop on revisit, so it paints
+   immediately; reduced-motion and no-motion still disable motion elsewhere. */
+#screen-home.is-active { animation: none; }
 @keyframes screenIn {
   from { opacity: 0; transform: translate3d(0, 10px, 0); }
   to { opacity: 1; transform: none; }

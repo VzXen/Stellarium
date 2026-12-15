@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use gloo_timers::callback::Timeout;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use web_sys::Element;
 
 use crate::data;
@@ -164,7 +164,8 @@ impl Default for More {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct HostStatus {
     pub connected: bool,
     pub root: bool,
@@ -401,7 +402,8 @@ pub struct SearchEntry {
 
 /// Rolling window of live host telemetry samples. Only real host reads are
 /// pushed here; the web build and a disconnected host leave it empty.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TelemetryHistory {
     pub cpu: VecDeque<f64>,
     pub temp: VecDeque<f64>,
@@ -521,6 +523,28 @@ pub struct App {
     pub search_history: Vec<String>,
     pub setting_hit_seq: u32,
     pub telemetry_history: TelemetryHistory,
+    /// True while Home is showing the persisted last-known host snapshot
+    /// before a fresh live read has arrived in this session.
+    pub host_cached: bool,
+    /// Epoch milliseconds when the displayed cached snapshot was saved.
+    pub host_cached_at: f64,
+    /// True once a fresh live snapshot or telemetry read has been applied in
+    /// this session (including an honest root-denied result).
+    pub host_live: bool,
+    /// Bridge build stamps (epoch ms) already applied or being awaited.
+    pub host_snapshot_stamp: f64,
+    pub host_telemetry_stamp: f64,
+    pub host_sync_started: bool,
+    pub host_sync_gen: u32,
+    pub host_poll_full_pending: bool,
+    pub host_poll_full_baseline: f64,
+    pub host_poll_full_announce: bool,
+    pub host_poll_telemetry_pending: bool,
+    pub host_poll_telemetry_baseline: f64,
+    pub host_poll_attempts: u32,
+    /// Packages whose launcher icon was already requested from the bridge.
+    pub icon_attempted: HashSet<String>,
+    pub icon_load_gen: u32,
     pub toast_timer: Option<Timeout>,
     pub layer_timers: HashMap<String, Timeout>,
     pub egg: EggState,
@@ -578,6 +602,21 @@ impl App {
             search_history: Vec::new(),
             setting_hit_seq: 0,
             telemetry_history: TelemetryHistory::default(),
+            host_cached: false,
+            host_cached_at: 0.0,
+            host_live: false,
+            host_snapshot_stamp: 0.0,
+            host_telemetry_stamp: 0.0,
+            host_sync_started: false,
+            host_sync_gen: 0,
+            host_poll_full_pending: false,
+            host_poll_full_baseline: 0.0,
+            host_poll_full_announce: false,
+            host_poll_telemetry_pending: false,
+            host_poll_telemetry_baseline: 0.0,
+            host_poll_attempts: 0,
+            icon_attempted: HashSet::new(),
+            icon_load_gen: 0,
             toast_timer: None,
             layer_timers: HashMap::new(),
             egg: EggState::default(),

@@ -59,16 +59,25 @@ pub fn set_text(selector: &str, text: &str) {
 }
 
 pub fn set_text_el(el: &Element, text: &str) {
+    // Repeated renders (clock ticks, battery-saver bumps, screen switches)
+    // touch the same nodes with identical strings; skipping those writes
+    // avoids needless text-node replacement and layout invalidation.
+    if el.text_content().as_deref() == Some(text) {
+        return;
+    }
     el.set_text_content(Some(text));
 }
 
 pub fn set_html(selector: &str, html: &str) {
     if let Some(el) = qs(selector) {
-        el.set_inner_html(html);
+        set_html_el(&el, html);
     }
 }
 
 pub fn set_html_el(el: &Element, html: &str) {
+    if el.inner_html() == html {
+        return;
+    }
     el.set_inner_html(html);
 }
 

@@ -122,6 +122,84 @@ pub fn telemetry() -> Option<Value> {
     serde_json::from_str(&raw).ok()
 }
 
+fn has_function(name: &str) -> bool {
+    let Some(host) = host() else {
+        return false;
+    };
+    Reflect::get(&host, &JsValue::from_str(name))
+        .ok()
+        .and_then(|value| value.dyn_into::<Function>().ok())
+        .is_some()
+}
+
+/// True when the native shell exposes the non-blocking cache API. Older APK
+/// builds and simple test doubles only have `snapshot`/`telemetry`, so the UI
+/// falls back to those synchronous calls instead.
+pub fn has_cached_api() -> bool {
+    present()
+        && has_function("snapshotCached")
+        && has_function("snapshotStamp")
+        && has_function("telemetryCached")
+        && has_function("telemetryStamp")
+        && has_function("refreshSnapshot")
+}
+
+fn stamp0(name: &str) -> f64 {
+    call0(name)
+        .and_then(|value| {
+            value
+                .as_f64()
+                .or_else(|| value.as_string().and_then(|raw| raw.trim().parse().ok()))
+        })
+        .filter(|value: &f64| value.is_finite() && *value > 0.0)
+        .unwrap_or(0.0)
+}
+
+pub fn snapshot_stamp() -> f64 {
+    stamp0("snapshotStamp")
+}
+
+pub fn telemetry_stamp() -> f64 {
+    stamp0("telemetryStamp")
+}
+
+pub fn refresh_snapshot() {
+    let _ = call0("refreshSnapshot");
+}
+
+fn cached_with_stamp(cache_fn: &str, stamp_fn: fn() -> f64) -> Option<(Value, f64)> {
+    for _ in 0..3 {
+        let first = stamp_fn();
+        let raw = call0(cache_fn).and_then(|value| value.as_string());
+        let second = stamp_fn();
+        if first != second {
+            continue;
+        }
+        if second <= 0.0 {
+            return None;
+        }
+        let raw = raw?;
+        if raw.is_empty() {
+            return None;
+        }
+        let value: Value = serde_json::from_str(&raw).ok()?;
+        return Some((value, second));
+    }
+    None
+}
+
+/// Reads the bridge's in-memory snapshot cache. Calling this may wake the
+/// background builder when the cache is empty or stale; it never waits for
+/// that build. The returned stamp matches the returned JSON.
+pub fn snapshot_cached_with_stamp() -> Option<(Value, f64)> {
+    cached_with_stamp("snapshotCached", snapshot_stamp)
+}
+
+/// Reads the bridge's in-memory telemetry cache without blocking on a rebuild.
+pub fn telemetry_cached_with_stamp() -> Option<(Value, f64)> {
+    cached_with_stamp("telemetryCached", telemetry_stamp)
+}
+
 pub fn set_config(key: &str, value: &str) -> bool {
     call2(
         "setConfig",
@@ -386,6 +464,40 @@ pub fn clear_banner_photo() {
     if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
     {
         let _ = storage.remove_item(BANNER_PHOTO_KEY);
+    }
+}
+
+/// localStorage key holding the last-known Home snapshot and telemetry
+/// window, so reopening the app paints real data while the bridge warms up.
+pub const HOME_CACHE_KEY: &str = "stellarium.hostCache";
+const MAX_HOME_CACHE_CHARS: usize = 262_144;
+
+pub fn load_home_cache_raw() -> Option<String> {
+    let storage = web_sys::window()?.local_storage().ok().flatten()?;
+    let raw = storage.get_item(HOME_CACHE_KEY).ok()??;
+    if raw.is_empty() || raw.len() > MAX_HOME_CACHE_CHARS {
+        return None;
+    }
+    Some(raw)
+}
+
+/// Best-effort write of the validated cache payload. Returns false when
+/// storage is disabled or the quota rejects it; the UI simply stays live.
+pub fn save_home_cache_raw(raw: &str) -> bool {
+    if raw.is_empty() || raw.len() > MAX_HOME_CACHE_CHARS {
+        return false;
+    }
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return false;
+    };
+    storage.set_item(HOME_CACHE_KEY, raw).is_ok()
+}
+
+pub fn clear_home_cache() {
+    if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    {
+        let _ = storage.remove_item(HOME_CACHE_KEY);
     }
 }
 

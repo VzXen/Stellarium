@@ -129,9 +129,34 @@ public final class RootBridge {
     private volatile String diagMode = "";
     private volatile String diagNodes = "[]";
 
+    /* Home snapshot and telemetry are built on a daemon worker thread so the
+       WebView never blocks on root probes or sysfs reads while painting.
+       JavaScript calls snapshotCached()/telemetryCached(), which return the
+       latest built JSON immediately and wake this worker when it is missing
+       or older than the TTL. Builds and publishes are serialised. */
+    private static final long SNAPSHOT_CACHE_TTL_MS = 20_000L;
+    private static final long TELEMETRY_CACHE_TTL_MS = 5_000L;
+    private final Object cacheStateLock = new Object();
+    private final Object cacheBuildLock = new Object();
+    private volatile String snapshotJson = "";
+    private volatile long snapshotBuiltAt;
+    private volatile String telemetryJson = "";
+    private volatile long telemetryBuiltAt;
+    private boolean workerRunning;
+    private boolean snapshotPending;
+    private boolean telemetryPending;
+    private boolean snapshotBuilding;
+    private boolean telemetryBuilding;
+
     public RootBridge(Activity activity) {
         this.activity = new WeakReference<>(activity);
         this.context = activity.getApplicationContext();
+        // Warm the caches before the WebView opens Home. The worker only
+        // touches cache fields; the UI keeps its first frame non-blocking.
+        synchronized (cacheStateLock) {
+            snapshotPending = true;
+            ensureWorkerLocked();
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -180,6 +205,170 @@ public final class RootBridge {
 
     @JavascriptInterface
     public String snapshot() {
+        String json;
+        synchronized (cacheBuildLock) {
+            json = buildSnapshot();
+            publishSnapshot(json);
+        }
+        return json;
+    }
+
+    /** Lightweight poll: no config, app list or sysfs governor reads. */
+    @JavascriptInterface
+    public String telemetry() {
+        String json;
+        synchronized (cacheBuildLock) {
+            json = buildTelemetry();
+            publishTelemetry(json);
+        }
+        return json;
+    }
+
+    /** Returns the cached snapshot JSON immediately, waking a rebuild when needed. */
+    @JavascriptInterface
+    public String snapshotCached() {
+        String cached = snapshotJson;
+        boolean missing = cached == null || cached.isEmpty();
+        if (missing) {
+            requestSnapshot(false);
+            return "";
+        }
+        if (System.currentTimeMillis() - snapshotBuiltAt >= SNAPSHOT_CACHE_TTL_MS) {
+            requestSnapshot(false);
+        }
+        return cached;
+    }
+
+    /** Returns the cached telemetry JSON immediately, waking a rebuild when needed. */
+    @JavascriptInterface
+    public String telemetryCached() {
+        String cached = telemetryJson;
+        boolean missing = cached == null || cached.isEmpty();
+        if (missing) {
+            requestTelemetry(false);
+            return "";
+        }
+        if (System.currentTimeMillis() - telemetryBuiltAt >= TELEMETRY_CACHE_TTL_MS) {
+            requestTelemetry(false);
+        }
+        return cached;
+    }
+
+    /** Build time (epoch ms) of the cached snapshot, or 0 when never built. */
+    @JavascriptInterface
+    public long snapshotStamp() {
+        String cached = snapshotJson;
+        return cached == null || cached.isEmpty() ? 0L : snapshotBuiltAt;
+    }
+
+    /** Build time (epoch ms) of the cached telemetry, or 0 when never built. */
+    @JavascriptInterface
+    public long telemetryStamp() {
+        String cached = telemetryJson;
+        return cached == null || cached.isEmpty() ? 0L : telemetryBuiltAt;
+    }
+
+    /** Forces a fresh snapshot rebuild on the worker; never blocks the caller. */
+    @JavascriptInterface
+    public void refreshSnapshot() {
+        requestSnapshot(true);
+    }
+
+    /** Forces a fresh telemetry rebuild on the worker; never blocks the caller. */
+    @JavascriptInterface
+    public void refreshTelemetry() {
+        requestTelemetry(true);
+    }
+
+    private void requestSnapshot(boolean force) {
+        synchronized (cacheStateLock) {
+            if (force) {
+                snapshotPending = true;
+            } else if (snapshotBuilding || snapshotPending) {
+                return;
+            } else {
+                snapshotPending = true;
+            }
+            ensureWorkerLocked();
+        }
+    }
+
+    private void requestTelemetry(boolean force) {
+        synchronized (cacheStateLock) {
+            if (snapshotBuilding || snapshotPending) {
+                // A snapshot rebuild republishes telemetry as well.
+                if (force) {
+                    snapshotPending = true;
+                }
+                ensureWorkerLocked();
+                return;
+            }
+            if (force) {
+                telemetryPending = true;
+            } else if (telemetryBuilding || telemetryPending) {
+                return;
+            } else {
+                telemetryPending = true;
+            }
+            ensureWorkerLocked();
+        }
+    }
+
+    private void ensureWorkerLocked() {
+        if (workerRunning) {
+            return;
+        }
+        workerRunning = true;
+        Thread worker = new Thread(this::runCacheWorker, "stellarium-host-cache");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void runCacheWorker() {
+        while (true) {
+            boolean buildSnapshot;
+            synchronized (cacheStateLock) {
+                if (snapshotPending) {
+                    snapshotPending = false;
+                    telemetryPending = false;
+                    snapshotBuilding = true;
+                    buildSnapshot = true;
+                } else if (telemetryPending) {
+                    telemetryPending = false;
+                    telemetryBuilding = true;
+                    buildSnapshot = false;
+                } else {
+                    workerRunning = false;
+                    return;
+                }
+            }
+            if (buildSnapshot) {
+                try {
+                    synchronized (cacheBuildLock) {
+                        publishSnapshot(buildSnapshot());
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    synchronized (cacheStateLock) {
+                        snapshotBuilding = false;
+                    }
+                }
+            } else {
+                try {
+                    synchronized (cacheBuildLock) {
+                        publishTelemetry(buildTelemetry());
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    synchronized (cacheStateLock) {
+                        telemetryBuilding = false;
+                    }
+                }
+            }
+        }
+    }
+
+    private String buildSnapshot() {
         JSONObject root = new JSONObject();
         try {
             boolean hasRoot = root();
@@ -204,9 +393,7 @@ public final class RootBridge {
         return root.toString();
     }
 
-    /** Lightweight poll: no config, app list or sysfs governor reads. */
-    @JavascriptInterface
-    public String telemetry() {
+    private String buildTelemetry() {
         JSONObject root = new JSONObject();
         try {
             boolean hasRoot = root();
@@ -216,6 +403,39 @@ public final class RootBridge {
         } catch (Exception ignored) {
         }
         return root.toString();
+    }
+
+    private void publishSnapshot(String json) {
+        JSONObject snapshot;
+        try {
+            snapshot = new JSONObject(json);
+        } catch (Exception ignored) {
+            return;
+        }
+        JSONObject telemetry = new JSONObject();
+        boolean hasRoot = snapshot.optBoolean("root", false);
+        try {
+            telemetry.put("root", hasRoot);
+            JSONObject status = snapshot.optJSONObject("status");
+            telemetry.put("status", hasRoot && status != null ? status : new JSONObject());
+            JSONObject device = snapshot.optJSONObject("device");
+            telemetry.put("device", device != null ? device : new JSONObject());
+        } catch (Exception ignored) {
+        }
+        long now = System.currentTimeMillis();
+        snapshotJson = json;
+        snapshotBuiltAt = now;
+        telemetryJson = telemetry.toString();
+        telemetryBuiltAt = now;
+        synchronized (cacheStateLock) {
+            telemetryPending = false;
+        }
+    }
+
+    private void publishTelemetry(String json) {
+        long now = System.currentTimeMillis();
+        telemetryJson = json;
+        telemetryBuiltAt = now;
     }
 
     @JavascriptInterface

@@ -324,7 +324,9 @@ impl App {
         }
         dom::set_text(
             "#homeProfileKicker",
-            if auto_profile {
+            if self.host_cached {
+                "Last known profile"
+            } else if auto_profile {
                 "Auto profile"
             } else {
                 "Current profile"
