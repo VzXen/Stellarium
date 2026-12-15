@@ -4,7 +4,14 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Crescent-moon mascot silhouette used by the ongoing status card. -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2 L20,5.5 V11.5 C20,16.2 16.6,20.4 12,22 C7.4,20.4 4,16.2 4,11.5 V5.5 Z M13,6 L8.5,13 H11.4 L10.7,18 L15.6,10.8 H12.6 Z" />
+        android:pathData="M16.84,14.41 A6.13,6.13 0 1 1 9.88,6.58 A5.52,5.52 0 0 0 16.84,14.41 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.2,4 L18.9,5.7 L20.6,6.4 L18.9,7.1 L18.2,8.8 L17.5,7.1 L15.8,6.4 L17.5,5.7 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18,16 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z" />
 </vector>

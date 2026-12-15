@@ -263,6 +263,17 @@ impl App {
             }
         }
 
+        // Keep the app-local toast switch in step with the daemon config the
+        // first time it is seen, so the native Android toast never ignores a
+        // preference saved by an older build.
+        if let Some(on) = self.parity.toggles.get("toastNotifications").copied() {
+            if !self.prefs.contains_key("ui.toastNotifications") {
+                let raw = if on { "true" } else { "false" };
+                self.prefs.insert("ui.toastNotifications".into(), raw.into());
+                host::set_pref("ui.toastNotifications", raw);
+            }
+        }
+
         if let Some(raw) = text(config.get("gpu_cap")) {
             self.parity.gpu_power_cap = host::gpu_cap_from_config(&raw);
         }

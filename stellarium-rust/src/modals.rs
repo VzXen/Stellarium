@@ -609,7 +609,7 @@ impl App {
     pub fn confirm_reset_all(&mut self) {
         let mut options = ModalOptions::new("Reset all profiles?");
         options.body = "Every app profile and kernel tweak returns to its default. Installed apps stay on the phone.".into();
-        options.icon = "i-alert".into();
+        options.icon = "i-rotate".into();
         options.tone = "danger".into();
         options.confirm_label = "Reset everything".into();
         options.list = vec![

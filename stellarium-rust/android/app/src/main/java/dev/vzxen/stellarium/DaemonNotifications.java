@@ -119,7 +119,16 @@ final class DaemonNotifications {
 
     static synchronized void update(Context context, int profile, boolean running) {
         Context app = context.getApplicationContext();
+        loadState(app);
+        boolean known = stateKnown;
+        int previous = lastProfile;
         remember(app, profile, running);
+        // One Android toast per real profile transition. This is the single
+        // funnel for daemon broadcasts, Battery Saver flips and the Rust poll,
+        // so the same switch never announces twice.
+        if (known && previous != profile) {
+            ProfileToasts.show(app, profile);
+        }
         NotificationManager manager = app.getSystemService(NotificationManager.class);
         if (manager == null) {
             return;

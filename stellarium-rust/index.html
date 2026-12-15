@@ -13,6 +13,8 @@
   })();
 </script>
 <title>Stellarium — MoonShot UI study</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link data-trunk rel="copy-file" href="favicon.svg">
 <link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types">
 <link data-trunk rel="css" href="styles.css">
 <link data-trunk rel="css" href="gamespace.css">
@@ -70,7 +72,7 @@
   <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-3M9 20v-6M14 20V9M19 20V4"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z"/></symbol>
   <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4.5 13H11l-1 9 8.5-11H12l1-9Z"/></symbol>
-  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 7v5h5"/><path d="M4.5 11a7.5 7.5 0 1 0 1.6-5.5L3 8"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 8.5-8.5 9.2 9.2 0 0 0-6.4 2.6L3.5 8.1"/><path d="M3.5 3.5v4.6h4.6"/></symbol>
   <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.8a4.2 4.2 0 0 0 .4-8.4A6 6 0 0 0 6 9.4a4.6 4.6 0 0 0 1.5 9.1Z"/><path d="M12 12v5M10 14.5 12 12l2 2.5"/></symbol>
   <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3.5S6 10 6 14a6 6 0 0 0 12 0c0-4-6-10.5-6-10.5Z"/></symbol>
@@ -129,7 +131,7 @@
 <!-- ============================== PRESENTATION CHROME ============================== -->
 <header class="shell-head">
   <div class="brand">
-    <span class="brand-mark"><svg class="i"><use href="#i-moon"/></svg></span>
+    <span class="brand-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
     <span class="brand-copy">
       <span class="brand-name">Stellarium</span>
       <span class="brand-sub">MoonShot UI study</span>
@@ -439,7 +441,7 @@
                     <h1 class="display head-title">Apps</h1>
                   </div>
                   <div class="head-actions">
-                    <button class="icon-btn" data-action="rescan" aria-label="Rescan installed apps" title="Rescan apps"><svg class="i"><use href="#i-refresh"/></svg></button>
+                    <button class="icon-btn" data-action="rescan" aria-label="Rescan installed apps" title="Rescan apps"><svg class="i"><use href="#i-rotate"/></svg></button>
                   </div>
                 </div>
               </header>
@@ -735,38 +737,14 @@
                   <span class="governor-kicker">Tuning</span>
                   <strong>Governor Settings</strong>
                   <small>CPU, I/O and Mali policies for each profile</small>
-                  <span class="governor-chips"><span>3 profiles</span><span>Frequency offset</span></span>
+                  <span class="governor-chips">
+                    <span class="governor-chip"><i>CPU</i><b data-tweak-value="cpu">Schedutil</b></span>
+                    <span class="governor-chip"><i>GPU</i><b data-tweak-value="gpu">Mali balanced</b></span>
+                    <span class="governor-chip"><i>I/O</i><b data-tweak-value="io">MQ Deadline</b></span>
+                  </span>
                 </span>
                 <span class="governor-go"><svg class="i"><use href="#i-chevron-right"/></svg></span>
               </button>
-
-              <div class="section-head"><h2>Quick access</h2></div>
-              <div class="quick-grid">
-                <button class="quick-card" data-choice="cpu">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-cpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">CPU governor</span>
-                    <span class="quick-value" data-tweak-value="cpu">Schedutil</span>
-                    <span class="quick-sub" data-tweak-sub="cpu">Balanced · 8 cores</span>
-                  </span>
-                </button>
-                <button class="quick-card" data-choice="gpu">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-gpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">GPU governor</span>
-                    <span class="quick-value" data-tweak-value="gpu">Mali</span>
-                    <span class="quick-sub" data-tweak-sub="gpu">simple_ondemand · 1.0 GHz</span>
-                  </span>
-                </button>
-                <button class="quick-card" data-choice="io">
-                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-drive"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
-                  <span>
-                    <span class="quick-label">I/O scheduler</span>
-                    <span class="quick-value" data-tweak-value="io">Kyber</span>
-                    <span class="quick-sub" data-tweak-sub="io">Low-latency queueing</span>
-                  </span>
-                </button>
-              </div>
 
               <div class="section-head"><h2>Performance</h2></div>
               <div class="group">
@@ -2929,7 +2907,7 @@
 
               <div class="section-head"><h2>Fork maintainer</h2></div>
               <section class="maint-card">
-                <span class="avatar sm"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+                <span class="avatar sm"><img src="https://github.com/VzXen.png?size=160" alt="Vzxen" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
                 <div class="maint-main">
                   <div class="maint-name">Vzxen</div>
                   <div class="maint-role">Stellarium fork · UI &amp; Android shell</div>
@@ -2941,7 +2919,7 @@
 
               <div class="section-head"><h2>Original maintainer</h2></div>
               <section class="maint-card">
-                <span class="avatar sm"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
+                <span class="avatar sm"><img src="https://github.com/Liliya2727.png?size=160" alt="Zexshia" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
                 <div class="maint-main">
                   <div class="maint-name">Zexshia</div>
                   <div class="maint-role">@Liliya2727 · AZenith</div>
@@ -2966,6 +2944,10 @@
                 <div class="collab-row">
                   <span class="avatar-letter" style="background:linear-gradient(145deg,#ffc9b8,#b97b68);color:#3a1a10">DC</span>
                   <div class="collab-main"><div class="collab-name">Documentation</div><div class="collab-role">@mori</div></div>
+                </div>
+                <div class="collab-row">
+                  <span class="avatar-letter" style="background:linear-gradient(145deg,#ffe3a8,#d39a55);color:#3a260d">NT</span>
+                  <div class="collab-main"><div class="collab-name">Nightly testers</div><div class="collab-role">@nightly · 120 builds</div></div>
                 </div>
               </div>
 

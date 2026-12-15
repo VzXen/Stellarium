@@ -1,20 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <path
-        android:fillColor="#DCE2FF"
-        android:fillType="evenOdd"
-        android:pathData="M54,26 a28,28 0 1,0 0,56 a28,28 0 1,0 0,-56 Z M67,25 a24,24 0 1,0 0,48 a24,24 0 1,0 0,-48 Z" />
-
+    <!-- Soft moonlight glow behind the mascot, kept inside the safe zone -->
     <path
         android:fillColor="#BCC7FF"
-        android:pathData="M76,68 l2.4,4.9 4.9,2.4 -4.9,2.4 -2.4,4.9 -2.4,-4.9 -4.9,-2.4 4.9,-2.4 Z" />
+        android:fillAlpha="0.08"
+        android:pathData="M27,54 a27,27 0 1,0 54,0 a27,27 0 1,0 -54,0 Z" />
 
+    <!-- Crescent moon: the Stellarium mascot from the About screen -->
     <path
-        android:fillColor="#8FE3B0"
-        android:pathData="M34,77 l1.6,3.2 3.2,1.6 -3.2,1.6 -1.6,3.2 -1.6,-3.2 -3.2,-1.6 3.2,-1.6 Z" />
+        android:pathData="M75.79,64.85 A27.6,27.6 0 1 1 44.45,29.61 A24.84,24.84 0 0 0 75.79,64.85 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="26"
+                android:endX="72"
+                android:endY="86"
+                android:startColor="#FFF8E8"
+                android:centerColor="#F1DFD2"
+                android:endColor="#C9B7E8" />
+        </aapt:attr>
+    </path>
+
+    <!-- Sleepy closed eyes and small smile -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4B4464"
+        android:strokeWidth="1.45"
+        android:strokeLineCap="round"
+        android:pathData="M37.44,55.84 C39.1,58.14 41.86,58.14 43.51,55.84" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4B4464"
+        android:strokeWidth="1.45"
+        android:strokeLineCap="round"
+        android:pathData="M50.32,58.6 C51.98,60.9 54.74,60.9 56.39,58.6" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4B4464"
+        android:strokeWidth="1.25"
+        android:strokeLineCap="round"
+        android:pathData="M44.8,65.96 C47.19,67.71 52.16,67.71 56.76,65.96" />
+
+    <!-- Rosy cheeks -->
+    <path
+        android:fillColor="#F3B9C9"
+        android:fillAlpha="0.42"
+        android:pathData="M32.47,63.2 a2.21,2.21 0 1,0 4.42,0 a2.21,2.21 0 1,0 -4.42,0 Z" />
+    <path
+        android:fillColor="#F3B9C9"
+        android:fillAlpha="0.3"
+        android:pathData="M56.76,66.88 a1.84,1.84 0 1,0 3.68,0 a1.84,1.84 0 1,0 -3.68,0 Z" />
+
+    <!-- Little blue orbiting moon -->
+    <path
+        android:fillColor="#BCC7FF"
+        android:fillAlpha="0.8"
+        android:pathData="M72.4,69.64 a3.68,3.68 0 1,0 7.36,0 a3.68,3.68 0 1,0 -7.36,0 Z" />
+    <group
+        android:rotation="-18"
+        android:pivotX="76.08"
+        android:pivotY="69.64">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#BCC7FF"
+            android:strokeAlpha="0.5"
+            android:strokeWidth="0.74"
+            android:pathData="M68.72,69.64 a7.36,2.21 0 1,0 14.72,0 a7.36,2.21 0 1,0 -14.72,0 Z" />
+    </group>
+
+    <!-- Stars scattered around the sky -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.8"
+        android:pathData="M74.4,32 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M28.79,35.6 a1.29,1.29 0 1,0 2.58,0 a1.29,1.29 0 1,0 -2.58,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.5"
+        android:pathData="M82.52,61.36 a0.92,0.92 0 1,0 1.84,0 a0.92,0.92 0 1,0 -1.84,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.45"
+        android:pathData="M29.2,74 a1.01,1.01 0 1,0 2.02,0 a1.01,1.01 0 1,0 -2.02,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.6"
+        android:pathData="M68.6,78.6 a0.92,0.92 0 1,0 1.84,0 a0.92,0.92 0 1,0 -1.84,0 Z" />
 </vector>

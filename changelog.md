@@ -51,6 +51,11 @@
 - Every reset control now uses one shared Reset button style across Tweaks, Advanced, FPSGO, Governor, Color Scheme, Preferences, Personalization, Banner Studio, Archive and Game Space, with reset-all shown as a row action
 - Motion is smoother and consistent: shared easing and duration tokens, calmer screen entrances, a light stagger on Quick access cards and sheet options, sheet and modal timings matched to the close animation, scroll reset on navigation, and complete reduced-motion handling
 - The Telegram changelog now posts only the bullets added by the push, with a newest-entries fallback when the diff has none, and the Pages workflow also runs when the Telegram script changes
+- Tweaks dropped the three Quick access cards again: the Tuning section now has one Governor Settings card that shows the live CPU, GPU and I/O values as compact chips, so the screen stays clean while every status stays one glance away
+- Every reset button now uses the same polished pill style with an icon badge and one circular-arrow glyph, and the apps-screen rescan button shares that glyph for a consistent toolbar
+- Profile switches now raise a native Android toast: Performance mode while a game runs, Balanced mode when it ends, and Eco mode when Battery Saver turns on (and Balanced when it turns off), even while the WebView is suspended behind a game. The Show Toast Notifications switch is mirrored into app storage so the native receiver and toast honour it, and each transition is announced once
+- About now pulls the Vzxen and Zexshia profile pictures straight from GitHub, so a changed avatar refreshes automatically, with the mascot as the offline fallback; With thanks gained a Nightly testers row
+- The crescent-moon mascot from About is now the Stellarium logo everywhere: the browser favicon, the desktop brand mark, the Android adaptive launcher icon and the ongoing status notification icon
 
 
 ## Stellarium 5.7.0

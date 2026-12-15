@@ -1554,6 +1554,12 @@ impl App {
                         host::set_game_space_shortcut(on);
                         self.save_ui_pref("gameSpaceShortcut", on);
                     }
+                    if key == "toastNotifications" || key == "profileNotifications" {
+                        // Mirror the daemon switch into app-local preferences so
+                        // the native receiver and Android toast honour it even
+                        // while the WebView is suspended.
+                        self.save_ui_pref(key, on);
+                    }
                     if key == "walttunes" && on {
                         self.parity.toggles.insert("prefSchedulerTuning".into(), false);
                         host::set_config_bool("schedtunes", false);
