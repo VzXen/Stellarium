@@ -353,6 +353,42 @@ pub fn set_pref(key: &str, value: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// localStorage key holding the compact copy of the user's banner photo.
+/// The photo is a blob rather than a setting (and far beyond the host's
+/// 256-character preference limit), so it lives in its own storage key that
+/// the WebView keeps across launches.
+pub const BANNER_PHOTO_KEY: &str = "stellarium.bannerPhoto";
+
+/// Persists the banner photo data URL. Returns false when storage rejects it
+/// (quota exceeded or storage disabled), so the UI can say it was not saved.
+pub fn save_banner_photo(data_url: &str) -> bool {
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return false;
+    };
+    if data_url.len() > crate::photo::MAX_DATA_URL_CHARS || !crate::photo::is_image_data_url(data_url) {
+        return false;
+    }
+    storage
+        .set_item(BANNER_PHOTO_KEY, data_url)
+        .map(|_| true)
+        .unwrap_or(false)
+}
+
+/// Reads the persisted banner photo, rejecting malformed or oversized values.
+pub fn load_banner_photo() -> Option<String> {
+    let storage = web_sys::window()?.local_storage().ok().flatten()?;
+    let value = storage.get_item(BANNER_PHOTO_KEY).ok()??;
+    crate::photo::is_image_data_url(&value).then_some(value)
+}
+
+pub fn clear_banner_photo() {
+    if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    {
+        let _ = storage.remove_item(BANNER_PHOTO_KEY);
+    }
+}
+
 /// Keeps the ongoing AZenith card aligned with the daemon and active profile.
 pub fn update_status_notification(profile: u8, running: bool) -> bool {
     call2(

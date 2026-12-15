@@ -527,6 +527,9 @@ pub struct App {
     pub banner_font_seq: u32,
     /// Set when the file picker was opened to build a palette from a new photo.
     pub palette_pick_pending: bool,
+    /// True when the current banner photo could not be written to storage, so
+    /// it will be gone after a restart.
+    pub banner_photo_unsaved: bool,
     pub banner_whisper_timer: Option<Timeout>,
     pub boot_time: f64,
     pub cache: String,
@@ -578,6 +581,7 @@ impl App {
             banner_text_seq: 0,
             banner_font_seq: 0,
             palette_pick_pending: false,
+            banner_photo_unsaved: false,
             banner_whisper_timer: None,
             boot_time: js_sys::Date::now(),
             cache: "—".into(),

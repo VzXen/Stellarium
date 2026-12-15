@@ -18,11 +18,41 @@ const SAMPLE_H: u32 = 24;
 const HUE_BINS: usize = 36;
 const BIN_WIDTH: f64 = 360.0 / HUE_BINS as f64;
 
+/// Longest side of the stored copy of the banner photo. The banner is drawn
+/// cover-cropped on a phone-width card, so anything larger is wasted bytes.
+const STORED_MAX_DIM: u32 = 1600;
+/// Upper bound for the stored data URL so it fits comfortably in localStorage
+/// (base64 inflates by a third and UTF-16 doubles it again).
+pub const MAX_DATA_URL_CHARS: usize = 1_050_000;
+
 #[derive(Clone, Copy)]
 struct Sample {
     l: f64,
     c: f64,
     h: f64,
+}
+
+/// True only for base64 `data:image/...` URLs, the sole shape accepted for a
+/// restored banner photo. Keeps arbitrary strings out of the CSS `url(...)`.
+pub fn is_image_data_url(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("data:image/") else {
+        return false;
+    };
+    let Some((meta, payload)) = rest.split_once(',') else {
+        return false;
+    };
+    let Some(kind) = meta.strip_suffix(";base64") else {
+        return false;
+    };
+    !kind.is_empty()
+        && kind
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+        && !payload.is_empty()
+        && payload.len() <= MAX_DATA_URL_CHARS
+        && payload
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
 }
 
 /// Cheap FNV-1a fingerprint of the banner photo, used to tell whether the
@@ -266,6 +296,108 @@ fn sample_palette(image: &HtmlImageElement) -> Option<Palette> {
     derive_palette(&data)
 }
 
+fn encode_banner_photo(image: &HtmlImageElement) -> Option<String> {
+    let width = image.natural_width();
+    let height = image.natural_height();
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let document = web_sys::window()?.document()?;
+    let canvas: HtmlCanvasElement = document.create_element("canvas").ok()?.dyn_into().ok()?;
+    let context: CanvasRenderingContext2d = canvas.get_context("2d").ok()??.dyn_into().ok()?;
+    let longest = width.max(height) as f64;
+    // Quality / size steps, tried in order until the data URL fits the budget.
+    let attempts = [
+        (STORED_MAX_DIM, 0.84),
+        (1280, 0.74),
+        (1080, 0.66),
+        (900, 0.58),
+        (720, 0.5),
+        (560, 0.45),
+    ];
+    let mut smallest: Option<String> = None;
+    for (max_dim, quality) in attempts {
+        let scale = (max_dim as f64 / longest).min(1.0);
+        let target_w = ((width as f64 * scale).round() as u32).max(1);
+        let target_h = ((height as f64 * scale).round() as u32).max(1);
+        canvas.set_width(target_w);
+        canvas.set_height(target_h);
+        // JPEG has no alpha channel: lay the photo over the app's dark card
+        // tone so transparent PNGs do not turn into black boxes.
+        context.set_fill_style_str("#12101c");
+        context.fill_rect(0.0, 0.0, target_w as f64, target_h as f64);
+        context
+            .draw_image_with_html_image_element_and_dw_and_dh(
+                image,
+                0.0,
+                0.0,
+                target_w as f64,
+                target_h as f64,
+            )
+            .ok()?;
+        let options = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(
+            &options,
+            &wasm_bindgen::JsValue::from_str("quality"),
+            &wasm_bindgen::JsValue::from_f64(quality),
+        );
+        let options: wasm_bindgen::JsValue = options.into();
+        let webp = canvas
+            .to_data_url_with_type_and_encoder_options("image/webp", &options)
+            .ok()
+            .filter(|value| value.starts_with("data:image/webp"));
+        let data = match webp {
+            Some(value) => value,
+            None => canvas
+                .to_data_url_with_type_and_encoder_options("image/jpeg", &options)
+                .ok()?,
+        };
+        if data.len() <= MAX_DATA_URL_CHARS {
+            return Some(data);
+        }
+        if smallest.as_ref().is_none_or(|prev| data.len() < prev.len()) {
+            smallest = Some(data);
+        }
+    }
+    smallest
+}
+
+/// Decodes `url` and re-encodes it as a compact WebP/JPEG data URL that fits
+/// in the banner photo storage budget. Falls back to the original URL when
+/// the image cannot be decoded.
+pub fn compress_banner_photo<F>(url: &str, done: F)
+where
+    F: Fn(String) + 'static,
+{
+    let original = url.to_string();
+    let Ok(image) = HtmlImageElement::new() else {
+        done(original);
+        return;
+    };
+    let done = Rc::new(done);
+    let on_load = {
+        let image = image.clone();
+        let done = Rc::clone(&done);
+        let original = original.clone();
+        Closure::wrap(Box::new(move || {
+            let encoded = encode_banner_photo(&image).unwrap_or_else(|| original.clone());
+            done.as_ref()(encoded);
+        }) as Box<dyn FnMut()>)
+    };
+    let on_error = {
+        let done = Rc::clone(&done);
+        let original = original.clone();
+        Closure::wrap(Box::new(move || {
+            done.as_ref()(original.clone());
+        }) as Box<dyn FnMut()>)
+    };
+    image.set_onload(Some(on_load.as_ref().unchecked_ref()));
+    image.set_onerror(Some(on_error.as_ref().unchecked_ref()));
+    on_load.forget();
+    on_error.forget();
+    image.set_src(url);
+}
+
 /// Loads an image URL (data URL or http) and reports its derived palette.
 /// Calls `done(None)` when the image cannot be decoded or sampled.
 pub fn palette_from_image_url<F>(url: &str, done: F)
@@ -348,6 +480,21 @@ mod tests {
         assert_eq!(palette.name, "Slate");
         let primary = theme::hex_to_oklch(&palette.hex);
         assert!(primary.c < 0.05, "neutral accent should stay grey, got {primary:?}");
+    }
+
+    #[test]
+    fn stored_photo_urls_must_be_base64_images() {
+        assert!(is_image_data_url("data:image/webp;base64,UklGRg=="));
+        assert!(is_image_data_url("data:image/jpeg;base64,/9j/4AAQ"));
+        assert!(is_image_data_url("data:image/png;base64,iVBORw0KGgo="));
+        assert!(!is_image_data_url(""));
+        assert!(!is_image_data_url("https://example.com/a.jpg"));
+        assert!(!is_image_data_url("data:image/svg+xml,<svg/>"));
+        assert!(!is_image_data_url("data:image/png;base64,"));
+        assert!(!is_image_data_url("data:image/png;base64,abc\");background:red"));
+        assert!(!is_image_data_url("data:text/html;base64,PGgxPg=="));
+        let huge = format!("data:image/jpeg;base64,{}", "A".repeat(MAX_DATA_URL_CHARS + 1));
+        assert!(!is_image_data_url(&huge));
     }
 
     #[test]

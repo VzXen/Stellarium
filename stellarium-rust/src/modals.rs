@@ -646,6 +646,9 @@ impl App {
         self.save_ui_text("theme", "dark");
         self.save_ui_text("palette", "periwinkle");
         self.save_ui_text("photoPalette", "");
+        self.save_ui_text("photoPaletteFp", "");
+        self.banner_photo_unsaved = false;
+        host::clear_banner_photo();
         self.save_ui_text("corners", "rounded");
         self.save_ui_text("navStyle", "floating");
         self.save_ui_text("tabLabels", "selected");

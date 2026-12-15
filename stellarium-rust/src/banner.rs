@@ -713,14 +713,21 @@ impl App {
                     return;
                 };
                 let name = palette.name.clone();
+                let fingerprint = crate::photo::photo_fingerprint(&source);
                 app.save_ui_text("photoPalette", &palette.encode());
+                app.save_ui_text("photoPaletteFp", &fingerprint.to_string());
                 app.save_ui_text("palette", "photo");
                 app.appearance.photo_palette = Some(palette);
-                app.appearance.photo_palette_fp = Some(crate::photo::photo_fingerprint(&source));
+                app.appearance.photo_palette_fp = Some(fingerprint);
                 app.appearance.palette = "photo".into();
                 app.apply_appearance();
                 app.render_game_space();
-                app.toast(&format!("Photo palette · {name}"), "palette");
+                let message = if app.banner_photo_unsaved {
+                    format!("Photo palette · {name} · photo not saved")
+                } else {
+                    format!("Photo palette · {name}")
+                };
+                app.toast(&message, "palette");
             });
         });
     }
@@ -728,6 +735,8 @@ impl App {
     pub fn use_default_banner(&mut self) {
         self.appearance.banner_photo.clear();
         self.appearance.banner = true;
+        self.banner_photo_unsaved = false;
+        crate::host::clear_banner_photo();
         self.apply_appearance();
         self.render_game_space();
         self.toast("Default banner restored", "rotate");
@@ -769,21 +778,37 @@ impl App {
             if let Ok(result) = reader_clone.result() {
                 if let Some(url) = result.as_string() {
                     if !url.is_empty() {
-                        with_app_mut(|app| {
+                        let (wants_palette, keeps_photo_palette) = with_app_mut(|app| {
                             let wants_palette = app.palette_pick_pending;
                             let keeps_photo_palette = app.appearance.palette == "photo";
                             app.palette_pick_pending = false;
-                            app.appearance.banner_photo = url.clone();
-                            app.appearance.banner = true;
-                            app.apply_appearance();
-                            app.render_game_space();
-                            if wants_palette || keeps_photo_palette {
-                                // Keep an active photo accent in step with the
-                                // photo the user just chose.
-                                app.apply_photo_palette(&url);
-                            } else {
-                                app.toast("Banner photo applied", "image");
-                            }
+                            (wants_palette, keeps_photo_palette)
+                        });
+                        // Re-encode the picked file into a compact stored copy
+                        // before it becomes the banner and the palette source.
+                        crate::photo::compress_banner_photo(&url, move |compact| {
+                            with_app_mut(|app| {
+                                let saved = crate::host::save_banner_photo(&compact);
+                                if !saved {
+                                    // Never leave an older photo on disk that
+                                    // would silently replace this one later.
+                                    crate::host::clear_banner_photo();
+                                }
+                                app.banner_photo_unsaved = !saved;
+                                app.appearance.banner_photo = compact.clone();
+                                app.appearance.banner = true;
+                                app.apply_appearance();
+                                app.render_game_space();
+                                if wants_palette || keeps_photo_palette {
+                                    // Keep an active photo accent in step with
+                                    // the photo the user just chose.
+                                    app.apply_photo_palette(&compact);
+                                } else if saved {
+                                    app.toast("Banner photo applied", "image");
+                                } else {
+                                    app.toast("Banner photo applied · not saved", "alert");
+                                }
+                            });
                         });
                     }
                 }

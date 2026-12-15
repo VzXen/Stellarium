@@ -19,6 +19,12 @@ impl App {
     /// start opens with the saved theme, sizes and name instead of flashing
     /// the defaults and then jumping once the host snapshot arrives.
     pub fn load_local_prefs(&mut self) {
+        // The banner photo lives in its own storage key (too large to be a
+        // preference); restoring it keeps Home and the photo palette matched.
+        if let Some(photo) = host::load_banner_photo() {
+            self.appearance.banner_photo = photo;
+            self.banner_photo_unsaved = false;
+        }
         if let Some(prefs) = host::local_prefs() {
             self.apply_prefs(Some(&prefs));
         }
@@ -455,6 +461,9 @@ impl App {
         }
         if let Some(value) = self.prefs.get("ui.photoPalette").cloned() {
             self.appearance.photo_palette = data::Palette::decode(&value);
+        }
+        if let Some(value) = self.prefs.get("ui.photoPaletteFp").cloned() {
+            self.appearance.photo_palette_fp = value.parse::<u64>().ok();
         }
         if let Some(value) = self.prefs.get("ui.palette").cloned() {
             let known = matches!(
