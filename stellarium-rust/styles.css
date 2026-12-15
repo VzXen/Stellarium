@@ -1484,6 +1484,111 @@ button.row:active { background: var(--surface-3); }
   color: var(--text-3);
   white-space: nowrap;
 }
+.metric .spark {
+  display: block;
+  width: min(100%, 82px);
+  height: 20px;
+  margin-top: 4px;
+  color: var(--accent);
+  overflow: visible;
+}
+.metric .spark.is-empty { visibility: hidden; }
+.spark .spark-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.spark .spark-area {
+  fill: currentColor;
+  opacity: 0.14;
+  stroke: none;
+}
+.metric[data-metric="ram"] .spark { color: var(--accent-2); }
+.metric[data-metric="temp"] .spark { color: var(--text-3); }
+.metric[data-metric="temp"].is-cool .spark { color: var(--green-text); }
+.metric[data-metric="temp"].is-warm .spark { color: var(--amber); }
+.metric[data-metric="temp"].is-hot .spark { color: var(--red-text); }
+.metric[data-metric="temp"].is-cool b { color: var(--green-text); }
+.metric[data-metric="temp"].is-warm b,
+.metric[data-metric="temp"].is-warm .metric-top { color: var(--amber); }
+.metric[data-metric="temp"].is-hot b,
+.metric[data-metric="temp"].is-hot .metric-top { color: var(--red-text); }
+
+.telemetry-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+.telemetry-battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.telemetry-battery .i {
+  width: 12px;
+  height: 12px;
+  color: var(--text-3);
+  flex: none;
+}
+.battery-label {
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.battery-meter {
+  display: block;
+  width: 46px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  flex: none;
+}
+.battery-meter span {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-3);
+  transition: width 0.35s var(--ease-out), background 0.25s ease;
+}
+.telemetry-battery b {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.telemetry-battery[data-state="ok"] .i { color: var(--green-text); }
+.telemetry-battery[data-state="ok"] .battery-meter span { background: var(--green-text); }
+.telemetry-battery[data-state="mid"] .i,
+.telemetry-battery[data-state="mid"] b { color: var(--amber); }
+.telemetry-battery[data-state="mid"] .battery-meter span { background: var(--amber); }
+.telemetry-battery[data-state="low"] .i,
+.telemetry-battery[data-state="low"] b { color: var(--red-text); }
+.telemetry-battery[data-state="low"] .battery-meter span { background: var(--red-text); }
+.telemetry-samples {
+  font-size: 7.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.telemetry-samples:empty { display: none; }
 
 .game-space-card {
   width: 100%;
@@ -3439,6 +3544,22 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   text-align: center;
 }
 
+/* Deep-linked setting from global search. The static ring is the whole
+   highlight when motion is reduced; the pulse only animates around it. */
+.is-setting-hit {
+  position: relative;
+  z-index: 2;
+  border-radius: 14px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 100px var(--accent-soft);
+  animation: settingHitPulse 1.1s ease-in-out 2;
+}
+@keyframes settingHitPulse {
+  0%, 100% { box-shadow: inset 0 0 0 100px var(--accent-soft); }
+  50% { box-shadow: inset 0 0 0 100px var(--accent-wash); }
+}
+
 .toast {
   position: absolute;
   z-index: 120;
@@ -3512,6 +3633,8 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   .toast {
     transition-duration: 0.001ms !important;
   }
+  .battery-meter span { transition: none; }
+  .is-setting-hit { animation: none !important; }
 }
 
 /* Short desktop windows: show the app at 1:1 instead of shrinking the
@@ -3570,6 +3693,7 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   animation-delay: 0s !important;
   scroll-behavior: auto !important;
 }
+.device.no-motion .is-setting-hit { animation: none !important; }
 
 .sheet-option[disabled] { opacity: 0.42; pointer-events: none; }
 

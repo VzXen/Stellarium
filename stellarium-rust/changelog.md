@@ -1,4 +1,6 @@
 ## Stellarium App 5.7.1
+- Global search now also indexes individual settings in Tweaks, Settings, Advanced, FPSGO, Governor, Bypass charging, Color scheme, Preferences, Personalization, Banner studio and Experimental; picking one opens its screen, scrolls the control to the middle and rings it briefly
+- Home telemetry now draws CPU, temperature and RAM sparklines from real daemon samples, tints the temperature readout when it runs warm or hot, and adds a battery strip with low and mid charge colours; offline hosts and the web build keep honest placeholders and clear the history
 - The app library now enumerates launcher apps actually installed on the phone (with real labels, versions and categories) instead of showing the demo seed list
 - GPU driver choices are hardware-aware: Mali devices only see Stock Mali, while Adreno keeps Turnip/Mesa; saved choices from another GPU are corrected on load
 - Current Render Engine and per-app renderers now list only the backends the daemon can select on this device: Default, SkiaGL, and SkiaVK only when `ro.hwui.use_vulkan` is enabled

@@ -5,7 +5,7 @@
 //! the source of truth for profiles, the 40 shared toggles, guard limits,
 //! bypass thresholds, governor choices, color calibration and the app list.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde_json::{Map, Value};
 
@@ -701,7 +701,24 @@ impl App {
     /* Telemetry                                                           */
     /* ------------------------------------------------------------------ */
 
-    pub fn render_host_telemetry(&self) {
+    pub fn render_host_telemetry(&mut self) {
+        if self.host.connected {
+            let cpu = self.host.cpu.clamp(0, 100) as f64;
+            let temp = if self.host.temperature.is_finite() {
+                self.host.temperature
+            } else {
+                0.0
+            };
+            let ram = if self.host.ram_percent > 0 {
+                Some(self.host.ram_percent.clamp(0, 100) as f64)
+            } else {
+                None
+            };
+            self.telemetry_history.push(cpu, temp, ram);
+        } else {
+            self.telemetry_history.clear();
+        }
+
         let host = &self.host;
         self.render_host_identity();
 
@@ -722,6 +739,7 @@ impl App {
             ] {
                 dom::set_text(selector, value);
             }
+            reset_telemetry_visuals();
             for element in dom::qsa("[data-banner-el='status'] .banner-status") {
                 dom::set_html_el(
                     &element,
@@ -761,7 +779,14 @@ impl App {
                 }
             ),
         );
-        dom::set_text("#homeTempValue", &format!("{:.0}°", host.temperature));
+        dom::set_text(
+            "#homeTempValue",
+            &if host.temperature > 0.0 {
+                format!("{:.0}°", host.temperature)
+            } else {
+                "—".into()
+            },
+        );
         dom::set_text(
             "#homeTempSub",
             if host.temperature >= 55.0 {
@@ -774,8 +799,73 @@ impl App {
                 "Sensor unavailable"
             },
         );
-        dom::set_text("#homeRamValue", &format!("{:.1} GB", host.ram_used));
-        dom::set_text("#homeRamSub", &format!("{}% used", host.ram_percent));
+        if host.ram_percent > 0 || host.ram_used > 0.0 {
+            dom::set_text("#homeRamValue", &format!("{:.1} GB", host.ram_used));
+            dom::set_text("#homeRamSub", &format!("{}% used", host.ram_percent));
+        } else {
+            dom::set_text("#homeRamValue", "—");
+            dom::set_text("#homeRamSub", "Sensor unavailable");
+        }
+
+        if let Some(metric) = dom::qs(".telemetry .metric[data-metric=\"temp\"]") {
+            dom::toggle_class(&metric, "is-hot", host.temperature >= 55.0);
+            dom::toggle_class(
+                &metric,
+                "is-warm",
+                host.temperature >= 45.0 && host.temperature < 55.0,
+            );
+            dom::toggle_class(
+                &metric,
+                "is-cool",
+                host.temperature > 0.0 && host.temperature < 45.0,
+            );
+        }
+
+        let history = &self.telemetry_history;
+        render_spark(
+            "homeCpuSpark",
+            "homeCpuSparkLine",
+            "homeCpuSparkArea",
+            &history.cpu,
+            0.0,
+            100.0,
+            10.0,
+        );
+        if host.temperature > 0.0 {
+            render_spark(
+                "homeTempSpark",
+                "homeTempSparkLine",
+                "homeTempSparkArea",
+                &history.temp,
+                0.0,
+                120.0,
+                3.0,
+            );
+        } else {
+            clear_spark("homeTempSpark", "homeTempSparkLine", "homeTempSparkArea");
+        }
+        if host.ram_percent > 0 || host.ram_used > 0.0 {
+            render_spark(
+                "homeRamSpark",
+                "homeRamSparkLine",
+                "homeRamSparkArea",
+                &history.ram,
+                0.0,
+                100.0,
+                10.0,
+            );
+        } else {
+            clear_spark("homeRamSpark", "homeRamSparkLine", "homeRamSparkArea");
+        }
+        let samples = history.cpu.len();
+        dom::set_text(
+            "#homeTelemetrySamples",
+            &match samples {
+                0 => String::new(),
+                1 => "1 sample".to_string(),
+                n => format!("{n} samples"),
+            },
+        );
         for pill in dom::qsa("[data-gs-battery]") {
             dom::set_text_el(
                 &pill,
@@ -803,6 +893,31 @@ impl App {
                 &format!("{}%", host.battery.clamp(0, 100)),
             );
         }
+        if let Some(battery) = dom::by_id("homeBattery") {
+            let state = if host.battery < 0 {
+                "unknown"
+            } else if host.battery <= 15 {
+                "low"
+            } else if host.battery <= 35 {
+                "mid"
+            } else {
+                "ok"
+            };
+            dom::set_attr_el(&battery, "data-state", state);
+        }
+        dom::set_text(
+            "#homeBatteryValue",
+            &if host.battery >= 0 {
+                format!("{}%", host.battery.clamp(0, 100))
+            } else {
+                "—".into()
+            },
+        );
+        dom::set_style_sel(
+            "#homeBatteryFill",
+            "width",
+            &format!("{}%", host.battery.clamp(0, 100)),
+        );
         if host.refresh > 0 {
             dom::set_text("#homeRefreshValue", &format!("{} Hz · active", host.refresh));
             dom::set_text("#homeRefreshSub", "Current display mode");
@@ -1214,6 +1329,116 @@ impl App {
         }
         host::update_status_notification(self.host.profile, self.host.service);
     }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Home telemetry visuals: sparklines and battery footer                   */
+/* ---------------------------------------------------------------------- */
+
+fn apply_spark(svg_id: &str, line_id: &str, area_id: &str, line: &str, area: &str) {
+    dom::set_attr(&format!("#{line_id}"), "d", line);
+    dom::set_attr(&format!("#{area_id}"), "d", area);
+    if let Some(svg) = dom::by_id(svg_id) {
+        dom::toggle_class(&svg, "is-empty", line.is_empty());
+    }
+}
+
+fn render_spark(
+    svg_id: &str,
+    line_id: &str,
+    area_id: &str,
+    series: &VecDeque<f64>,
+    lo_bound: f64,
+    hi_bound: f64,
+    min_span: f64,
+) {
+    let (line, area) = spark_paths(series, lo_bound, hi_bound, min_span);
+    apply_spark(svg_id, line_id, area_id, &line, &area);
+}
+
+fn clear_spark(svg_id: &str, line_id: &str, area_id: &str) {
+    apply_spark(svg_id, line_id, area_id, "", "");
+}
+
+fn reset_telemetry_visuals() {
+    clear_spark("homeCpuSpark", "homeCpuSparkLine", "homeCpuSparkArea");
+    clear_spark("homeTempSpark", "homeTempSparkLine", "homeTempSparkArea");
+    clear_spark("homeRamSpark", "homeRamSparkLine", "homeRamSparkArea");
+    if let Some(metric) = dom::qs(".telemetry .metric[data-metric=\"temp\"]") {
+        for class in ["is-cool", "is-warm", "is-hot"] {
+            dom::remove_class(&metric, class);
+        }
+    }
+    if let Some(battery) = dom::by_id("homeBattery") {
+        dom::set_attr_el(&battery, "data-state", "unknown");
+    }
+    dom::set_text("#homeBatteryValue", "—");
+    dom::set_style_sel("#homeBatteryFill", "width", "0%");
+    dom::set_text("#homeTelemetrySamples", "");
+}
+
+/// Builds a 64×18 SVG polyline and area fill from real samples. The vertical
+/// domain auto-fits the visible window (with a minimum span so noise does not
+/// look like a spike) and stays inside the metric's physical bounds.
+fn spark_paths(
+    series: &VecDeque<f64>,
+    lo_bound: f64,
+    hi_bound: f64,
+    min_span: f64,
+) -> (String, String) {
+    let n = series.len();
+    if n == 0 {
+        return (String::new(), String::new());
+    }
+    let mut min = f64::INFINITY;
+    let mut max = f64::NEG_INFINITY;
+    for &value in series {
+        if value.is_finite() {
+            min = min.min(value);
+            max = max.max(value);
+        }
+    }
+    if !min.is_finite() || !max.is_finite() {
+        return (String::new(), String::new());
+    }
+    let span = ((max - min) * 1.4).max(min_span).max(f64::EPSILON);
+    let mid = (max + min) / 2.0;
+    let mut lo = mid - span / 2.0;
+    let mut hi = mid + span / 2.0;
+    if lo < lo_bound {
+        hi += lo_bound - lo;
+        lo = lo_bound;
+    }
+    if hi > hi_bound {
+        lo -= hi - hi_bound;
+        hi = hi_bound;
+    }
+    let lo = lo.max(lo_bound);
+    let hi = hi.max(lo + f64::EPSILON);
+    let width = 64.0;
+    let top = 2.0;
+    let bottom = 16.0;
+    let y_for = |value: f64| {
+        let t = ((value - lo) / (hi - lo)).clamp(0.0, 1.0);
+        bottom - t * (bottom - top)
+    };
+    if n == 1 {
+        // One real sample: a short dash at the live edge, never a fake trend.
+        let y = y_for(series[0]);
+        return (format!("M58.0 {y:.1} L64.0 {y:.1}"), String::new());
+    }
+    let mut line = String::new();
+    for (index, &value) in series.iter().enumerate() {
+        let x = index as f64 / (n - 1) as f64 * width;
+        let y = y_for(value);
+        if index == 0 {
+            line.push_str(&format!("M{x:.1} {y:.1}"));
+        } else {
+            line.push_str(&format!(" L{x:.1} {y:.1}"));
+        }
+    }
+    let area = format!("{line} L64.0 18.0 L0.0 18.0 Z");
+    (line, area)
 }
 
 fn apply_app_config(app: &mut AppProfile, config: &Map<String, Value>) {

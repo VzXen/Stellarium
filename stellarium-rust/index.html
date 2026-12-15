@@ -355,20 +355,41 @@
               </button>
 
               <div class="telemetry" aria-label="Device telemetry">
-                <div class="metric">
+                <div class="metric" data-metric="cpu">
                   <span class="metric-top"><svg class="i"><use href="#i-cpu"/></svg>CPU</span>
                   <b id="homeCpuValue">—</b>
+                  <svg class="spark is-empty" id="homeCpuSpark" viewBox="0 0 64 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="spark-area" id="homeCpuSparkArea" d=""></path>
+                    <path class="spark-line" id="homeCpuSparkLine" d=""></path>
+                  </svg>
                   <small id="homeCpuSub">Waiting for device</small>
                 </div>
-                <div class="metric">
+                <div class="metric" data-metric="temp">
                   <span class="metric-top"><svg class="i"><use href="#i-thermometer"/></svg>Temp</span>
                   <b id="homeTempValue">—</b>
+                  <svg class="spark is-empty" id="homeTempSpark" viewBox="0 0 64 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="spark-area" id="homeTempSparkArea" d=""></path>
+                    <path class="spark-line" id="homeTempSparkLine" d=""></path>
+                  </svg>
                   <small id="homeTempSub">Waiting for device</small>
                 </div>
-                <div class="metric">
+                <div class="metric" data-metric="ram">
                   <span class="metric-top"><svg class="i"><use href="#i-layers"/></svg>RAM</span>
                   <b id="homeRamValue">—</b>
+                  <svg class="spark is-empty" id="homeRamSpark" viewBox="0 0 64 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="spark-area" id="homeRamSparkArea" d=""></path>
+                    <path class="spark-line" id="homeRamSparkLine" d=""></path>
+                  </svg>
                   <small id="homeRamSub">Waiting for device</small>
+                </div>
+                <div class="telemetry-foot">
+                  <span class="telemetry-battery" id="homeBattery" data-state="unknown">
+                    <svg class="i" aria-hidden="true"><use href="#i-battery"/></svg>
+                    <span class="battery-label">Battery</span>
+                    <span class="battery-meter" aria-hidden="true"><span id="homeBatteryFill"></span></span>
+                    <b id="homeBatteryValue">—</b>
+                  </span>
+                  <span class="telemetry-samples" id="homeTelemetrySamples"></span>
                 </div>
               </div>
 

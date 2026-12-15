@@ -7,10 +7,12 @@ use crate::dom;
 use crate::state::{App, SearchEntry, SearchKind};
 
 fn matches(entry: &SearchEntry, term: &str) -> bool {
-    term.is_empty()
-        || format!("{} {} {}", entry.title, entry.sub, entry.keywords)
-            .to_lowercase()
-            .contains(term)
+    if term.is_empty() {
+        return true;
+    }
+    let haystack = format!("{} {} {}", entry.title, entry.sub, entry.keywords).to_lowercase();
+    // Every word has to appear somewhere, so "saver battery" finds Battery saver.
+    term.split_whitespace().all(|word| haystack.contains(word))
 }
 
 fn entry_markup(entry: &SearchEntry, index: usize) -> String {
@@ -72,6 +74,7 @@ fn page_entry(page: &data::SearchPage, kind: SearchKind, tone: &str) -> SearchEn
         kind,
         screen: page.screen.into(),
         app_id: None,
+        target: None,
         title: page.title.into(),
         sub: page.sub.into(),
         icon: page.icon.into(),
@@ -79,6 +82,22 @@ fn page_entry(page: &data::SearchPage, kind: SearchKind, tone: &str) -> SearchEn
         initials: String::new(),
         keywords: page.keywords.into(),
         tone: tone.into(),
+    }
+}
+
+fn setting_entry(setting: &data::SearchSetting) -> SearchEntry {
+    SearchEntry {
+        kind: SearchKind::Setting,
+        screen: setting.screen.into(),
+        app_id: None,
+        target: Some(setting.target.into()),
+        title: setting.title.into(),
+        sub: setting.sub.into(),
+        icon: setting.icon.into(),
+        icon_data: String::new(),
+        initials: String::new(),
+        keywords: setting.keywords.into(),
+        tone: String::new(),
     }
 }
 
@@ -121,6 +140,7 @@ impl App {
                 kind: SearchKind::App,
                 screen: String::new(),
                 app_id: Some(app.id.clone()),
+                target: None,
                 title: app.name.clone(),
                 sub: format!("{} · {}", app.pkg, app.graphics),
                 icon: app.icon.clone(),
@@ -135,6 +155,18 @@ impl App {
             .filter(|entry| matches(entry, &term))
             .collect();
 
+        // Individual settings only appear once the user starts typing, so an
+        // empty field stays a compact launcher for screens, shortcuts and apps.
+        let settings: Vec<SearchEntry> = if term.is_empty() {
+            Vec::new()
+        } else {
+            data::SETTING_ENTRIES
+                .iter()
+                .map(setting_entry)
+                .filter(|entry| matches(entry, &term))
+                .collect()
+        };
+
         let mut entries: Vec<SearchEntry> = Vec::new();
         let mut html = String::new();
         append_group(
@@ -144,6 +176,7 @@ impl App {
             shortcuts,
         );
         append_group(&mut html, &mut entries, "Screens", pages);
+        append_group(&mut html, &mut entries, "Settings", settings);
         append_group(&mut html, &mut entries, "Apps", apps);
 
         if html.is_empty() {
@@ -209,6 +242,13 @@ impl App {
             }
             return;
         }
+        if entry.kind == SearchKind::Setting {
+            self.go(&entry.screen);
+            if let Some(target) = entry.target.as_deref() {
+                self.highlight_setting(&entry.screen, target);
+            }
+            return;
+        }
         if entry.screen == "app" {
             if let Some(app) = self.current_app() {
                 let id = app.id.clone();
@@ -219,6 +259,56 @@ impl App {
             return;
         }
         self.go(&entry.screen);
+    }
+
+    /// Scrolls a deep-linked setting into the middle of its screen and pulses
+    /// a ring around it so the user can see exactly which control was opened.
+    fn highlight_setting(&mut self, screen: &str, selector: &str) {
+        let Some(screen_el) = dom::by_id(&format!("screen-{screen}")) else {
+            return;
+        };
+        let Some(target) = dom::qs_within(&screen_el, selector) else {
+            return;
+        };
+        let highlight = dom::closest(
+            &target,
+            ".row, .slider-card, .setting-block, .segmented, .swatch, .color-presets, .palette-grid, .governor-card, .node-board, .node-action, .banner-action-row, .type-field, .studio-add, .btn, .reset-btn",
+        )
+        .unwrap_or(target);
+
+        for el in dom::qsa(".is-setting-hit") {
+            dom::remove_class(&el, "is-setting-hit");
+        }
+        let client_h = screen_el.client_height() as f64;
+        let screen_rect = screen_el.get_bounding_client_rect();
+        let rect = highlight.get_bounding_client_rect();
+        let scale = if client_h > 0.0 {
+            screen_rect.height() / client_h
+        } else {
+            1.0
+        };
+        if scale > 0.0 {
+            let target_center =
+                (rect.top() - screen_rect.top()) / scale + (rect.height() / scale) / 2.0;
+            let delta = target_center - client_h / 2.0;
+            let max_scroll = (screen_el.scroll_height() - screen_el.client_height()).max(0) as f64;
+            let top = (screen_el.scroll_top() as f64 + delta).clamp(0.0, max_scroll);
+            screen_el.set_scroll_top(top.round() as i32);
+        }
+        dom::add_class(&highlight, "is-setting-hit");
+
+        self.setting_hit_seq = self.setting_hit_seq.wrapping_add(1);
+        let seq = self.setting_hit_seq;
+        Timeout::new(2_600, move || {
+            let current = crate::with_app(|app| app.setting_hit_seq);
+            if current != seq {
+                return;
+            }
+            for el in dom::qsa(".is-setting-hit") {
+                dom::remove_class(&el, "is-setting-hit");
+            }
+        })
+        .forget();
     }
 
     pub fn search_focus_is_input(&self) -> bool {

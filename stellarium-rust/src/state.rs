@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use gloo_timers::callback::Timeout;
 use serde::Deserialize;
@@ -373,6 +373,7 @@ pub struct EggState {
 pub enum SearchKind {
     Shortcut,
     Screen,
+    Setting,
     App,
 }
 
@@ -381,6 +382,8 @@ pub struct SearchEntry {
     pub kind: SearchKind,
     pub screen: String,
     pub app_id: Option<String>,
+    /// CSS selector (scoped to the entry's screen) for a setting deep link.
+    pub target: Option<String>,
     pub title: String,
     pub sub: String,
     pub icon: String,
@@ -388,6 +391,42 @@ pub struct SearchEntry {
     pub initials: String,
     pub keywords: String,
     pub tone: String,
+}
+
+/// Rolling window of live host telemetry samples. Only real host reads are
+/// pushed here; the web build and a disconnected host leave it empty.
+#[derive(Clone, Debug, Default)]
+pub struct TelemetryHistory {
+    pub cpu: VecDeque<f64>,
+    pub temp: VecDeque<f64>,
+    pub ram: VecDeque<f64>,
+}
+
+impl TelemetryHistory {
+    pub const CAP: usize = 28;
+
+    fn push_one(series: &mut VecDeque<f64>, value: f64) {
+        if series.len() >= Self::CAP {
+            series.pop_front();
+        }
+        series.push_back(value);
+    }
+
+    pub fn push(&mut self, cpu: f64, temp: f64, ram: Option<f64>) {
+        Self::push_one(&mut self.cpu, cpu);
+        if temp > 0.0 {
+            Self::push_one(&mut self.temp, temp);
+        }
+        if let Some(ram) = ram {
+            Self::push_one(&mut self.ram, ram);
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.cpu.clear();
+        self.temp.clear();
+        self.ram.clear();
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -470,6 +509,8 @@ pub struct App {
     pub last_focus: Option<Element>,
     pub search_index: usize,
     pub search_entries: Vec<SearchEntry>,
+    pub setting_hit_seq: u32,
+    pub telemetry_history: TelemetryHistory,
     pub toast_timer: Option<Timeout>,
     pub layer_timers: HashMap<String, Timeout>,
     pub egg: EggState,
@@ -518,6 +559,8 @@ impl App {
             last_focus: None,
             search_index: 0,
             search_entries: Vec::new(),
+            setting_hit_seq: 0,
+            telemetry_history: TelemetryHistory::default(),
             toast_timer: None,
             layer_timers: HashMap::new(),
             egg: EggState::default(),
