@@ -12,7 +12,7 @@
     }
   })();
 </script>
-<title>Stellarium — full parity prototype</title>
+<title>Stellarium — MoonShot UI study</title>
 <link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types">
 <link data-trunk rel="css" href="styles.css">
 <link data-trunk rel="css" href="gamespace.css">
@@ -132,11 +132,11 @@
     <span class="brand-mark"><svg class="i"><use href="#i-moon"/></svg></span>
     <span class="brand-copy">
       <span class="brand-name">Stellarium</span>
-      <span class="brand-sub">MoonShot UI study · full parity</span>
+      <span class="brand-sub">MoonShot UI study</span>
     </span>
   </div>
   <div class="shell-meta">
-    <span class="live-pill"><span class="dot"></span> Full parity prototype</span>
+    <span class="live-pill"><span class="dot"></span> Live prototype</span>
     <span class="shell-dim">390 × 844 · v1.0 full</span>
   </div>
 </header>
@@ -152,7 +152,7 @@
   <button class="rail-item" data-rail="advanced"><span class="rail-num">06</span><span class="rail-label">Advanced</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="appearance"><span class="rail-num">07</span><span class="rail-label">Personalization</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="about"><span class="rail-num">08</span><span class="rail-label">About</span><span class="rail-line"></span></button>
-  <div class="rail-head" style="padding-top:18px">Full parity</div>
+  <div class="rail-head" style="padding-top:18px">Tools</div>
   <button class="rail-item" data-rail="fpsgo"><span class="rail-num">09</span><span class="rail-label">FPSGO</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="governor"><span class="rail-num">10</span><span class="rail-label">Governors</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="bypass"><span class="rail-num">11</span><span class="rail-label">Bypass charging</span><span class="rail-line"></span></button>
@@ -717,7 +717,7 @@
                     <h1 class="display head-title">Tweaks</h1>
                   </div>
                   <div class="head-actions">
-                    <button class="icon-btn" data-action="reset-tweaks" aria-label="Reset tweaks" title="Reset tweaks"><svg class="i"><use href="#i-rotate"/></svg></button>
+                    <button class="reset-btn" data-action="reset-tweaks" aria-label="Reset tweaks" title="Reset tweaks"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
                   </div>
                 </div>
               </header>
@@ -739,6 +739,34 @@
                 </span>
                 <span class="governor-go"><svg class="i"><use href="#i-chevron-right"/></svg></span>
               </button>
+
+              <div class="section-head"><h2>Quick access</h2></div>
+              <div class="quick-grid">
+                <button class="quick-card" data-choice="cpu">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-cpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">CPU governor</span>
+                    <span class="quick-value" data-tweak-value="cpu">Schedutil</span>
+                    <span class="quick-sub" data-tweak-sub="cpu">Balanced · 8 cores</span>
+                  </span>
+                </button>
+                <button class="quick-card" data-choice="gpu">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-gpu"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">GPU governor</span>
+                    <span class="quick-value" data-tweak-value="gpu">Mali</span>
+                    <span class="quick-sub" data-tweak-sub="gpu">simple_ondemand · 1.0 GHz</span>
+                  </span>
+                </button>
+                <button class="quick-card" data-choice="io">
+                  <span class="quick-top"><span class="icon-tile accent"><svg class="i"><use href="#i-drive"/></svg></span><svg class="quick-chev"><use href="#i-chevron-right"/></svg></span>
+                  <span>
+                    <span class="quick-label">I/O scheduler</span>
+                    <span class="quick-value" data-tweak-value="io">Kyber</span>
+                    <span class="quick-sub" data-tweak-sub="io">Low-latency queueing</span>
+                  </span>
+                </button>
+              </div>
 
               <div class="section-head"><h2>Performance</h2></div>
               <div class="group">
@@ -958,7 +986,7 @@
               <button class="identity-card" data-action="profile">
                 <span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
                 <span class="identity-copy">
-                  <span class="identity-name">Stellarium <span class="chip chip-accent">Full parity</span></span>
+                  <span class="identity-name">Stellarium</span>
                   <span class="identity-sub" id="settingsIdentitySub">Detecting device</span>
                 </span>
                 <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -1190,11 +1218,11 @@
               </div>
 
               <div class="group danger-group">
-                <button class="row danger" data-action="reset-all">
-                  <span class="row-icon"><svg class="i"><use href="#i-rotate"/></svg></span>
+                <div class="row danger reset-row">
+                  <span class="row-icon"><svg class="i"><use href="#i-alert"/></svg></span>
                   <span class="row-main"><span class="row-title">Reset all profiles</span></span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
+                  <button class="reset-btn" data-action="reset-all" aria-label="Reset all profiles"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+                </div>
               </div>
             </div>
           </section>
@@ -1207,7 +1235,7 @@
                 <h1>Advanced</h1>
               </div>
               <div class="detail-actions">
-                <button class="text-btn" data-action="reset-advanced">Defaults</button>
+                <button class="reset-btn" data-action="reset-advanced" aria-label="Reset advanced settings" title="Reset advanced settings"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -1310,7 +1338,7 @@
                 <h1>FPSGO Settings</h1>
               </div>
               <div class="detail-actions">
-                <button class="text-btn" data-action="reset-fpsgo">Defaults</button>
+                <button class="reset-btn" data-action="reset-fpsgo" aria-label="Reset FPSGO settings" title="Reset FPSGO settings"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -1375,7 +1403,7 @@
                 <h1>Governor Settings</h1>
               </div>
               <div class="detail-actions">
-                <button class="text-btn" data-action="reset-governor">Defaults</button>
+                <button class="reset-btn" data-action="reset-governor" aria-label="Reset governor settings" title="Reset governor settings"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -1615,7 +1643,7 @@
                 <h1>Color Scheme</h1>
               </div>
               <div class="detail-actions">
-                <button class="text-btn" data-action="reset-color">Defaults</button>
+                <button class="reset-btn" data-action="reset-color" aria-label="Reset color scheme" title="Reset color scheme"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -1688,7 +1716,7 @@
                 <h1>Preferences</h1>
               </div>
               <div class="detail-actions">
-                <button class="text-btn" data-action="reset-preferences">Defaults</button>
+                <button class="reset-btn" data-action="reset-preferences" aria-label="Reset preferences" title="Reset preferences"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -2237,12 +2265,11 @@
                           <span class="gs-set-value" id="gsSetPalette">Periwinkle</span>
                           <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
                         </button>
-                        <button class="gs-set-row" data-action="gs-wallpaper-reset">
-                          <span class="gs-set-icon"><svg class="i"><use href="#i-restart"/></svg></span>
+                        <div class="gs-set-row gs-reset-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-image"/></svg></span>
                           <span class="gs-set-main"><strong>Reset wallpaper</strong><small>Return to the MoonShot backdrop</small></span>
-                          <span class="gs-set-value">Default</span>
-                          <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
-                        </button>
+                          <button class="reset-btn" data-action="gs-wallpaper-reset" aria-label="Reset Game Space wallpaper" title="Reset Game Space wallpaper"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+                        </div>
                       </div>
                     </div>
 
@@ -2365,7 +2392,7 @@
                 <h1>Personalization</h1>
               </div>
               <div class="detail-actions">
-                <button class="icon-btn" data-action="reset-appearance" aria-label="Reset appearance"><svg class="i"><use href="#i-rotate"/></svg></button>
+                <button class="reset-btn" data-action="reset-appearance" aria-label="Reset appearance" title="Reset appearance"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -2557,9 +2584,9 @@
                     </button>
                   </div>
                 </div>
-                <div class="segmented" role="group" aria-label="Banner image actions" style="margin-top:10px">
-                  <button class="seg-btn" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
-                  <button class="seg-btn" data-action="banner-default"><svg class="i"><use href="#i-rotate"/></svg>Default</button>
+                <div class="banner-action-row" role="group" aria-label="Banner image actions">
+                  <button class="btn btn-ghost banner-pick" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
+                  <button class="reset-btn" data-action="banner-default" aria-label="Reset banner photo" title="Reset banner photo"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
                 </div>
               </section>
 
@@ -2599,7 +2626,7 @@
                 <h1>Banner studio</h1>
               </div>
               <div class="detail-actions">
-                <button class="icon-btn" data-action="banner-reset" aria-label="Reset banner layout" title="Reset layout"><svg class="i"><use href="#i-rotate"/></svg></button>
+                <button class="reset-btn" data-action="banner-reset" aria-label="Reset banner layout" title="Reset banner layout"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
               </div>
             </div>
 
@@ -2692,7 +2719,7 @@
                   </div>
                   <div class="type-actions">
                     <button class="btn btn-ghost" data-action="banner-font-add" title="TTF, OTF, WOFF or WOFF2 · max 5 MB"><svg class="i"><use href="#i-plus"/></svg>Add font</button>
-                    <button class="text-btn" data-action="banner-type-reset">Reset text</button>
+                    <button class="reset-btn" data-action="banner-type-reset" aria-label="Reset banner text style" title="Reset selected text style"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
                   </div>
                   <div class="slider-card type-size">
                     <div class="slider-head">
@@ -2755,13 +2782,13 @@
                     </span>
                   </div>
                 </div>
-                <div class="segmented" role="group" aria-label="Banner photo actions" style="margin-top:10px">
-                  <button class="seg-btn" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
-                  <button class="seg-btn" data-action="banner-default"><svg class="i"><use href="#i-rotate"/></svg>Default</button>
+                <div class="banner-action-row" role="group" aria-label="Banner photo actions">
+                  <button class="btn btn-ghost banner-pick" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
+                  <button class="reset-btn" data-action="banner-default" aria-label="Reset banner photo" title="Reset banner photo"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
                 </div>
               </section>
 
-              <button class="btn btn-ghost btn-block" data-action="banner-reset"><svg class="i"><use href="#i-rotate"/></svg>Reset layout</button>
+              <button class="reset-btn reset-btn-block" data-action="banner-reset" aria-label="Reset banner layout" title="Reset banner layout"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
             </div>
           </section>
 
@@ -2810,14 +2837,14 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <button class="row danger" id="archiveResetRow" data-action="egg-reset" hidden>
-                  <span class="row-icon"><svg class="i"><use href="#i-rotate"/></svg></span>
+                <div class="row danger reset-row" id="archiveResetRow" hidden>
+                  <span class="row-icon"><svg class="i"><use href="#i-alert"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Reset progress</span>
                     <span class="row-sub">Hide found secrets again. The archive stays unlocked.</span>
                   </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
+                  <button class="reset-btn" data-action="egg-reset" aria-label="Reset archive progress" title="Reset archive progress"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+                </div>
               </div>
 
               <p class="archive-foot">Progress lives in this session only. Nothing here changes device settings.</p>

@@ -44,13 +44,25 @@
   --sans: "Google Sans Flex", "Google Sans", "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", "Consolas", monospace;
   --serif: "Instrument Serif", Georgia, serif;
+  /* Shared motion tokens keep screen, sheet and card transitions in step. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 340ms;
 }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
 body {
   margin: 0;
   min-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   background:
     radial-gradient(1100px 760px at 76% -12%, rgba(138, 154, 255, 0.12), transparent 62%),
     radial-gradient(900px 700px at 8% 8%, rgba(255, 183, 201, 0.045), transparent 60%),
@@ -546,11 +558,11 @@ a { color: inherit; text-decoration: none; }
 .screen::-webkit-scrollbar { display: none; }
 .screen.is-active {
   display: block;
-  animation: screenIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: screenIn var(--dur-slow) var(--ease-out) both;
 }
 .no-motion .screen.is-active { animation: none; }
 @keyframes screenIn {
-  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.997); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
   to { opacity: 1; transform: none; }
 }
 
@@ -757,6 +769,58 @@ a { color: inherit; text-decoration: none; }
   transition: background 0.18s ease;
 }
 .text-btn:hover { background: var(--accent-soft); }
+
+/* One shared reset button: icon + short label, tonal pill, same everywhere. */
+.reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    transform 120ms var(--ease-standard);
+}
+.reset-btn .i { width: 15px; height: 15px; }
+.reset-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+}
+.reset-btn:active { transform: scale(0.96); }
+.reset-btn-block {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 16px;
+}
+.banner-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.banner-action-row .banner-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.banner-action-row .reset-btn { min-height: 40px; }
+.reset-row { cursor: default; }
 
 /* =========================================================
    BUTTONS / CHIPS / ICON TILES
@@ -1770,9 +1834,21 @@ button.profile-card:hover { background: var(--surface-2); }
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: border-color 0.18s ease, background 0.18s ease;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    background var(--dur-fast) var(--ease-standard),
+    transform 120ms var(--ease-standard);
 }
 .quick-card:hover { border-color: var(--accent-line); background: var(--surface-2); }
+.quick-card:active { transform: scale(0.985); }
+.screen.is-active .quick-card { animation: cardIn 300ms var(--ease-out) both; }
+.screen.is-active .quick-card:nth-child(1) { animation-delay: 40ms; }
+.screen.is-active .quick-card:nth-child(2) { animation-delay: 80ms; }
+.screen.is-active .quick-card:nth-child(3) { animation-delay: 120ms; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
 .quick-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .quick-top .icon-tile { width: 36px; height: 36px; border-radius: 11px; }
 .quick-top .icon-tile .i { width: 17px; height: 17px; }
@@ -2420,8 +2496,7 @@ input[type="range"]:disabled { opacity: 0.35; pointer-events: none; }
 .setting-head span:last-child { font-family: var(--mono); font-size: 8px; color: var(--text-3); }
 .slider-block { padding: 12px 13px 8px; margin-top: 8px; }
 .slider-block .slider-head { margin-bottom: 0; }
-.reset-row { margin-top: 20px; }
-.reset-row .btn { width: 100%; }
+
 
 /* =========================================================
    ABOUT
@@ -2773,7 +2848,8 @@ input[type="range"]:disabled { opacity: 0.35; pointer-events: none; }
   font-size: 11.5px;
 }
 .type-actions .btn .i { width: 14px; height: 14px; }
-.type-actions .text-btn { flex: none; height: 38px; font-size: 11.5px; }
+.type-actions .text-btn,
+.type-actions .reset-btn { flex: none; height: 38px; font-size: 11.5px; }
 .type-size {
   padding: 11px 12px 8px;
   margin-top: 9px;
@@ -2979,7 +3055,7 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   inset: 0;
   background: var(--sheet-scrim);
   opacity: 0;
-  transition: opacity 0.22s ease;
+  transition: opacity var(--dur-base) var(--ease-standard);
   backdrop-filter: blur(2px);
 }
 .overlay-layer.is-open .scrim { opacity: 1; }
@@ -2998,11 +3074,25 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   background: var(--surface);
   box-shadow: 0 -28px 70px -24px rgba(0, 0, 0, 0.75);
   transform: translateY(108%);
-  transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), background 0.28s ease;
+  transition:
+    transform var(--dur-slow) var(--ease-out),
+    background var(--dur-base) var(--ease-standard);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
 }
 .overlay-layer.is-open .sheet { transform: none; }
+.overlay-layer.is-open .sheet-option { animation: optionIn 240ms var(--ease-out) both; }
+.overlay-layer.is-open .sheet-option:nth-child(1) { animation-delay: 30ms; }
+.overlay-layer.is-open .sheet-option:nth-child(2) { animation-delay: 55ms; }
+.overlay-layer.is-open .sheet-option:nth-child(3) { animation-delay: 80ms; }
+.overlay-layer.is-open .sheet-option:nth-child(4) { animation-delay: 105ms; }
+.overlay-layer.is-open .sheet-option:nth-child(5) { animation-delay: 130ms; }
+.overlay-layer.is-open .sheet-option:nth-child(6) { animation-delay: 155ms; }
+.overlay-layer.is-open .sheet-option:nth-child(n + 7) { animation-delay: 180ms; }
+@keyframes optionIn {
+  from { opacity: 0; transform: translate3d(0, 5px, 0); }
+  to { opacity: 1; transform: none; }
+}
 .sheet-grab {
   width: 34px;
   height: 4px;
@@ -3163,9 +3253,11 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   border-radius: 24px;
   background: var(--surface);
   box-shadow: 0 30px 80px -25px rgba(0, 0, 0, 0.85);
-  transform: translateY(14px) scale(0.96);
+  transform: translateY(12px) scale(0.97);
   opacity: 0;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+  transition:
+    transform var(--dur-slow) var(--ease-out),
+    opacity var(--dur-base) var(--ease-standard);
 }
 .overlay-layer.is-open .modal { transform: none; opacity: 1; }
 .modal-icon {
@@ -3257,8 +3349,10 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   background: var(--surface);
   box-shadow: 0 30px 80px -25px rgba(0, 0, 0, 0.85);
   opacity: 0;
-  transform: translateY(-12px) scale(0.98);
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+  transform: translateY(-10px) scale(0.985);
+  transition:
+    transform var(--dur-slow) var(--ease-out),
+    opacity var(--dur-base) var(--ease-standard);
   overflow: hidden;
 }
 .search-layer.is-open .search-panel { opacity: 1; transform: none; }
@@ -3386,7 +3480,9 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   transform: translate(-50%, 10px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-out);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -3422,11 +3518,22 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
 @media (max-height: 980px) {
   .stage { padding-top: 84px; padding-bottom: 22px; }
 }
-/* The in-app “Scroll animation” switch is the source of truth for device
-   motion, so the prototype still demonstrates its transitions even when the
-   host OS asks for reduced motion. */
+/* The in-app “Scroll animation” switch mirrors reduced-motion, and the OS
+   preference wins too: no screen, card or sheet motion in either case. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .screen.is-active,
+  .screen.is-active .quick-card,
+  .overlay-layer.is-open .sheet-option {
+    animation: none;
+  }
+  .overlay-layer .scrim,
+  .overlay-layer .sheet,
+  .overlay-layer .modal,
+  .overlay-layer .search-panel,
+  .toast {
+    transition-duration: 0.001ms !important;
+  }
 }
 
 /* Short desktop windows: show the app at 1:1 instead of shrinking the
@@ -3484,7 +3591,9 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .device.no-motion *::before,
 .device.no-motion *::after {
   transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
   animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
   scroll-behavior: auto !important;
 }
 
@@ -4762,8 +4871,12 @@ html[data-app-mode] .tabbar {
   overflow: hidden;
   cursor: pointer;
   box-shadow: var(--shadow-card);
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  transition:
+    transform 160ms var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    background var(--dur-base) var(--ease-standard);
 }
+.governor-card:hover { border-color: var(--accent); }
 .governor-card:active { transform: scale(0.985); }
 .governor-glow {
   position: absolute;

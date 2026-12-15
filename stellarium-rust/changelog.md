@@ -39,3 +39,11 @@
 - About now credits Vzxen as Fork maintainer with the original AZenith maintainers (Zexshia) underneath and working GitHub, X and Telegram links
 - Example 1 and Example 2 were removed from the app library and both shipped applists; com.example.* packages are filtered out on the phone too
 - Battery Saver now updates the status card right away: the Eco/Balanced debounce is cut from 10 seconds to 1 with an exact wake-up, system Battery Saver broadcasts and app resume sync the card, and toggling Saver in Tweaks flips the profile and notification immediately while the next poll reconciles
+- Personalization now survives closing and reopening the app: theme, palette, corner shape, navigation style, tab labels and sliders are saved from the first drag, mirrored between the host and local storage, restored before the first paint, and reset actions write defaults back so the theme no longer switches and the font no longer jumps to 125%
+- The WebView now keeps the app's own theme and font scale instead of following system dark mode or text zoom, and CSS text-size-adjust stops font inflation after rotation or relaunch
+- Tweaks restores the three Quick access cards for CPU governor, GPU governor and I/O scheduler alongside the Governor Settings card
+- The Home greeting name is stored with the other preferences and restored after a reboot instead of falling back to Rina
+- Removed the leftover "Full parity" labels from Settings and the prototype chrome
+- Every reset control now uses one shared Reset button style across Tweaks, Advanced, FPSGO, Governor, Color Scheme, Preferences, Personalization, Banner Studio, Archive and Game Space, with reset-all shown as a row action
+- Motion is smoother and consistent: shared easing and duration tokens, calmer screen entrances, a light stagger on Quick access cards and sheet options, sheet and modal timings matched to the close animation, scroll reset on navigation, and complete reduced-motion handling
+- The Telegram changelog now posts only the bullets added by the push, with a newest-entries fallback when the diff has none, and the Pages workflow also runs when the Telegram script changes

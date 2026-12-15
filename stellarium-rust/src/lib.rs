@@ -66,6 +66,9 @@ impl App {
         self.apply_shell_mode();
         self.inject_search_buttons();
         self.init_banner_studio();
+        // Restore the mirrored UI preferences before the first render so the
+        // saved theme, corners, text size and name are painted immediately.
+        self.load_local_prefs();
         self.render_everything();
         self.refresh_host(true);
         self.update_update_card();
@@ -668,27 +671,57 @@ impl App {
                 self.render_advanced();
             }
             "navCorner" => {
-                self.appearance.nav_radius = input.value().parse().unwrap_or(20.0);
+                self.appearance.nav_radius = input
+                    .value()
+                    .parse::<f64>()
+                    .unwrap_or(20.0)
+                    .clamp(0.0, 28.0);
+                self.save_ui_num("navRadius", self.appearance.nav_radius);
                 self.apply_appearance();
             }
             "navSpacing" => {
-                self.appearance.nav_spacing = input.value().parse().unwrap_or(100.0);
+                self.appearance.nav_spacing = input
+                    .value()
+                    .parse::<f64>()
+                    .unwrap_or(100.0)
+                    .clamp(0.0, 200.0);
+                self.save_ui_num("navSpacing", self.appearance.nav_spacing);
                 self.apply_appearance();
             }
             "navSize" => {
-                self.appearance.nav_size = input.value().parse().unwrap_or(100.0);
+                self.appearance.nav_size = input
+                    .value()
+                    .parse::<f64>()
+                    .unwrap_or(100.0)
+                    .clamp(80.0, 140.0);
+                self.save_ui_num("navSize", self.appearance.nav_size);
                 self.apply_appearance();
             }
             "accentIntensity" => {
-                self.appearance.accent_intensity = input.value().parse().unwrap_or(100.0);
+                self.appearance.accent_intensity = input
+                    .value()
+                    .parse::<f64>()
+                    .unwrap_or(100.0)
+                    .clamp(0.0, 200.0);
+                self.save_ui_num("accentIntensity", self.appearance.accent_intensity);
                 self.apply_appearance();
             }
             "textSize" => {
-                self.appearance.text_size = input.value().parse().unwrap_or(100.0);
+                self.appearance.text_size = input
+                    .value()
+                    .parse::<f64>()
+                    .unwrap_or(100.0)
+                    .clamp(85.0, 125.0);
+                self.save_ui_num("textSize", self.appearance.text_size);
                 self.apply_appearance();
             }
             "bannerGradient" => {
-                self.appearance.gradient = input.value().parse().unwrap_or(50.0);
+                self.appearance.gradient = input
+                    .value()
+                    .parse::<f64>()
+                    .unwrap_or(50.0)
+                    .clamp(0.0, 100.0);
+                self.save_ui_num("gradient", self.appearance.gradient);
                 self.apply_appearance();
             }
             "bannerTextSize" => {
@@ -1009,6 +1042,7 @@ impl App {
         }
         if let Some(app) = dom::by_id("app") {
             dom::toggle_class(&app, "detail-mode", detail);
+            app.set_scroll_top(0);
         }
         for rail in dom::qsa(".rail-item") {
             let active = dom::get_attr_el(&rail, "data-rail").as_deref() == Some(screen_id);
@@ -1577,18 +1611,18 @@ impl App {
     /* Parity actions                                                     */
     /* ------------------------------------------------------------------ */
 
-    fn save_ui_pref(&self, key: &str, value: bool) {
+    pub(crate) fn save_ui_pref(&self, key: &str, value: bool) {
         host::set_pref(
             &format!("ui.{key}"),
             if value { "true" } else { "false" },
         );
     }
 
-    fn save_ui_text(&self, key: &str, value: &str) {
+    pub(crate) fn save_ui_text(&self, key: &str, value: &str) {
         host::set_pref(&format!("ui.{key}"), value);
     }
 
-    fn save_ui_num(&self, key: &str, value: f64) {
+    pub(crate) fn save_ui_num(&self, key: &str, value: f64) {
         host::set_pref(&format!("ui.{key}"), &format!("{value:.0}"));
     }
 

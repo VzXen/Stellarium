@@ -215,11 +215,13 @@ impl App {
             }
             Some(ModalAction::ResetTweaks) => {
                 self.tweaks = Default::default();
+                self.save_tweak_defaults();
                 self.render_tweaks();
                 self.toast("Kernel tweaks restored to defaults", "rotate");
             }
             Some(ModalAction::ResetAdvanced) => {
                 self.advanced = Default::default();
+                self.save_advanced_defaults();
                 self.render_advanced();
                 self.toast("Advanced settings restored", "rotate");
             }
@@ -236,10 +238,15 @@ impl App {
                     app.boot = false;
                     app.service = true;
                     app.overrides.clear();
+                    host::set_pref(&format!("app.boot.{}", app.pkg), "false");
+                    self.prefs.remove(&format!("app.boot.{}", app.pkg));
                 }
                 self.tweaks = Default::default();
                 self.advanced = Default::default();
                 self.parity = Default::default();
+                self.save_tweak_defaults();
+                self.save_advanced_defaults();
+                self.save_ui_text("colorEngine", &self.parity.color_engine);
                 self.render_everything();
                 self.toast("All profiles restored to defaults", "rotate");
             }
@@ -263,7 +270,9 @@ impl App {
                     }
                     close = false;
                 } else {
+                    let name: String = name.chars().take(24).collect();
                     self.more.display_name = name.clone();
+                    self.save_ui_text("displayName", &name);
                     self.render_more();
                     self.render_greeting();
                     self.toast(&format!("Display name · {name}"), "check");
@@ -455,7 +464,7 @@ impl App {
         options.confirm_label = "Done".into();
         options.hide_cancel = true;
         options.list = vec![
-            "Full parity controls for MediaTek FPSGO, governors and bypass charging".into(),
+            "Controls for MediaTek FPSGO, governors and bypass charging".into(),
             "Per-app overrides for rendering, refresh rate and performance".into(),
             "Color scheme preview with RGB channel controls".into(),
             "Personalization now includes the Material Expressive color engine".into(),
@@ -612,8 +621,43 @@ impl App {
         self.open_modal(options);
     }
 
+    fn save_tweak_defaults(&self) {
+        self.save_ui_pref("zram", true);
+        self.save_ui_pref("zramWriteback", true);
+        self.save_ui_pref("batterySaver", false);
+    }
+
+    fn save_advanced_defaults(&self) {
+        self.save_ui_pref("boost", true);
+        self.save_ui_pref("coreIsolation", false);
+        self.save_ui_pref("adb", false);
+        self.save_ui_pref("forceGpu", true);
+        self.save_ui_num("swappiness", 60.0);
+        self.save_ui_text("scheduler", "CFS");
+        self.save_ui_text("gpuDriver", "");
+    }
+
     pub fn reset_appearance(&mut self) {
         self.appearance = Default::default();
+        self.parity.color_engine = "expressive".into();
+        // Persist the defaults too, otherwise the old values return from the
+        // host or the local mirror on the next launch.
+        self.save_ui_text("theme", "dark");
+        self.save_ui_text("palette", "periwinkle");
+        self.save_ui_text("corners", "rounded");
+        self.save_ui_text("navStyle", "floating");
+        self.save_ui_text("tabLabels", "selected");
+        self.save_ui_num("navRadius", 20.0);
+        self.save_ui_num("navSpacing", 100.0);
+        self.save_ui_num("navSize", 100.0);
+        self.save_ui_num("accentIntensity", 100.0);
+        self.save_ui_num("textSize", 100.0);
+        self.save_ui_num("gradient", 50.0);
+        self.save_ui_pref("blurEffects", true);
+        self.save_ui_pref("motion", false);
+        self.save_ui_pref("navVibrant", false);
+        self.save_ui_pref("bannerImage", true);
+        self.save_ui_text("colorEngine", "expressive");
         self.apply_appearance();
         self.render_banner_custom_texts();
         self.render_banner_custom_list();

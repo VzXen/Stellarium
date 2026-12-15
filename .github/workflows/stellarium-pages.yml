@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "stellarium-rust/**"
+      - ".github/scripts/**"
       - ".github/workflows/stellarium-pages.yml"
   workflow_dispatch:
 

@@ -15,6 +15,15 @@ use crate::host;
 use crate::state::{App, AppProfile};
 
 impl App {
+    /// Restores the mirrored preferences before the first paint, so a cold
+    /// start opens with the saved theme, sizes and name instead of flashing
+    /// the defaults and then jumping once the host snapshot arrives.
+    pub fn load_local_prefs(&mut self) {
+        if let Some(prefs) = host::local_prefs() {
+            self.apply_prefs(Some(&prefs));
+        }
+    }
+
     /// Read the daemon snapshot. `full` also loads config and app list; the
     /// periodic poll only refreshes telemetry and the active profile.
     pub fn refresh_host(&mut self, full: bool) {
@@ -357,15 +366,21 @@ impl App {
         let Some(Value::Object(map)) = prefs else {
             return;
         };
-        self.prefs.clear();
+        // Merge instead of clearing: the local mirror loads first and a host
+        // snapshot only overrides the keys it actually contains.
         for (key, value) in map {
             if let Some(text) = text(Some(value)) {
+                if key.starts_with("ui.") || key.starts_with("app.") {
+                    host::remember_pref(key, Some(&text));
+                }
                 self.prefs.insert(key.clone(), text);
             }
         }
         let flag = |key: &str| -> Option<bool> {
-            map.get(key).and_then(Value::as_str).map(|value| {
-                matches!(value, "true" | "1" | "on" | "yes")
+            map.get(key).and_then(|value| match value {
+                Value::String(value) => Some(matches!(value.as_str(), "true" | "1" | "on" | "yes")),
+                Value::Bool(value) => Some(*value),
+                _ => None,
             })
         };
         if let Some(value) = flag("ui.zram") {
@@ -436,8 +451,22 @@ impl App {
             }
         }
         if let Some(value) = self.prefs.get("ui.corners").cloned() {
-            if matches!(value.as_str(), "round" | "smooth" | "soft") {
-                self.appearance.corners = value;
+            if matches!(value.as_str(), "rounded" | "round" | "smooth" | "soft") {
+                // Older builds wrote "round"; the picker and CSS use "rounded".
+                self.appearance.corners = if value == "round" {
+                    "rounded".to_string()
+                } else {
+                    value
+                };
+            }
+        }
+        if let Some(value) = self.prefs.get("ui.displayName").cloned() {
+            let cleaned = value
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !cleaned.is_empty() {
+                self.more.display_name = cleaned.chars().take(24).collect();
             }
         }
         if let Some(value) = self.prefs.get("ui.navStyle").cloned() {

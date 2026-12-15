@@ -297,7 +297,53 @@ pub fn set_game_space_shortcut(enabled: bool) -> bool {
     bool1("setGameSpaceShortcut", &JsValue::from_bool(enabled))
 }
 
+/// localStorage mirror of the host preferences. The Android SharedPreferences
+/// file and this mirror are written together, and either one can restore the
+/// UI after the WebView is recreated.
+pub const PREF_MIRROR_PREFIX: &str = "stellarium.pref.";
+
+pub fn remember_pref(key: &str, value: Option<&str>) {
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return;
+    };
+    let mirror_key = format!("{PREF_MIRROR_PREFIX}{key}");
+    match value {
+        Some(value) => {
+            let _ = storage.set_item(&mirror_key, value);
+        }
+        None => {
+            let _ = storage.remove_item(&mirror_key);
+        }
+    }
+}
+
+/// Reads every mirrored preference as a JSON object shaped like the host's
+/// `prefs` snapshot, so both sources feed the exact same loader.
+pub fn local_prefs() -> Option<Value> {
+    let storage = web_sys::window()?.local_storage().ok().flatten()?;
+    let length = storage.length().ok()?;
+    let mut map = serde_json::Map::new();
+    for index in 0..length {
+        let Ok(Some(key)) = storage.key(index) else {
+            continue;
+        };
+        let Some(pref_key) = key.strip_prefix(PREF_MIRROR_PREFIX) else {
+            continue;
+        };
+        if let Ok(Some(value)) = storage.get_item(&key) {
+            map.insert(pref_key.to_string(), Value::String(value));
+        }
+    }
+    if map.is_empty() {
+        None
+    } else {
+        Some(Value::Object(map))
+    }
+}
+
 pub fn set_pref(key: &str, value: &str) -> bool {
+    remember_pref(key, Some(value));
     call2(
         "prefSet",
         &JsValue::from_str(key),

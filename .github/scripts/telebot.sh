@@ -21,14 +21,67 @@ escape_html() {
 	sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
 }
 
-# Newest "## ..." section of changelog.md, without its heading.
-changelog=""
+# Only the bullets added to changelog.md by this push. When the diff has no
+# bullet lines (a manual run, or a commit that touched other files), fall back
+# to the newest entries of the top "## ..." section instead of dumping the
+# whole cumulative section into the caption.
 changelog_file="$workspace/changelog.md"
+repo_root=""
+if command -v git >/dev/null 2>&1; then
+	repo_root=$(git -C "$workspace" rev-parse --show-toplevel 2>/dev/null || true)
+fi
+
+event_before=""
+event_after=""
+if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "$GITHUB_EVENT_PATH" ] && command -v python3 >/dev/null 2>&1; then
+	event_range=$(python3 -c '
+import json, os
+with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+    data = json.load(fh)
+print(data.get("before") or "")
+print(data.get("after") or (data.get("head_commit") or {}).get("id") or "")
+')
+	event_before=$(printf '%s\n' "$event_range" | sed -n '1p')
+	event_after=$(printf '%s\n' "$event_range" | sed -n '2p')
+fi
+
+new_changelog=""
+if [ -f "$changelog_file" ] && [ -n "$repo_root" ]; then
+	changelog_rel="$(git -C "$workspace" rev-parse --show-prefix 2>/dev/null || true)changelog.md"
+	diff_after="${event_after:-$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)}"
+	diff_before="$event_before"
+	if [ -n "$diff_before" ] && ! printf '%s' "$diff_before" | grep -Eq '^0+$'; then
+		git -C "$repo_root" cat-file -e "${diff_before}^{commit}" 2>/dev/null || diff_before=""
+	else
+		diff_before=""
+	fi
+	if [ -z "$diff_before" ] && [ -n "$diff_after" ]; then
+		if git -C "$repo_root" rev-parse --verify --quiet "${diff_after}~1" >/dev/null 2>&1; then
+			diff_before="${diff_after}~1"
+		fi
+	fi
+	if [ -n "$diff_after" ] && [ -n "$diff_before" ]; then
+		new_changelog=$(git -C "$repo_root" diff --unified=0 --no-color "$diff_before" "$diff_after" -- "$changelog_rel" 2>/dev/null \
+			| tr -d '\r' \
+			| awk '/^\+\+\+ / { next } /^\+/ { line = substr($0, 2); if (line ~ /^[[:space:]]*[-*][[:space:]]+/) print line }')
+	fi
+fi
+
+changelog=""
 if [ -f "$changelog_file" ]; then
-	changelog=$(awk '
-		/^## / { if (found) exit; found = 1 }
+	section=$(awk '
+		/^## / { if (found) exit; found = 1; next }
 		found { print }
-	' "$changelog_file" | sed -e '/^## /d' -e '/^### .*Changelog/d' -e 's/[[:space:]]*$//')
+	' "$changelog_file" | tr -d '\r')
+	if [ -n "$new_changelog" ]; then
+		changelog="$new_changelog"
+	else
+		# New bullets are appended to the section, so the tail holds the newest.
+		changelog=$(printf '%s\n' "$section" \
+			| grep -E '^[[:space:]]*[-*][[:space:]]+' \
+			| tail -n 6 || true)
+	fi
+	changelog=$(printf '%s\n' "$changelog" | sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d')
 	# Trim leading/trailing blank lines and collapse runs of blank lines.
 	changelog=$(printf '%s\n' "$changelog" | awk 'NF { blank = 0; print; next } { if (!blank++) print }')
 fi

@@ -1091,6 +1091,17 @@ button.gs-set-row:hover { background: rgba(31, 36, 50, 0.82); border-color: rgba
 }
 .gs-set-row.is-danger .gs-set-icon { background: rgba(255, 154, 154, 0.12); color: #ffb3ad; }
 .gs-set-row.is-danger .gs-set-value { color: #ffb3ad; }
+.gs-reset-row { cursor: default; }
+.gs-reset-row .reset-btn {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e7e9f5;
+}
+.gs-reset-row .reset-btn:hover {
+  border-color: rgba(177, 190, 246, 0.45);
+  background: rgba(177, 190, 246, 0.16);
+  color: #fff;
+}
 
 /* ---------- responsive ---------- */
 

@@ -89,6 +89,15 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setTextZoom(100);
+        // Keep the WebView from re-tinting the page or boosting text when the
+        // system is in dark mode or has a larger font scale: Stellarium draws
+        // its own themes and text sizes.
+        view.setForceDarkAllowed(false);
+        if (Build.VERSION.SDK_INT >= 33) {
+            settings.setAlgorithmicDarkeningAllowed(false);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        }
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setUserAgentString(settings.getUserAgentString() + " StellariumApp/1.0");
 
