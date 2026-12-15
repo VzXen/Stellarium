@@ -106,16 +106,35 @@ fn oklab_to_linear(l: f64, a: f64, b: f64) -> (f64, f64, f64) {
     )
 }
 
-pub fn hex_to_oklch(hex: &str) -> Oklch {
-    let rgb = Rgb::from_hex(hex);
-    let (l, a, b) = linear_to_oklab(
-        to_linear(rgb.r),
-        to_linear(rgb.g),
-        to_linear(rgb.b),
-    );
+/// Converts an sRGB colour (channels in 0..=1) to OKLCH.
+pub fn rgb_to_oklch(r: f64, g: f64, b: f64) -> Oklch {
+    let (l, a, b) = linear_to_oklab(to_linear(r), to_linear(g), to_linear(b));
     let c = (a * a + b * b).sqrt();
     let h = b.atan2(a).to_degrees().rem_euclid(360.0);
     Oklch { l, c, h }
+}
+
+pub fn hex_to_oklch(hex: &str) -> Oklch {
+    let rgb = Rgb::from_hex(hex);
+    rgb_to_oklch(rgb.r, rgb.g, rgb.b)
+}
+
+/// Formats an OKLCH colour as sRGB hex, reducing chroma until it fits the gamut.
+pub fn oklch_to_hex(l: f64, c: f64, h: f64) -> String {
+    oklch_to_rgb(l, c, h).to_hex()
+}
+
+fn relative_luminance(hex: &str) -> f64 {
+    let rgb = Rgb::from_hex(hex);
+    0.2126 * to_linear(rgb.r) + 0.7152 * to_linear(rgb.g) + 0.0722 * to_linear(rgb.b)
+}
+
+/// WCAG contrast ratio between two sRGB hex colours.
+pub fn contrast_ratio(a: &str, b: &str) -> f64 {
+    let la = relative_luminance(a);
+    let lb = relative_luminance(b);
+    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+    (hi + 0.05) / (lo + 0.05)
 }
 
 fn oklch_to_rgb(l: f64, c: f64, h: f64) -> Rgb {

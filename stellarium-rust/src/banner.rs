@@ -664,15 +664,65 @@ impl App {
         );
     }
 
-    pub fn pick_banner_photo(&self) {
-        if let Some(input) = dom::by_id("bannerFileInput") {
-            if let Some(input) = input.dyn_ref::<HtmlInputElement>() {
-                input.set_value("");
-                if let Some(html) = input.dyn_ref::<web_sys::HtmlElement>() {
-                    let _ = html.click();
+    fn open_banner_file_picker(&self) {
+        // Defer the click out of the document click handler: dispatching it
+        // synchronously would re-enter the handler's closure.
+        Timeout::new(0, || {
+            if let Some(input) = dom::by_id("bannerFileInput") {
+                if let Some(input) = input.dyn_ref::<HtmlInputElement>() {
+                    input.set_value("");
+                    if let Some(html) = input.dyn_ref::<web_sys::HtmlElement>() {
+                        let _ = html.click();
+                    }
                 }
             }
+        })
+        .forget();
+    }
+
+    pub fn pick_banner_photo(&mut self) {
+        self.palette_pick_pending = false;
+        self.open_banner_file_picker();
+    }
+
+    /// Opens the picker in palette mode: the chosen photo becomes the banner
+    /// and its colors are sampled as soon as the file is read.
+    pub fn pick_photo_for_palette(&mut self) {
+        self.palette_pick_pending = true;
+        self.open_banner_file_picker();
+    }
+
+    /// Samples the current banner photo into a palette and selects it. When
+    /// there is no banner photo yet, asks for one first.
+    pub fn match_palette_from_photo(&mut self) {
+        let photo = self.appearance.banner_photo.trim().to_string();
+        if photo.is_empty() {
+            self.pick_photo_for_palette();
+            return;
         }
+        self.apply_photo_palette(&photo);
+    }
+
+    fn apply_photo_palette(&mut self, url: &str) {
+        let source = url.to_string();
+        crate::photo::palette_from_image_url(url, move |palette| {
+            let source = source.clone();
+            with_app_mut(|app| {
+                let Some(palette) = palette else {
+                    app.toast("Couldn't read colors from that photo", "alert");
+                    return;
+                };
+                let name = palette.name.clone();
+                app.save_ui_text("photoPalette", &palette.encode());
+                app.save_ui_text("palette", "photo");
+                app.appearance.photo_palette = Some(palette);
+                app.appearance.photo_palette_fp = Some(crate::photo::photo_fingerprint(&source));
+                app.appearance.palette = "photo".into();
+                app.apply_appearance();
+                app.render_game_space();
+                app.toast(&format!("Photo palette · {name}"), "palette");
+            });
+        });
     }
 
     pub fn use_default_banner(&mut self) {
@@ -700,14 +750,17 @@ impl App {
     fn handle_banner_file(&mut self, file: File) {
         let kind = file.type_();
         if !kind.starts_with("image/") {
+            self.palette_pick_pending = false;
             self.toast("Choose an image file", "alert");
             return;
         }
         if file.size() > 12.0 * 1024.0 * 1024.0 {
+            self.palette_pick_pending = false;
             self.toast("Image is too large · max 12 MB", "alert");
             return;
         }
         let Ok(reader) = FileReader::new() else {
+            self.palette_pick_pending = false;
             self.toast("Could not read that image", "alert");
             return;
         };
@@ -717,11 +770,20 @@ impl App {
                 if let Some(url) = result.as_string() {
                     if !url.is_empty() {
                         with_app_mut(|app| {
-                            app.appearance.banner_photo = url;
+                            let wants_palette = app.palette_pick_pending;
+                            let keeps_photo_palette = app.appearance.palette == "photo";
+                            app.palette_pick_pending = false;
+                            app.appearance.banner_photo = url.clone();
                             app.appearance.banner = true;
                             app.apply_appearance();
                             app.render_game_space();
-                            app.toast("Banner photo applied", "image");
+                            if wants_palette || keeps_photo_palette {
+                                // Keep an active photo accent in step with the
+                                // photo the user just chose.
+                                app.apply_photo_palette(&url);
+                            } else {
+                                app.toast("Banner photo applied", "image");
+                            }
                         });
                     }
                 }
@@ -730,7 +792,10 @@ impl App {
         reader.set_onload(Some(onload.as_ref().unchecked_ref()));
         onload.forget();
         let onerror = Closure::wrap(Box::new(|| {
-            with_app_mut(|app| app.toast("Could not read that image", "alert"));
+            with_app_mut(|app| {
+                app.palette_pick_pending = false;
+                app.toast("Could not read that image", "alert");
+            });
         }) as Box<dyn FnMut()>);
         reader.set_onerror(Some(onerror.as_ref().unchecked_ref()));
         onerror.forget();

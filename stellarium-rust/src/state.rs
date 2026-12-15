@@ -40,6 +40,10 @@ pub struct BannerFont {
 pub struct Appearance {
     pub theme: String,
     pub palette: String,
+    /// Palette sampled from the banner photo when `palette` is `"photo"`.
+    pub photo_palette: Option<data::Palette>,
+    /// Fingerprint of the photo `photo_palette` was sampled from.
+    pub photo_palette_fp: Option<u64>,
     pub corners: String,
     pub nav_style: String,
     pub tab_labels: String,
@@ -67,6 +71,8 @@ impl Default for Appearance {
         Self {
             theme: "dark".into(),
             palette: "periwinkle".into(),
+            photo_palette: None,
+            photo_palette_fp: None,
             corners: "rounded".into(),
             nav_style: "floating".into(),
             tab_labels: "selected".into(),
@@ -519,6 +525,8 @@ pub struct App {
     pub banner_drag: Option<BannerDrag>,
     pub banner_text_seq: u32,
     pub banner_font_seq: u32,
+    /// Set when the file picker was opened to build a palette from a new photo.
+    pub palette_pick_pending: bool,
     pub banner_whisper_timer: Option<Timeout>,
     pub boot_time: f64,
     pub cache: String,
@@ -569,6 +577,7 @@ impl App {
             banner_drag: None,
             banner_text_seq: 0,
             banner_font_seq: 0,
+            palette_pick_pending: false,
             banner_whisper_timer: None,
             boot_time: js_sys::Date::now(),
             cache: "—".into(),

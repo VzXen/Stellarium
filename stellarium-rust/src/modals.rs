@@ -639,11 +639,13 @@ impl App {
 
     pub fn reset_appearance(&mut self) {
         self.appearance = Default::default();
+        self.palette_pick_pending = false;
         self.parity.color_engine = "expressive".into();
         // Persist the defaults too, otherwise the old values return from the
         // host or the local mirror on the next launch.
         self.save_ui_text("theme", "dark");
         self.save_ui_text("palette", "periwinkle");
+        self.save_ui_text("photoPalette", "");
         self.save_ui_text("corners", "rounded");
         self.save_ui_text("navStyle", "floating");
         self.save_ui_text("tabLabels", "selected");

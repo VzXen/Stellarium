@@ -453,11 +453,15 @@ impl App {
                 self.appearance.theme = value;
             }
         }
+        if let Some(value) = self.prefs.get("ui.photoPalette").cloned() {
+            self.appearance.photo_palette = data::Palette::decode(&value);
+        }
         if let Some(value) = self.prefs.get("ui.palette").cloned() {
-            if matches!(
+            let known = matches!(
                 value.as_str(),
                 "periwinkle" | "mint" | "peach" | "rose" | "sky" | "gold"
-            ) {
+            );
+            if known || (value == "photo" && self.appearance.photo_palette.is_some()) {
                 self.appearance.palette = value;
             }
         }

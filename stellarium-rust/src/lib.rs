@@ -6,6 +6,7 @@ mod eggs;
 mod host;
 mod modals;
 mod onboard;
+mod photo;
 mod render;
 mod search;
 mod state;
@@ -393,6 +394,25 @@ impl App {
         }
         if let Some(button) = dom::closest(&target, "[data-palette]") {
             let palette_key = dom::get_attr_el(&button, "data-palette").unwrap_or_default();
+            if palette_key == "photo" {
+                let has_photo = !self.appearance.banner_photo.trim().is_empty();
+                let matched = has_photo
+                    && self.appearance.photo_palette.as_ref().is_some_and(|_| {
+                        self.appearance.photo_palette_fp
+                            == Some(crate::photo::photo_fingerprint(&self.appearance.banner_photo))
+                    });
+                if let Some(palette) = self.appearance.photo_palette.clone() {
+                    if matched || !has_photo {
+                        self.appearance.palette = "photo".into();
+                        self.save_ui_text("palette", "photo");
+                        self.apply_appearance();
+                        self.toast(&format!("{} accent", palette.name), "palette");
+                        return;
+                    }
+                }
+                self.match_palette_from_photo();
+                return;
+            }
             self.appearance.palette = palette_key.clone();
             self.save_ui_text("palette", &palette_key);
             self.apply_appearance();
@@ -503,6 +523,8 @@ impl App {
             "bypass-apply" => self.apply_bypass_node(),
             "bypass-test" => self.test_bypass_node(),
             "banner-select" => self.pick_banner_photo(),
+            "photo-palette-apply" => self.match_palette_from_photo(),
+            "photo-palette-pick" => self.pick_photo_for_palette(),
             "banner-default" => self.use_default_banner(),
             "banner-reset" => self.reset_banner_layout(),
             "banner-text-add" => self.add_banner_custom_text(),
@@ -1616,6 +1638,17 @@ impl App {
     /* ------------------------------------------------------------------ */
     /* Parity actions                                                     */
     /* ------------------------------------------------------------------ */
+
+    /// Palette currently applied to the shell, including the sampled photo
+    /// palette when `"photo"` is selected.
+    pub fn active_palette(&self) -> data::Palette {
+        if self.appearance.palette == "photo" {
+            if let Some(palette) = &self.appearance.photo_palette {
+                return palette.clone();
+            }
+        }
+        data::palette(&self.appearance.palette)
+    }
 
     pub(crate) fn save_ui_pref(&self, key: &str, value: bool) {
         host::set_pref(

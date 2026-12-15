@@ -2,68 +2,97 @@ use std::collections::HashMap;
 
 use crate::state::{AppProfile, BannerConf};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Palette {
-    pub name: &'static str,
-    pub hex: &'static str,
-    pub hex2: &'static str,
-    pub ink: &'static str,
-    pub light_text: &'static str,
-    pub dark_text: &'static str,
+    pub name: String,
+    pub hex: String,
+    pub hex2: String,
+    pub ink: String,
+    pub light_text: String,
+    pub dark_text: String,
 }
 
-pub const PERIWINKLE: Palette = Palette {
-    name: "Periwinkle",
-    hex: "#bcc7ff",
-    hex2: "#8e9dff",
-    ink: "#20264a",
-    light_text: "#4d5bc9",
-    dark_text: "#bcc7ff",
-};
+/// True when `value` is a `#rrggbb` colour, the only shape the palette
+/// preference accepts from storage.
+pub fn is_hex_color(value: &str) -> bool {
+    value.len() == 7
+        && value.starts_with('#')
+        && value[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+impl Palette {
+    fn builtin(
+        name: &str,
+        hex: &str,
+        hex2: &str,
+        ink: &str,
+        light_text: &str,
+        dark_text: &str,
+    ) -> Self {
+        Self {
+            name: name.to_string(),
+            hex: hex.to_string(),
+            hex2: hex2.to_string(),
+            ink: ink.to_string(),
+            light_text: light_text.to_string(),
+            dark_text: dark_text.to_string(),
+        }
+    }
+
+    /// Compact preference form: `name|hex|hex2|ink|light_text|dark_text`.
+    pub fn encode(&self) -> String {
+        format!(
+            "{}|{}|{}|{}|{}|{}",
+            self.name, self.hex, self.hex2, self.ink, self.light_text, self.dark_text
+        )
+    }
+
+    /// Parses the stored preference form, rejecting anything that is not six
+    /// well-formed fields.
+    pub fn decode(raw: &str) -> Option<Self> {
+        let mut parts = raw.split('|');
+        let name = parts.next()?.trim();
+        if name.is_empty() || name.chars().count() > 24 {
+            return None;
+        }
+        let mut field = || -> Option<String> {
+            let value = parts.next()?.trim();
+            is_hex_color(value).then(|| value.to_string())
+        };
+        let hex = field()?;
+        let hex2 = field()?;
+        let ink = field()?;
+        let light_text = field()?;
+        let dark_text = field()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Self {
+            name: name.to_string(),
+            hex,
+            hex2,
+            ink,
+            light_text,
+            dark_text,
+        })
+    }
+}
 
 pub fn palette(key: &str) -> Palette {
     match key {
-        "mint" => Palette {
-            name: "Mint",
-            hex: "#9fe8c4",
-            hex2: "#6ccfa1",
-            ink: "#0f2b20",
-            light_text: "#187a52",
-            dark_text: "#9fe8c4",
-        },
-        "peach" => Palette {
-            name: "Peach",
-            hex: "#ffc9b8",
-            hex2: "#f0a088",
-            ink: "#3a1a10",
-            light_text: "#a94f31",
-            dark_text: "#ffc9b8",
-        },
-        "rose" => Palette {
-            name: "Rose",
-            hex: "#ffb7c9",
-            hex2: "#f18aab",
-            ink: "#3b1020",
-            light_text: "#b03a5e",
-            dark_text: "#ffb7c9",
-        },
-        "sky" => Palette {
-            name: "Sky",
-            hex: "#a8d8f5",
-            hex2: "#78bee8",
-            ink: "#0e2433",
-            light_text: "#24678f",
-            dark_text: "#a8d8f5",
-        },
-        "gold" => Palette {
-            name: "Gold",
-            hex: "#f4d68c",
-            hex2: "#dfb95c",
-            ink: "#2e2409",
-            light_text: "#8a6414",
-            dark_text: "#f4d68c",
-        },
-        _ => PERIWINKLE,
+        "mint" => Palette::builtin("Mint", "#9fe8c4", "#6ccfa1", "#0f2b20", "#187a52", "#9fe8c4"),
+        "peach" => Palette::builtin("Peach", "#ffc9b8", "#f0a088", "#3a1a10", "#a94f31", "#ffc9b8"),
+        "rose" => Palette::builtin("Rose", "#ffb7c9", "#f18aab", "#3b1020", "#b03a5e", "#ffb7c9"),
+        "sky" => Palette::builtin("Sky", "#a8d8f5", "#78bee8", "#0e2433", "#24678f", "#a8d8f5"),
+        "gold" => Palette::builtin("Gold", "#f4d68c", "#dfb95c", "#2e2409", "#8a6414", "#f4d68c"),
+        _ => Palette::builtin(
+            "Periwinkle",
+            "#bcc7ff",
+            "#8e9dff",
+            "#20264a",
+            "#4d5bc9",
+            "#bcc7ff",
+        ),
     }
 }
 
@@ -769,7 +798,9 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     /* Personalization */
     setting("appearance", "Theme", "Personalization · Dark, Light, System or Black", "moon", "theme dark light system black", "#themeSeg"),
     setting("appearance", "Color engine", "Personalization · Material You or Material Expressive", "palette", "color engine material you expressive noph", "#colorEngineSeg"),
-    setting("appearance", "Accent palette", "Personalization · Periwinkle, Mint, Peach, Rose, Sky, Gold", "palette", "accent palette color swatch periwinkle mint peach rose sky gold", "#paletteGrid"),
+    setting("appearance", "Accent palette", "Personalization · Periwinkle, Mint, Peach, Rose, Sky, Gold or photo", "palette", "accent palette color swatch periwinkle mint peach rose sky gold photo custom", "#paletteGrid"),
+    setting("appearance", "Photo palette", "Personalization · Sample an accent palette from your banner photo", "image", "photo palette banner wallpaper extract sample colors match", "#photoPaletteRow"),
+    setting("appearance", "Match banner colors", "Personalization · Sample accent colors from the banner photo", "palette", "match banner colors photo palette sample extract", "#photoPaletteRow"),
     setting("appearance", "Accent intensity", "Personalization · Muted, default or vivid accent", "sliders", "accent intensity slider", "#accentIntensity"),
     setting("appearance", "Roundness", "Personalization · Rounded, Smooth or Soft corners", "smartphone", "roundness corners shape rounded smooth soft", "#cornerSeg"),
     setting("appearance", "Text size", "Personalization · Interface text scale", "file-lines", "text size scale font", "#textSize"),
@@ -787,6 +818,7 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("appearance", "Gradient opacity", "Personalization · Banner gradient depth", "contrast", "gradient opacity banner dim", "#bannerGradient"),
     setting("appearance", "Customize banner", "Personalization · Drag elements, hide labels and set a photo", "sliders", "customize banner layout studio", r#"[data-nav="banner"]"#),
     /* Banner studio */
+    setting("banner", "Match accent to photo", "Banner studio · Sample an accent palette from the banner photo", "palette", "match accent photo banner palette colors sample", "#bannerPaletteMatch"),
     setting("banner", "Banner theme", "Banner studio · Morning, afternoon, evening or night", "sun", "banner theme morning afternoon evening night", r#"[data-action="banner-theme-picker"]"#),
     setting("banner", "Follow time of day", "Banner studio · Banner theme follows the local clock", "clock", "follow time day banner clock", r#"[data-banner-follow]"#),
     setting("banner", "Kernel active label", "Banner studio · Show the Kernel active chip", "shield", "kernel active hide show banner label", r#"[data-banner-toggle="kernel"]"#),

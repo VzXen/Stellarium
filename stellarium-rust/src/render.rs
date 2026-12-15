@@ -939,11 +939,7 @@ impl App {
                 "Custom photo"
             },
         );
-        let mut palette = self.appearance.palette.clone();
-        if let Some(first) = palette.get_mut(0..1) {
-            first.make_ascii_uppercase();
-        }
-        dom::set_text("#gsSetPalette", &palette);
+        dom::set_text("#gsSetPalette", &self.active_palette().name);
 
         if let Some(wall) = dom::by_id("gsWallpaper") {
             if self.appearance.banner_photo.trim().is_empty() {
@@ -1220,7 +1216,7 @@ impl App {
 
     pub fn apply_appearance(&self) {
         let look = &self.appearance;
-        let palette = data::palette(&look.palette);
+        let palette = self.active_palette();
         let system_prefers_dark = dom::window()
             .match_media("(prefers-color-scheme: dark)")
             .ok()
@@ -1249,12 +1245,12 @@ impl App {
         dom::toggle_class(&device, "no-banner", !look.banner);
 
         let intensity = look.accent_intensity / 100.0;
-        let accent = theme::accent_hex(palette.hex, intensity);
-        let accent_2 = theme::accent_hex(palette.hex2, intensity);
+        let accent = theme::accent_hex(&palette.hex, intensity);
+        let accent_2 = theme::accent_hex(&palette.hex2, intensity);
         let accent_text = if light {
-            theme::accent_hex(palette.light_text, intensity)
+            theme::accent_hex(&palette.light_text, intensity)
         } else {
-            theme::accent_hex(palette.dark_text, intensity)
+            theme::accent_hex(&palette.dark_text, intensity)
         };
         let accent_rgb = theme::rgb_string(&accent);
         let material_you = self.parity.color_engine == "material-you";
@@ -1322,7 +1318,7 @@ impl App {
             }
             dom::set_style(&device, "--accent", &accent);
             dom::set_style(&device, "--accent-2", &accent_2);
-            dom::set_style(&device, "--accent-ink", palette.ink);
+            dom::set_style(&device, "--accent-ink", &palette.ink);
             dom::set_style(&device, "--accent-text", &accent_text);
             dom::set_style(&device, "--accent-soft", &format!("rgba({accent_rgb}, .12)"));
             dom::set_style(&device, "--accent-line", &format!("rgba({accent_rgb}, .30)"));
@@ -1355,11 +1351,12 @@ impl App {
             dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
         }
         for button in dom::qsa("#paletteGrid .swatch") {
-            let active =
-                dom::get_attr_el(&button, "data-palette").as_deref() == Some(&look.palette);
+            let key = dom::get_attr_el(&button, "data-palette").unwrap_or_default();
+            let active = key == look.palette && (key != "photo" || look.photo_palette.is_some());
             dom::toggle_class(&button, "is-active", active);
             dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
         }
+        self.render_photo_palette_state();
         for button in dom::qsa("#cornerSeg .seg-btn") {
             let active =
                 dom::get_attr_el(&button, "data-corner").as_deref() == Some(&look.corners);
@@ -1385,7 +1382,7 @@ impl App {
             dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
         }
 
-        dom::set_text("#paletteName", palette.name);
+        dom::set_text("#paletteName", &palette.name);
         dom::set_text("#cornerName", data::corner_label(&look.corners));
         dom::set_text("#navCornerVal", &format!("{} px", look.nav_radius));
         dom::set_input_value_if_unfocused("#navCorner", &look.nav_radius.to_string());
@@ -1420,6 +1417,97 @@ impl App {
         );
         self.apply_banner_look();
         self.sync_switches();
+    }
+
+    /// Keeps the photo-palette swatch, its sampling row and the banner studio
+    /// shortcut in step with the current banner photo and saved palette.
+    fn render_photo_palette_state(&self) {
+        let look = &self.appearance;
+        let has_photo = !look.banner_photo.trim().is_empty();
+        let custom = look.photo_palette.as_ref();
+        // A saved palette only counts as "matched" while the photo it was
+        // sampled from is still the banner photo.
+        let matched = custom.is_some()
+            && has_photo
+            && look.photo_palette_fp == Some(crate::photo::photo_fingerprint(&look.banner_photo));
+        let stale = custom.is_some() && has_photo && !matched;
+        let active = look.palette == "photo" && custom.is_some();
+
+        if let Some(swatch) = dom::by_id("palettePhotoSwatch") {
+            dom::toggle_class(&swatch, "is-empty", custom.is_none());
+            dom::toggle_class(&swatch, "is-stale", stale);
+            if let Some(palette) = custom {
+                dom::set_style(&swatch, "--sw", &palette.hex);
+                dom::set_style(&swatch, "--sw2", &palette.hex2);
+            }
+        }
+        let photo_name = custom.map(|palette| palette.name.as_str()).unwrap_or("From photo");
+        dom::set_text("#palettePhotoName", photo_name);
+        dom::set_text(
+            "#palettePhotoSwatchSub",
+            match (custom, has_photo, matched) {
+                (Some(_), _, true) => "Sampled from banner photo",
+                (Some(_), true, false) => "Photo changed · tap to re-match",
+                (Some(_), false, _) => "Saved palette · choose a photo",
+                (None, true, _) => "Tap to sample banner photo",
+                (None, false, _) => "Pick a banner photo to start",
+            },
+        );
+        let card_sub = match (custom, has_photo, matched) {
+            (Some(palette), true, true) => {
+                if active {
+                    format!("{} · matched to your banner photo.", palette.name)
+                } else {
+                    format!("{} · sampled from your banner photo.", palette.name)
+                }
+            }
+            (Some(palette), true, false) => {
+                format!("{} · photo changed. Match again to refresh.", palette.name)
+            }
+            (Some(palette), false, _) => {
+                format!("{} · saved photo palette. Choose a photo to resample.", palette.name)
+            }
+            (None, true, _) => "Banner photo ready. Match it to sample its colors.".to_string(),
+            (None, false, _) => "Choose a banner photo to sample its colors.".to_string(),
+        };
+        dom::set_text("#photoPaletteSub", &card_sub);
+        let swatch_label = match (custom, has_photo, matched) {
+            (Some(palette), _, true) => format!("{} photo palette", palette.name),
+            (Some(palette), true, false) => {
+                format!("{} photo palette, banner photo changed, tap to re-sample", palette.name)
+            }
+            (Some(palette), false, _) => format!("{} saved photo palette", palette.name),
+            (None, true, _) => "Sample a palette from the banner photo".into(),
+            (None, false, _) => "Choose a banner photo and sample its palette".into(),
+        };
+        dom::set_attr("#palettePhotoSwatch", "aria-label", &swatch_label);
+        dom::set_hidden("#photoPaletteApply", !has_photo);
+        if let Some(button) = dom::by_id("bannerPaletteMatch") {
+            dom::toggle_class(&button, "is-ready", has_photo);
+            dom::set_attr_el(
+                &button,
+                "aria-label",
+                if has_photo {
+                    "Match accent palette to the banner photo"
+                } else {
+                    "Choose a banner photo and match its colors"
+                },
+            );
+        }
+        let banner_sub = match (custom, has_photo, matched) {
+            (Some(palette), true, true) => {
+                if active {
+                    format!("{} is matched to your banner photo.", palette.name)
+                } else {
+                    format!("{} ready · tap Match to apply.", palette.name)
+                }
+            }
+            (Some(_), true, false) => "Banner photo changed · match to refresh.".to_string(),
+            (Some(palette), false, _) => format!("Saved photo palette · {}", palette.name),
+            (None, true, _) => "Sample colors from your banner photo.".to_string(),
+            (None, false, _) => "Select a banner photo first.".to_string(),
+        };
+        dom::set_text("#bannerPaletteSub", &banner_sub);
     }
 
     pub fn apply_color_preset(&mut self, preset: &str) {

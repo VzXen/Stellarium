@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Accent palettes can now be sampled from the banner photo: Personalization and Banner Studio gain a Photo swatch and Match action that cluster the photo's real colors in OKLCH, persist the sampled palette, refresh it when the banner photo changes, and stay honest for neutral photos or when no photo is set
 - Global search now also indexes individual settings in Tweaks, Settings, Advanced, FPSGO, Governor, Bypass charging, Color scheme, Preferences, Personalization, Banner studio and Experimental; picking one opens its screen, scrolls the control to the middle and rings it briefly
 - Home telemetry now draws CPU, temperature and RAM sparklines from real daemon samples, tints the temperature readout when it runs warm or hot, and adds a battery strip with low and mid charge colours; offline hosts and the web build keep honest placeholders and clear the history
 - The app library now enumerates launcher apps actually installed on the phone (with real labels, versions and categories) instead of showing the demo seed list

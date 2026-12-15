@@ -2458,6 +2458,26 @@
                   <button class="swatch" data-palette="gold" style="--sw:#f4d68c" aria-pressed="false">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Gold</span>
                   </button>
+                  <button class="swatch swatch-photo is-empty" id="palettePhotoSwatch" data-palette="photo" style="--sw:#bcc7ff;--sw2:#8e9dff" aria-pressed="false" aria-label="Choose a banner photo and sample its palette">
+                    <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span>
+                    <span class="swatch-main">
+                      <span class="swatch-name" id="palettePhotoName">From photo</span>
+                      <span class="swatch-sub" id="palettePhotoSwatchSub">Pick a banner photo to start</span>
+                    </span>
+                  </button>
+                </div>
+                <div class="photo-palette" id="photoPaletteRow">
+                  <div class="photo-palette-head">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Photo palette</div>
+                      <p class="row-sub" id="photoPaletteSub" aria-live="polite">Choose a banner photo to sample its colors.</p>
+                    </div>
+                  </div>
+                  <div class="photo-palette-actions">
+                    <button class="btn btn-ghost photo-palette-btn" id="photoPaletteApply" data-action="photo-palette-apply" hidden><svg class="i"><use href="#i-palette"/></svg>Match banner</button>
+                    <button class="btn btn-ghost photo-palette-btn" data-action="photo-palette-pick"><svg class="i"><use href="#i-image"/></svg>Choose photo</button>
+                  </div>
                 </div>
                 <section class="slider-card slider-block" style="margin-top:14px">
                   <div class="slider-head">
@@ -2779,6 +2799,14 @@
                       <span class="row-title">Banner photo</span>
                       <span class="row-sub" id="bannerPhotoSub">Using the default MoonShot artwork.</span>
                     </span>
+                  </div>
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-palette"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Match accent to photo</span>
+                      <span class="row-sub" id="bannerPaletteSub">Select a banner photo first.</span>
+                    </span>
+                    <button class="btn btn-ghost banner-match-btn" id="bannerPaletteMatch" data-action="photo-palette-apply" aria-label="Match accent palette to banner photo">Match</button>
                   </div>
                 </div>
                 <div class="banner-action-row" role="group" aria-label="Banner photo actions">

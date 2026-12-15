@@ -272,7 +272,7 @@ impl App {
         };
         let highlight = dom::closest(
             &target,
-            ".row, .slider-card, .setting-block, .segmented, .swatch, .color-presets, .palette-grid, .governor-card, .node-board, .node-action, .banner-action-row, .type-field, .studio-add, .btn, .reset-btn",
+            ".row, .slider-card, .setting-block, .segmented, .swatch, .photo-palette, .color-presets, .palette-grid, .governor-card, .node-board, .node-action, .banner-action-row, .type-field, .studio-add, .btn, .reset-btn",
         )
         .unwrap_or(target);
 
