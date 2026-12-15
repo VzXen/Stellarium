@@ -56,6 +56,7 @@
 - Profile switches now raise a native Android toast: Performance mode while a game runs, Balanced mode when it ends, and Eco mode when Battery Saver turns on (and Balanced when it turns off), even while the WebView is suspended behind a game. The Show Toast Notifications switch is mirrored into app storage so the native receiver and toast honour it, and each transition is announced once
 - About now pulls the Vzxen and Zexshia profile pictures straight from GitHub, so a changed avatar refreshes automatically, with the mascot as the offline fallback; With thanks gained a Nightly testers row
 - The crescent-moon mascot from About is now the Stellarium logo everywhere: the browser favicon, the desktop brand mark, the Android adaptive launcher icon and the ongoing status notification icon
+- CI no longer uploads the signed Stellarium APK or flashable module zips as public Actions artifacts; the build outputs go only to the Telegram chat configured by the CHAT_ID secret, while GitHub Pages keeps the public web preview, and Telegram API responses are no longer echoed into public logs
 
 
 ## Stellarium 5.7.0

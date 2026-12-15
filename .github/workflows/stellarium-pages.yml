@@ -124,17 +124,12 @@ jobs:
             unzip -l "$zip"
           done
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          name: stellarium-app
-          path: |
-            stellarium-rust/Stellarium-*.apk
-            stellarium-rust/Stellarium-App-*.zip
-            stellarium-rust/Stellarium-Web-Rust.zip
-          if-no-files-found: error
-
-      - name: Send module zip to Telegram
+      # The signed APK and module zips are intentionally not uploaded as a
+      # GitHub Actions artifact: artifacts of a public repository can be
+      # downloaded by anyone. They are delivered only to the private Telegram
+      # chat configured by the CHAT_ID secret, while the public Pages artifact
+      # keeps carrying just the web preview.
+      - name: Send APK and module zips to Telegram
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
@@ -144,8 +139,10 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
-            for zip in Stellarium-App-*.zip; do
-              env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh "$zip"
+            shopt -s nullglob
+            files=(Stellarium-App-*.zip Stellarium-*.apk)
+            for file in "${files[@]}"; do
+              env -u GITHUB_WORKSPACE bash ../.github/scripts/telebot.sh "$file"
             done
           else
             echo "Telegram bot token or chat id is undefined!"

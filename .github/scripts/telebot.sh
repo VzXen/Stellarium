@@ -212,9 +212,12 @@ response=$(curl -sS "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
 	-F thumb=@"$thumbnail" \
 	--form-string "caption=$caption")
 
-echo "$response"
-
 if ! printf '%s' "$response" | grep -q '"ok":true'; then
 	echo "error: Telegram rejected the upload" >&2
+	# Error replies contain only the API error code and description. Never
+	# print the success payload: public Actions logs should not expose the
+	# private chat id, title or file ids.
+	printf '%s\n' "$response" | sed -E 's/"file_id":"[^"]*"/"file_id":"***"/g' >&2
 	exit 1
 fi
+echo "Telegram upload ok"
