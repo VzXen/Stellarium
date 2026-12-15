@@ -515,6 +515,10 @@ pub struct App {
     pub last_focus: Option<Element>,
     pub search_index: usize,
     pub search_entries: Vec<SearchEntry>,
+    /// Active result filter: `all`, `app`, `setting` or `screen`.
+    pub search_filter: String,
+    /// Most recent non-empty search queries, newest first (max 5).
+    pub search_history: Vec<String>,
     pub setting_hit_seq: u32,
     pub telemetry_history: TelemetryHistory,
     pub toast_timer: Option<Timeout>,
@@ -570,6 +574,8 @@ impl App {
             last_focus: None,
             search_index: 0,
             search_entries: Vec::new(),
+            search_filter: "all".into(),
+            search_history: Vec::new(),
             setting_hit_seq: 0,
             telemetry_history: TelemetryHistory::default(),
             toast_timer: None,

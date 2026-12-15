@@ -455,7 +455,7 @@ impl App {
             }
         }
         if let Some(value) = self.prefs.get("ui.theme").cloned() {
-            if matches!(value.as_str(), "light" | "dark" | "black" | "system") {
+            if matches!(value.as_str(), "light" | "dark" | "black" | "system" | "auto") {
                 self.appearance.theme = value;
             }
         }

@@ -6,6 +6,56 @@ use crate::data;
 use crate::dom;
 use crate::state::{App, SearchEntry, SearchKind};
 
+const HISTORY_KEY: &str = "stellarium.searchHistory";
+const HISTORY_LIMIT: usize = 5;
+const HISTORY_QUERY_MAX: usize = 60;
+
+pub fn load_search_history() -> Vec<String> {
+    let raw = dom::window()
+        .local_storage()
+        .ok()
+        .flatten()
+        .and_then(|storage| storage.get_item(HISTORY_KEY).ok().flatten());
+    let Some(raw) = raw else {
+        return Vec::new();
+    };
+    let items: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+    let mut history: Vec<String> = Vec::new();
+    for item in items {
+        let cleaned = normalize_query(&item);
+        if cleaned.is_empty()
+            || history
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(&cleaned))
+        {
+            continue;
+        }
+        history.push(cleaned);
+        if history.len() == HISTORY_LIMIT {
+            break;
+        }
+    }
+    history
+}
+
+fn save_search_history(items: &[String]) {
+    if let Some(storage) = dom::window().local_storage().ok().flatten() {
+        if let Ok(raw) = serde_json::to_string(items) {
+            let _ = storage.set_item(HISTORY_KEY, &raw);
+        }
+    }
+}
+
+fn normalize_query(query: &str) -> String {
+    query
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(HISTORY_QUERY_MAX)
+        .collect()
+}
+
 fn matches(entry: &SearchEntry, term: &str) -> bool {
     if term.is_empty() {
         return true;
@@ -15,7 +65,81 @@ fn matches(entry: &SearchEntry, term: &str) -> bool {
     term.split_whitespace().all(|word| haystack.contains(word))
 }
 
-fn entry_markup(entry: &SearchEntry, index: usize) -> String {
+/// Ranks title matches above keyword-only matches so "battery" leads with
+/// Battery saver rather than a row that merely mentions battery in its notes.
+fn relevance(entry: &SearchEntry, term: &str) -> u8 {
+    if term.is_empty() {
+        return 0;
+    }
+    let title = entry.title.to_lowercase();
+    if title.contains(term) {
+        return 0;
+    }
+    let words: Vec<&str> = term.split_whitespace().collect();
+    if words.iter().all(|word| title.contains(word)) {
+        return 1;
+    }
+    if words.iter().any(|word| title.contains(word)) {
+        return 2;
+    }
+    3
+}
+
+fn ranked(mut group: Vec<SearchEntry>, term: &str) -> Vec<SearchEntry> {
+    group.sort_by_key(|entry| relevance(entry, term));
+    group
+}
+
+/// Escapes `text` and wraps every occurrence of a search word in a `<mark>`.
+/// Matching is ASCII case-insensitive so byte offsets line up with the source.
+fn highlight_text(text: &str, words: &[&str]) -> String {
+    let lower = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut cursor = 0usize;
+    while cursor < text.len() {
+        let mut next: Option<(usize, usize)> = None;
+        for word in words {
+            if word.is_empty() {
+                continue;
+            }
+            if let Some(offset) = lower[cursor..].find(word) {
+                let start = cursor + offset;
+                let end = start + word.len();
+                if next.is_none_or(|(best, _)| start < best) {
+                    next = Some((start, end));
+                }
+            }
+        }
+        let Some((start, end)) = next else {
+            out.push_str(&dom::html_escape(&text[cursor..]));
+            break;
+        };
+        if start > cursor {
+            out.push_str(&dom::html_escape(&text[cursor..start]));
+        }
+        out.push_str(r#"<mark class="search-hit">"#);
+        out.push_str(&dom::html_escape(&text[start..end]));
+        out.push_str("</mark>");
+        cursor = end;
+    }
+    out
+}
+
+fn recent_markup(query: &str) -> String {
+    let escaped = dom::html_escape(query);
+    format!(
+        r##"<button class="search-result search-recent" data-recent-search="{escaped}" aria-label="Search again for {escaped}">
+      <span class="icon-tile"><svg class="i"><use href="#i-clock"></use></svg></span>
+      <span class="search-result-main">
+        <span class="search-result-title">{escaped}</span>
+        <span class="search-result-sub">Recent search</span>
+      </span>
+      <svg class="chev"><use href="#i-chevron-right"></use></svg>
+    </button>"##
+    )
+}
+
+fn entry_markup(entry: &SearchEntry, index: usize, words: &[&str]) -> String {
     let visual = if entry.kind == SearchKind::App {
         if entry.icon_data.is_empty() {
             format!(
@@ -47,8 +171,8 @@ fn entry_markup(entry: &SearchEntry, index: usize) -> String {
       <svg class="chev"><use href="#i-chevron-right"></use></svg>
     </button>"##,
         dom::html_escape(&entry.title),
-        dom::html_escape(&entry.title),
-        dom::html_escape(&entry.sub)
+        highlight_text(&entry.title, words),
+        highlight_text(&entry.sub, words)
     )
 }
 
@@ -57,6 +181,7 @@ fn append_group(
     entries: &mut Vec<SearchEntry>,
     label: &str,
     group: Vec<SearchEntry>,
+    words: &[&str],
 ) {
     if group.is_empty() {
         return;
@@ -64,7 +189,7 @@ fn append_group(
     html.push_str(&format!(r#"<div class="search-group">{label}</div>"#));
     for entry in group {
         let index = entries.len();
-        html.push_str(&entry_markup(&entry, index));
+        html.push_str(&entry_markup(&entry, index, words));
         entries.push(entry);
     }
 }
@@ -103,12 +228,18 @@ fn setting_entry(setting: &data::SearchSetting) -> SearchEntry {
 
 impl App {
     pub fn render_search(&mut self) {
-        let term = dom::input_value("#globalSearch").trim().to_lowercase();
-        let shortcuts: Vec<SearchEntry> = data::SEARCH_SHORTCUTS
-            .iter()
-            .map(|page| page_entry(page, SearchKind::Shortcut, "accent"))
-            .filter(|entry| matches(entry, &term))
-            .collect();
+        let raw_term = dom::input_value("#globalSearch").trim().to_string();
+        let term = raw_term.to_lowercase();
+        let words: Vec<&str> = term.split_whitespace().collect();
+        let filter = self.search_filter.clone();
+        let shortcuts: Vec<SearchEntry> = ranked(
+            data::SEARCH_SHORTCUTS
+                .iter()
+                .map(|page| page_entry(page, SearchKind::Shortcut, "accent"))
+                .filter(|entry| matches(entry, &term))
+                .collect(),
+            &term,
+        );
 
         let mut pages: Vec<SearchEntry> = data::SEARCH_PAGES
             .iter()
@@ -121,20 +252,23 @@ impl App {
                 "",
             ));
         }
-        let pages: Vec<SearchEntry> = pages
-            .into_iter()
-            .filter(|entry| matches(entry, &term))
-            .filter(|entry| {
-                !term.is_empty()
-                    || matches!(
-                        entry.screen.as_str(),
-                        "home" | "apps" | "tweaks" | "more"
-                    )
-            })
-            .collect();
+        let pages: Vec<SearchEntry> = ranked(
+            pages
+                .into_iter()
+                .filter(|entry| matches(entry, &term))
+                .filter(|entry| {
+                    !term.is_empty()
+                        || matches!(
+                            entry.screen.as_str(),
+                            "home" | "apps" | "tweaks" | "more"
+                        )
+                })
+                .collect(),
+            &term,
+        );
 
-        let apps: Vec<SearchEntry> = self
-            .apps
+        let apps: Vec<SearchEntry> = ranked(
+            self.apps
             .iter()
             .map(|app| SearchEntry {
                 kind: SearchKind::App,
@@ -147,37 +281,86 @@ impl App {
                 icon_data: app.icon_data.clone(),
                 initials: app.initials.clone(),
                 keywords: format!(
-                    "{} {} {} {}",
-                    app.cat, app.category, app.graphics, app.pkg
+                    "{} {} {} {}", app.cat, app.category, app.graphics, app.pkg
                 ),
                 tone: String::new(),
             })
             .filter(|entry| matches(entry, &term))
-            .collect();
+            .collect(),
+            &term,
+        );
 
         // Individual settings only appear once the user starts typing, so an
         // empty field stays a compact launcher for screens, shortcuts and apps.
-        let settings: Vec<SearchEntry> = if term.is_empty() {
-            Vec::new()
-        } else {
+        // Picking the Settings filter explicitly browses them without typing.
+        let settings_all: Vec<SearchEntry> = ranked(
             data::SETTING_ENTRIES
                 .iter()
                 .map(setting_entry)
                 .filter(|entry| matches(entry, &term))
-                .collect()
+                .collect(),
+            &term,
+        );
+        let settings: Vec<SearchEntry> = if term.is_empty() && filter != "setting" {
+            Vec::new()
+        } else {
+            settings_all.clone()
+        };
+
+        // The All chip counts what the unfiltered view shows: settings stay
+        // folded away on an empty query until the Settings chip is picked.
+        let total = shortcuts.len()
+            + pages.len()
+            + apps.len()
+            + if term.is_empty() { 0 } else { settings_all.len() };
+        for chip in dom::qsa("#searchFilters [data-search-filter]") {
+            let key = dom::get_attr_el(&chip, "data-search-filter").unwrap_or_default();
+            let active = key == filter;
+            dom::toggle_class(&chip, "is-active", active);
+            dom::set_attr_el(&chip, "aria-pressed", if active { "true" } else { "false" });
+        }
+        for (key, count) in [
+            ("all", total),
+            ("app", apps.len()),
+            ("setting", settings_all.len()),
+            ("screen", pages.len() + shortcuts.len()),
+        ] {
+            dom::set_text(&format!("#searchCount-{key}"), &count.to_string());
+        }
+
+        let (show_shortcuts, show_pages, show_settings, show_apps) = match filter.as_str() {
+            "app" => (false, false, false, true),
+            "setting" => (false, false, true, false),
+            "screen" => (true, true, false, false),
+            _ => (true, true, true, true),
         };
 
         let mut entries: Vec<SearchEntry> = Vec::new();
         let mut html = String::new();
-        append_group(
-            &mut html,
-            &mut entries,
-            if term.is_empty() { "Quick links" } else { "Shortcuts" },
-            shortcuts,
-        );
-        append_group(&mut html, &mut entries, "Screens", pages);
-        append_group(&mut html, &mut entries, "Settings", settings);
-        append_group(&mut html, &mut entries, "Apps", apps);
+        if term.is_empty() && filter == "all" && !self.search_history.is_empty() {
+            html.push_str(r#"<div class="search-group">Recent</div>"#);
+            for query in &self.search_history {
+                html.push_str(&recent_markup(query));
+            }
+        }
+        if show_shortcuts {
+            append_group(
+                &mut html,
+                &mut entries,
+                if term.is_empty() { "Quick links" } else { "Shortcuts" },
+                shortcuts,
+                &words,
+            );
+        }
+        if show_pages {
+            append_group(&mut html, &mut entries, "Screens", pages, &words);
+        }
+        if show_settings {
+            append_group(&mut html, &mut entries, "Settings", settings, &words);
+        }
+        if show_apps {
+            append_group(&mut html, &mut entries, "Apps", apps, &words);
+        }
 
         if html.is_empty() {
             html = format!(
@@ -186,7 +369,7 @@ impl App {
       <b>No matches</b>
       Nothing found for “{}”.
     </div>"##,
-                dom::html_escape(dom::input_value("#globalSearch").trim())
+                dom::html_escape(&raw_term)
             );
         }
 
@@ -194,10 +377,23 @@ impl App {
         self.search_index = 0;
         if let Some(results) = dom::by_id("searchResults") {
             results.set_inner_html(&html);
-            if let Some(first) = dom::qs_within(&results, ".search-result") {
+            if let Some(first) = dom::qs_within(&results, ".search-result[data-search-index]") {
                 dom::add_class(&first, "is-active");
             }
         }
+    }
+
+    /// Records a non-empty query at the front of the recent-searches list.
+    fn remember_search(&mut self, query: &str) {
+        let cleaned = normalize_query(query);
+        if cleaned.is_empty() {
+            return;
+        }
+        self.search_history
+            .retain(|existing| !existing.eq_ignore_ascii_case(&cleaned));
+        self.search_history.insert(0, cleaned);
+        self.search_history.truncate(HISTORY_LIMIT);
+        save_search_history(&self.search_history);
     }
 
     pub fn open_search(&mut self) {
@@ -205,6 +401,7 @@ impl App {
             dom::focus("#globalSearch");
             return;
         }
+        self.search_filter = "all".into();
         self.render_search();
         self.open_layer("searchLayer");
         Timeout::new(20, || dom::focus("#globalSearch")).forget();
@@ -212,12 +409,13 @@ impl App {
 
     pub fn close_search(&mut self) {
         dom::set_input_value("#globalSearch", "");
+        self.search_filter = "all".into();
         self.search_index = 0;
         self.close_layer("searchLayer");
     }
 
     pub fn move_search(&mut self, delta: i32) {
-        let items = dom::qsa("#searchResults .search-result");
+        let items = dom::qsa("#searchResults .search-result[data-search-index]");
         if items.is_empty() {
             return;
         }
@@ -235,6 +433,8 @@ impl App {
         let Some(entry) = self.search_entries.get(index).cloned() else {
             return;
         };
+        let query = dom::input_value("#globalSearch");
+        self.remember_search(&query);
         self.close_search();
         if entry.kind == SearchKind::App {
             if let Some(id) = entry.app_id {
@@ -320,5 +520,58 @@ impl App {
 
     pub fn search_input(&self) -> Option<HtmlInputElement> {
         dom::by_id("globalSearch").and_then(|el| el.dyn_into::<HtmlInputElement>().ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn highlight_wraps_matches_and_escapes_markup() {
+        let html = highlight_text("Battery <saver> & more", &["battery", "saver"]);
+        assert_eq!(
+            html,
+            "<mark class=\"search-hit\">Battery</mark> &lt;<mark class=\"search-hit\">saver</mark>&gt; &amp; more"
+        );
+        assert_eq!(highlight_text("Plain text", &["zzz"]), "Plain text");
+    }
+
+    #[test]
+    fn queries_are_normalized_for_history() {
+        assert_eq!(normalize_query("  battery   saver  "), "battery saver");
+        assert_eq!(normalize_query(""), "");
+        assert_eq!(normalize_query(&"a".repeat(100)).len(), 60);
+    }
+
+    fn fake_entry(title: &str, keywords: &str) -> SearchEntry {
+        SearchEntry {
+            kind: SearchKind::Setting,
+            screen: "tweaks".into(),
+            app_id: None,
+            target: None,
+            title: title.into(),
+            sub: "Tweaks".into(),
+            icon: "zap".into(),
+            icon_data: String::new(),
+            initials: String::new(),
+            keywords: keywords.into(),
+            tone: String::new(),
+        }
+    }
+
+    #[test]
+    fn title_matches_rank_above_keyword_only_matches() {
+        let group = ranked(
+            vec![
+                fake_entry("Bypass Charging", "battery bypass"),
+                fake_entry("Battery saver", "battery saver powersave"),
+            ],
+            "battery",
+        );
+        assert_eq!(group[0].title, "Battery saver");
+        assert_eq!(relevance(&fake_entry("Other", "battery"), "battery"), 3);
+        assert!(matches(&group[0], "battery"));
+        assert!(!matches(&group[0], "zzz"));
     }
 }

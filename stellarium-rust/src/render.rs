@@ -1223,14 +1223,16 @@ impl App {
             .flatten()
             .map(|media| media.matches())
             .unwrap_or(true);
-        let resolved_theme = if look.theme == "system" {
-            if system_prefers_dark {
-                "dark"
-            } else {
-                "light"
+        let resolved_theme: &str = match look.theme.as_str() {
+            "system" => {
+                if system_prefers_dark {
+                    "dark"
+                } else {
+                    "light"
+                }
             }
-        } else {
-            &look.theme
+            "auto" => data::auto_theme_for_hour(js_sys::Date::new_0().get_hours()),
+            other => other,
         };
         let light = resolved_theme == "light";
         let Some(device) = dom::by_id("device") else {
@@ -1349,6 +1351,15 @@ impl App {
                 dom::get_attr_el(&button, "data-theme-choice").as_deref() == Some(&look.theme);
             dom::toggle_class(&button, "is-active", active);
             dom::set_attr_el(&button, "aria-pressed", if active { "true" } else { "false" });
+        }
+        let follows_clock = look.theme == "auto";
+        dom::set_hidden("#themeAutoNote", !follows_clock);
+        if follows_clock {
+            let note = format!(
+                "Following local time · now {} · Light 06:00–18:00, Dark otherwise",
+                data::theme_label(resolved_theme)
+            );
+            dom::set_text("#themeAutoNote", &note);
         }
         for button in dom::qsa("#paletteGrid .swatch") {
             let key = dom::get_attr_el(&button, "data-palette").unwrap_or_default();

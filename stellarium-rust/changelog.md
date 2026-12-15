@@ -1,4 +1,6 @@
 ## Stellarium App 5.7.1
+- Appearance now offers an Auto theme that follows local time (Light from 06:00 to 18:00, Dark otherwise), says which look is active, and refreshes itself when the clock crosses the boundary
+- Global search is smarter: filter chips (All, Apps, Settings, Screens) with live counts, highlighted matches, title matches ranked first, and a recent-search history that persists across restarts
 - The banner photo is now re-encoded to a compact WebP/JPEG copy and kept on the device, so the banner and its sampled photo palette are restored together after a restart and stay matched; if storage rejects the copy the app says so instead of pretending it was saved
 - Accent palettes can now be sampled from the banner photo: Personalization and Banner Studio gain a Photo swatch and Match action that cluster the photo's real colors in OKLCH, persist the sampled palette, refresh it when the banner photo changes, and stay honest for neutral photos or when no photo is set
 - Global search now also indexes individual settings in Tweaks, Settings, Advanced, FPSGO, Governor, Bypass charging, Color scheme, Preferences, Personalization, Banner studio and Experimental; picking one opens its screen, scrolls the control to the middle and rings it briefly

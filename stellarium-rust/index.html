@@ -2423,9 +2423,11 @@
                 <div class="segmented theme-seg" id="themeSeg" role="group" aria-label="Theme">
                   <button class="seg-btn is-active" data-theme-choice="dark" aria-pressed="true"><svg class="i"><use href="#i-moon"/></svg>Dark</button>
                   <button class="seg-btn" data-theme-choice="light" aria-pressed="false"><svg class="i"><use href="#i-sun"/></svg>Light</button>
+                  <button class="seg-btn" data-theme-choice="auto" aria-pressed="false"><svg class="i"><use href="#i-clock"/></svg>Auto</button>
                   <button class="seg-btn" data-theme-choice="system" aria-pressed="false"><svg class="i"><use href="#i-contrast"/></svg>System</button>
                   <button class="seg-btn" data-theme-choice="black" aria-pressed="false"><svg class="i"><use href="#i-circle-fill"/></svg>Black</button>
                 </div>
+                <p class="control-note" id="themeAutoNote" hidden></p>
               </section>
 
               <section class="control-section">
@@ -3179,6 +3181,12 @@
                 <svg class="i"><use href="#i-search"/></svg>
                 <input id="globalSearch" type="search" placeholder="Search apps, screens, settings" autocomplete="off" spellcheck="false" aria-label="Search Stellarium">
                 <button class="search-esc" data-close="search" aria-label="Close search">Esc</button>
+              </div>
+              <div class="search-filters" id="searchFilters" role="group" aria-label="Filter results">
+                <button class="search-filter is-active" data-search-filter="all" aria-pressed="true">All <span class="search-count" id="searchCount-all">0</span></button>
+                <button class="search-filter" data-search-filter="app" aria-pressed="false">Apps <span class="search-count" id="searchCount-app">0</span></button>
+                <button class="search-filter" data-search-filter="setting" aria-pressed="false">Settings <span class="search-count" id="searchCount-setting">0</span></button>
+                <button class="search-filter" data-search-filter="screen" aria-pressed="false">Screens <span class="search-count" id="searchCount-screen">0</span></button>
               </div>
               <div class="search-results" id="searchResults"></div>
               <div class="search-foot">Enter to open · Esc to close</div>

@@ -70,6 +70,7 @@ impl App {
         // Restore the mirrored UI preferences before the first render so the
         // saved theme, corners, text size and name are painted immediately.
         self.load_local_prefs();
+        self.search_history = crate::search::load_search_history();
         self.render_everything();
         self.refresh_host(true);
         self.update_update_card();
@@ -220,6 +221,19 @@ impl App {
         }
         if dom::closest(&target, "[data-egg-demo]").is_some() {
             self.toggle_archive_demo(None);
+            return;
+        }
+        if let Some(recent) = dom::closest(&target, "[data-recent-search]") {
+            let query = dom::get_attr_el(&recent, "data-recent-search").unwrap_or_default();
+            dom::set_input_value("#globalSearch", &query);
+            self.render_search();
+            dom::focus("#globalSearch");
+            return;
+        }
+        if let Some(chip) = dom::closest(&target, "[data-search-filter]") {
+            self.search_filter =
+                dom::get_attr_el(&chip, "data-search-filter").unwrap_or_else(|| "all".into());
+            self.render_search();
             return;
         }
         if let Some(hit) = dom::closest(&target, "[data-search-index]") {
@@ -386,10 +400,17 @@ impl App {
             self.appearance.theme = theme.clone();
             self.save_ui_text("theme", &theme);
             self.apply_appearance();
-            self.toast(
-                &format!("{} theme", data::theme_label(&theme)),
-                if theme == "light" { "sun" } else { "moon" },
-            );
+            let (message, icon) = match theme.as_str() {
+                "light" => ("Light theme".to_string(), "sun"),
+                "auto" => {
+                    let resolved = data::auto_theme_for_hour(js_sys::Date::new_0().get_hours());
+                    (format!("Auto theme · now {}", data::theme_label(resolved)), "clock")
+                }
+                "system" => ("System theme".to_string(), "contrast"),
+                "black" => ("Black theme".to_string(), "circle-fill"),
+                _ => ("Dark theme".to_string(), "moon"),
+            };
+            self.toast(&message, icon);
             return;
         }
         if let Some(button) = dom::closest(&target, "[data-palette]") {
@@ -1206,6 +1227,16 @@ impl App {
         dom::set_text("#statusTime", &time);
         dom::set_text("#previewTime", &time);
         dom::set_text("#gsTime", &time);
+        if self.appearance.theme == "auto" {
+            // Cross the 06:00 / 18:00 boundary without waiting for a reload.
+            let resolved = data::auto_theme_for_hour(now.get_hours());
+            let current = dom::by_id("device")
+                .and_then(|device| device.get_attribute("data-theme"))
+                .unwrap_or_default();
+            if current != resolved {
+                self.apply_appearance();
+            }
+        }
         self.render_greeting();
     }
 

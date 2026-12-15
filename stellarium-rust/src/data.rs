@@ -99,9 +99,21 @@ pub fn palette(key: &str) -> Palette {
 pub fn theme_label(key: &str) -> &'static str {
     match key {
         "light" => "Light",
+        "auto" => "Auto",
         "system" => "System",
         "black" => "Black",
         _ => "Dark",
+    }
+}
+
+/// Resolves the clock-driven theme: Light from 06:00 to 17:59 local time and
+/// Dark through the night. Only the concrete `light` or `dark` look is
+/// returned so callers can apply it directly.
+pub fn auto_theme_for_hour(hour: u32) -> &'static str {
+    if (6..18).contains(&hour) {
+        "light"
+    } else {
+        "dark"
     }
 }
 
@@ -796,7 +808,7 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("preferences", "Game session summary", "Preferences · Show frame rate, temperature and power after a session", "file-lines", "game session summary", r#"[data-toggle="gameSessionSummary"]"#),
     setting("preferences", "Boost duration", "Preferences · How long raised ceilings stay after launch", "clock", "boost duration launch timer", "#boostDuration"),
     /* Personalization */
-    setting("appearance", "Theme", "Personalization · Dark, Light, System or Black", "moon", "theme dark light system black", "#themeSeg"),
+    setting("appearance", "Theme", "Personalization · Dark, Light, Auto, System or Black", "moon", "theme dark light auto clock time day night system black", "#themeSeg"),
     setting("appearance", "Color engine", "Personalization · Material You or Material Expressive", "palette", "color engine material you expressive noph", "#colorEngineSeg"),
     setting("appearance", "Accent palette", "Personalization · Periwinkle, Mint, Peach, Rose, Sky, Gold or photo", "palette", "accent palette color swatch periwinkle mint peach rose sky gold photo custom", "#paletteGrid"),
     setting("appearance", "Photo palette", "Personalization · Sample an accent palette from your banner photo", "image", "photo palette banner wallpaper extract sample colors match", "#photoPaletteRow"),
@@ -1102,5 +1114,20 @@ pub fn toggle_label(key: &str) -> String {
         key.to_string()
     } else {
         label.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_theme_is_light_during_the_day_and_dark_at_night() {
+        for hour in 0..24 {
+            let expected = if (6..18).contains(&hour) { "light" } else { "dark" };
+            assert_eq!(auto_theme_for_hour(hour), expected, "hour {hour}");
+        }
+        assert_eq!(theme_label("auto"), "Auto");
+        assert_eq!(palette("missing").name, "Periwinkle");
     }
 }
