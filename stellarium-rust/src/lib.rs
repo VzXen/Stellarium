@@ -1,3 +1,4 @@
+mod backup;
 mod banner;
 mod choices;
 mod data;
@@ -294,6 +295,17 @@ impl App {
             self.apply_banner_preset(&key);
             return;
         }
+        if let Some(button) = dom::closest(&target, "[data-banner-align]") {
+            let key = dom::get_attr_el(&button, "data-banner-align").unwrap_or_default();
+            if let Some(align) = banner::BannerAlign::from_key(&key) {
+                self.align_banner_elements(align);
+            }
+            return;
+        }
+        if dom::closest(&target, "[data-banner-safe-area]").is_some() {
+            self.toggle_banner_safe_area();
+            return;
+        }
         if let Some(button) = dom::closest(&target, "[data-banner-z]") {
             let direction = dom::get_attr_el(&button, "data-banner-z").unwrap_or_default();
             let key = self.banner_type_target();
@@ -572,6 +584,8 @@ impl App {
             "licenses" => self.show_licenses(),
             "libraries" => self.show_libraries(),
             "backup" => self.export_backup(),
+            "backup-export-json" => self.export_backup_json(),
+            "backup-import-json" => self.pick_backup_file(),
             "retry-host" => self.retry_host(),
             "open-root-manager" => {
                 if !host::open_root_manager() {
@@ -602,6 +616,8 @@ impl App {
             "banner-default" => self.use_default_banner(),
             "banner-reset" => self.reset_banner_layout(),
             "banner-text-add" => self.add_banner_custom_text(),
+            "banner-undo" => self.undo_banner_edit(),
+            "banner-redo" => self.redo_banner_edit(),
             "banner-menu" => {
                 if self.suppress_banner_menu_once {
                     self.suppress_banner_menu_once = false;
@@ -828,12 +844,14 @@ impl App {
             "bannerTextSize" => {
                 let key = self.banner_type_target();
                 let size = input.value().parse().unwrap_or(100.0);
+                self.begin_banner_slider_edit();
                 self.set_banner_text_style(&key, None, Some(size));
             }
             "bannerCustomInput" => self.sync_banner_composer(),
             "bannerOpacity" => {
                 let key = self.banner_type_target();
                 let opacity = input.value().parse::<f64>().unwrap_or(100.0) / 100.0;
+                self.begin_banner_slider_edit();
                 self.set_banner_opacity(&key, opacity);
             }
             _ => {}
@@ -868,8 +886,10 @@ impl App {
             "bannerTextSize" => {
                 let key = self.banner_type_target();
                 let size = self.banner_text_style(&key).size;
+                self.finish_banner_slider_edit();
                 self.toast(&format!("Text size · {size}%"), "sliders");
             }
+            "bannerOpacity" => self.finish_banner_slider_edit(),
             "bannerTextTarget" => self.sync_banner_type_controls(),
             "bannerFontSelect" => {
                 let value = input.value();
@@ -877,6 +897,7 @@ impl App {
             }
             "bannerFileInput" => self.handle_banner_file_input(),
             "bannerFontInput" => self.handle_banner_font_input(),
+            "backupFileInput" => self.handle_backup_file_input(),
             _ => {}
         }
     }
@@ -893,6 +914,7 @@ impl App {
 
     fn apply_banner_font_choice(&mut self, value: &str) {
         let key = self.banner_type_target();
+        self.finish_banner_slider_edit();
         self.set_banner_text_style(&key, Some(value.to_string()), None);
         let label = if let Some(id) = value.strip_prefix("font:") {
             self.appearance
@@ -937,6 +959,27 @@ impl App {
                 self.open_search();
             }
             return;
+        }
+
+        if (event.ctrl_key() || event.meta_key())
+            && self.active_screen == "banner"
+            && !self.banner_shortcut_blocked()
+        {
+            let lower = key.to_ascii_lowercase();
+            if lower == "z" {
+                event.prevent_default();
+                if event.shift_key() {
+                    self.redo_banner_edit();
+                } else {
+                    self.undo_banner_edit();
+                }
+                return;
+            }
+            if lower == "y" {
+                event.prevent_default();
+                self.redo_banner_edit();
+                return;
+            }
         }
 
         if key == "Escape" {
@@ -1176,6 +1219,9 @@ impl App {
         if screen_id == "banner" {
             self.sync_banner_controls();
         }
+        if screen_id == "history" {
+            self.render_session_history();
+        }
         if screen_id == "archive" {
             self.render_archive();
         }
@@ -1196,7 +1242,7 @@ impl App {
         }
         let parent = match self.active_screen.as_str() {
             "app" => "apps",
-            "advanced" | "appearance" | "about" | "experimental" => "more",
+            "advanced" | "appearance" | "about" | "experimental" | "history" => "more",
             "banner" => "appearance",
             "archive" => "about",
             "fpsgo" | "governor" | "bypass" | "color" | "preferences" => "tweaks",

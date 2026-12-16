@@ -8,7 +8,7 @@ use web_sys::{Element, File, FileReader, HtmlInputElement, KeyboardEvent, Pointe
 use crate::data;
 use crate::dom;
 use crate::host;
-use crate::state::{App, BannerConf, CustomText, TextStyle};
+use crate::state::{App, BannerConf, BannerSnapshot, CustomText, TextStyle};
 use crate::{with_app_mut};
 
 /// Smallest opacity the Banner Studio slider can reach.
@@ -67,6 +67,133 @@ pub fn encode_banner_layout(layout: &HashMap<String, BannerConf>) -> Option<Stri
 pub fn decode_banner_layout(raw: &str) -> Option<HashMap<String, BannerConf>> {
     let parsed: HashMap<String, BannerConf> = serde_json::from_str(raw).ok()?;
     Some(sanitize_banner_layout(&parsed))
+}
+
+/// Alignment and distribution actions available in Banner Studio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BannerAlign {
+    Left,
+    Center,
+    Right,
+    DistributeH,
+    DistributeV,
+}
+
+impl BannerAlign {
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "left" => Some(Self::Left),
+            "center" => Some(Self::Center),
+            "right" => Some(Self::Right),
+            "distribute-h" => Some(Self::DistributeH),
+            "distribute-v" => Some(Self::DistributeV),
+            _ => None,
+        }
+    }
+}
+
+fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+/// Aligns or spreads a list of percentage positions in place. Returns true
+/// when at least one coordinate changed. Distribution needs three or more
+/// points with a non-zero span so an already stacked group is left alone.
+pub fn align_banner_positions(points: &mut [(f64, f64)], align: BannerAlign) -> bool {
+    let n = points.len();
+    if n == 0 {
+        return false;
+    }
+    let clean = |value: f64| {
+        if value.is_finite() {
+            round2(value.clamp(0.0, 100.0))
+        } else {
+            50.0
+        }
+    };
+    let mut changed = false;
+    match align {
+        BannerAlign::Left => {
+            let min_x = points
+                .iter()
+                .map(|(x, _)| *x)
+                .filter(|x| x.is_finite())
+                .fold(None::<f64>, |acc, x| Some(acc.map_or(x, |cur| cur.min(x))));
+            let Some(min_x) = min_x else {
+                return false;
+            };
+            for point in points.iter_mut() {
+                let next = clean(min_x);
+                if (point.0 - next).abs() > 0.001 {
+                    changed = true;
+                    point.0 = next;
+                }
+            }
+        }
+        BannerAlign::Center => {
+            for point in points.iter_mut() {
+                let next = 50.0;
+                if (point.0 - next).abs() > 0.001 {
+                    changed = true;
+                    point.0 = next;
+                }
+            }
+        }
+        BannerAlign::Right => {
+            let max_x = points
+                .iter()
+                .map(|(x, _)| *x)
+                .filter(|x| x.is_finite())
+                .fold(None::<f64>, |acc, x| Some(acc.map_or(x, |cur| cur.max(x))));
+            let Some(max_x) = max_x else {
+                return false;
+            };
+            for point in points.iter_mut() {
+                let next = clean(max_x);
+                if (point.0 - next).abs() > 0.001 {
+                    changed = true;
+                    point.0 = next;
+                }
+            }
+        }
+        BannerAlign::DistributeH | BannerAlign::DistributeV => {
+            if n < 3 {
+                return false;
+            }
+            let horizontal = align == BannerAlign::DistributeH;
+            let coord = |point: &(f64, f64)| if horizontal { point.0 } else { point.1 };
+            let mut order: Vec<usize> = (0..n).collect();
+            order.sort_by(|&a, &b| coord(&points[a]).total_cmp(&coord(&points[b])));
+            let first = coord(&points[order[0]]);
+            let last = coord(&points[order[n - 1]]);
+            if !first.is_finite() || !last.is_finite() {
+                return false;
+            }
+            let span = last - first;
+            if span <= 0.0 {
+                return false;
+            }
+            for (rank, &index) in order.iter().enumerate() {
+                let next = if rank == 0 {
+                    clean(first)
+                } else if rank == n - 1 {
+                    clean(last)
+                } else {
+                    clean(first + span * rank as f64 / (n - 1) as f64)
+                };
+                let current = if horizontal {
+                    &mut points[index].0
+                } else {
+                    &mut points[index].1
+                };
+                if (*current - next).abs() > 0.001 {
+                    *current = next;
+                    changed = true;
+                }
+            }
+        }
+    }
+    changed
 }
 
 const BANNER_LABEL_SLOTS: [(f64, f64); 7] = [
@@ -413,6 +540,7 @@ impl App {
         if key.is_empty() {
             return;
         }
+        let before = self.banner_snapshot();
         let mut style = self.banner_text_style(key);
         if let Some(font) = font {
             style.font = font;
@@ -425,15 +553,20 @@ impl App {
             .insert(key.to_string(), style);
         self.apply_banner_text_styles();
         self.sync_banner_type_controls();
+        if self.banner_slider_before.is_none() {
+            self.commit_banner_edit(before);
+        }
     }
 
     pub fn reset_banner_text_style(&mut self, key: &str) {
         if key.is_empty() {
             return;
         }
+        let before = self.banner_snapshot();
         self.appearance.banner_text_styles.remove(key);
         self.apply_banner_text_styles();
         self.sync_banner_type_controls();
+        self.commit_banner_edit(before);
         self.toast("Text style reset", "rotate");
     }
 
@@ -559,6 +692,7 @@ impl App {
             dom::focus("#bannerCustomInput");
             return;
         }
+        let before = self.banner_snapshot();
         self.banner_text_seq += 1;
         let seq = self.banner_text_seq;
         let slot = BANNER_LABEL_SLOTS.get((seq - 1) as usize).copied();
@@ -581,6 +715,7 @@ impl App {
         self.render_banner_custom_texts();
         self.render_banner_custom_list();
         self.render_banner_type_options(Some(&id));
+        self.commit_banner_edit(before);
         self.toast("Custom text added", "sparkles");
         if let Some(preview) = dom::qs(&format!(
             "#bannerStudioPreview [data-banner-custom='{id}']"
@@ -604,6 +739,7 @@ impl App {
         else {
             return;
         };
+        let before = self.banner_snapshot();
         self.appearance.banner_custom_texts.remove(index);
         self.appearance.banner_text_styles.remove(id);
         if self.appearance.banner_layout.remove(id).is_some() {
@@ -613,6 +749,7 @@ impl App {
         self.render_banner_custom_list();
         self.render_banner_type_options(if was_selected { Some("word") } else { None });
         self.sync_banner_composer();
+        self.commit_banner_edit(before);
         self.toast("Custom text removed", "trash");
         dom::focus("#bannerCustomInput");
     }
@@ -700,11 +837,15 @@ impl App {
         let Some(mut conf) = self.banner_conf_for(key) else {
             return;
         };
+        let before = self.banner_snapshot();
         conf.opacity = opacity;
         conf = sanitize_banner_conf(&conf);
         self.appearance.banner_layout.insert(key.to_string(), conf);
         let saved = self.persist_banner_layout();
         self.apply_banner_look();
+        if self.banner_slider_before.is_none() {
+            self.commit_banner_edit(before);
+        }
         if !saved {
             self.toast("Opacity changed — banner layout not saved on this device", "alert");
         }
@@ -714,6 +855,7 @@ impl App {
         if key.is_empty() {
             return;
         }
+        let before = self.banner_snapshot();
         if !self.appearance.banner_layout.contains_key(key) {
             let Some(conf) = self.banner_conf_for(key) else {
                 return;
@@ -753,6 +895,7 @@ impl App {
         }
         let saved = self.persist_banner_layout();
         self.apply_banner_look();
+        self.commit_banner_edit(before);
         if !saved {
             self.toast("Stack order changed — banner layout not saved on this device", "alert");
         }
@@ -762,9 +905,11 @@ impl App {
         let Some(layout) = data::banner_preset(preset_key) else {
             return;
         };
+        let before = self.banner_snapshot();
         self.appearance.banner_layout = sanitize_banner_layout(&layout);
         let saved = self.persist_banner_layout();
         self.apply_banner_look();
+        self.commit_banner_edit(before);
         let label = data::BANNER_PRESETS
             .iter()
             .find(|(key, _)| *key == preset_key)
@@ -817,6 +962,18 @@ impl App {
         );
         self.apply_banner_theme(js_sys::Date::new_0().get_hours() as f64);
         self.sync_banner_type_controls();
+        if let Some(frame) = dom::by_id("bannerStudioPreview") {
+            dom::toggle_class(&frame, "is-safe-preview", self.banner_safe_area);
+        }
+        for button in dom::qsa("[data-banner-safe-area]") {
+            dom::toggle_class(&button, "is-on", self.banner_safe_area);
+            dom::set_attr_el(
+                &button,
+                "aria-checked",
+                if self.banner_safe_area { "true" } else { "false" },
+            );
+        }
+        self.sync_banner_history_controls();
     }
 
     pub fn set_banner_position(&mut self, key: &str, x: f64, y: f64) {
@@ -860,6 +1017,7 @@ impl App {
     }
 
     pub fn reset_banner_layout(&mut self) {
+        let before = self.banner_snapshot();
         self.appearance.banner_layout = data::default_banner_layout();
         self.banner_drag = None;
         self.set_banner_guides(None, None);
@@ -870,6 +1028,7 @@ impl App {
         let saved = self.persist_banner_layout();
         self.apply_banner_look();
         self.render_banner_custom_texts();
+        self.commit_banner_edit(before);
         self.toast(
             if saved {
                 "Banner layout reset"
@@ -881,6 +1040,7 @@ impl App {
     }
 
     pub fn toggle_banner_element(&mut self, key: &str) {
+        let before = self.banner_snapshot();
         let Some(conf) = self.appearance.banner_layout.get_mut(key) else {
             return;
         };
@@ -888,6 +1048,7 @@ impl App {
         let on = conf.on;
         let saved = self.persist_banner_layout();
         self.apply_banner_look();
+        self.commit_banner_edit(before);
         let label = data::banner_label(key);
         self.toast(
             &if saved {
@@ -1240,6 +1401,7 @@ impl App {
             - (event.client_x() as f64 - frame_rect.left());
         let offset_y = (el_rect.top() - frame_rect.top() + el_rect.height() / 2.0)
             - (event.client_y() as f64 - frame_rect.top());
+        let before = self.banner_snapshot();
         self.banner_drag = Some(crate::state::BannerDrag {
             el: el.clone(),
             key,
@@ -1249,6 +1411,7 @@ impl App {
             half_w: el_rect.width() / 2.0,
             half_h: el_rect.height() / 2.0,
             moved: false,
+            before,
         });
         dom::add_class(&el, "is-dragging");
         dom::focus_el(&el);
@@ -1346,6 +1509,7 @@ impl App {
         if drag.moved {
             let saved = self.persist_banner_layout();
             let label = data::banner_label(&drag.key);
+            self.commit_banner_edit(drag.before);
             if saved {
                 self.toast(&format!("{label} moved"), "sliders");
             } else {
@@ -1408,18 +1572,227 @@ impl App {
         let step = if event.shift_key() { 2.0 } else { 0.5 };
         let x = (conf.x + delta.0 * step).clamp(pct_half_w, 100.0 - pct_half_w);
         let y = (conf.y + delta.1 * step).clamp(pct_half_h, 100.0 - pct_half_h);
+        let before = self.banner_snapshot();
         self.set_banner_position(
             &key,
             (x * 100.0).round() / 100.0,
             (y * 100.0).round() / 100.0,
         );
         let _ = self.persist_banner_layout();
+        self.commit_banner_edit(before);
+    }
+
+    pub fn banner_snapshot(&self) -> BannerSnapshot {
+        BannerSnapshot {
+            layout: self.appearance.banner_layout.clone(),
+            custom_texts: self.appearance.banner_custom_texts.clone(),
+            text_styles: self.appearance.banner_text_styles.clone(),
+            text_seq: self.banner_text_seq,
+        }
+    }
+
+    /// Records one completed edit in the undo stack and refreshes the
+    /// undo/redo buttons. No-op edits are ignored.
+    pub fn commit_banner_edit(&mut self, before: BannerSnapshot) {
+        let after = self.banner_snapshot();
+        if self.banner_history.record(before, after) {
+            self.sync_banner_history_controls();
+        }
+    }
+
+    /// Starts a slider gesture: the snapshot from the first input event is
+    /// kept until the matching change event finishes the gesture.
+    pub fn begin_banner_slider_edit(&mut self) {
+        if self.banner_slider_before.is_none() {
+            self.banner_slider_before = Some(self.banner_snapshot());
+        }
+    }
+
+    pub fn finish_banner_slider_edit(&mut self) {
+        if let Some(before) = self.banner_slider_before.take() {
+            self.commit_banner_edit(before);
+        }
+    }
+
+    pub fn sync_banner_history_controls(&self) {
+        for (id, enabled) in [
+            ("bannerUndoBtn", self.banner_history.can_undo()),
+            ("bannerRedoBtn", self.banner_history.can_redo()),
+        ] {
+            let Some(button) = dom::by_id(id) else {
+                continue;
+            };
+            if enabled {
+                let _ = button.remove_attribute("disabled");
+            } else {
+                let _ = button.set_attribute("disabled", "");
+            }
+        }
+    }
+
+    pub fn restore_banner_snapshot(&mut self, snapshot: BannerSnapshot) -> bool {
+        self.appearance.banner_layout = snapshot.layout;
+        self.appearance.banner_custom_texts = snapshot.custom_texts;
+        self.appearance.banner_text_styles = snapshot.text_styles;
+        self.banner_text_seq = snapshot.text_seq;
+        self.banner_drag = None;
+        self.banner_slider_before = None;
+        self.set_banner_guides(None, None);
+        let saved = self.persist_banner_layout();
+        self.apply_banner_look();
+        self.render_banner_custom_list();
+        self.render_banner_type_options(None);
+        self.sync_banner_composer();
+        self.sync_banner_history_controls();
+        saved
+    }
+
+    pub fn undo_banner_edit(&mut self) {
+        let current = self.banner_snapshot();
+        let Some(previous) = self.banner_history.undo(&current) else {
+            self.toast("Nothing to undo", "info");
+            return;
+        };
+        let saved = self.restore_banner_snapshot(previous);
+        if saved {
+            self.toast("Banner edit undone", "undo");
+        } else {
+            self.toast("Banner edit undone — not saved on this device", "alert");
+        }
+    }
+
+    pub fn redo_banner_edit(&mut self) {
+        let current = self.banner_snapshot();
+        let Some(next) = self.banner_history.redo(&current) else {
+            self.toast("Nothing to redo", "info");
+            return;
+        };
+        let saved = self.restore_banner_snapshot(next);
+        if saved {
+            self.toast("Banner edit redone", "redo");
+        } else {
+            self.toast("Banner edit redone — not saved on this device", "alert");
+        }
+    }
+
+    pub fn align_banner_elements(&mut self, align: BannerAlign) {
+        let mut keys: Vec<String> = Vec::new();
+        let mut points: Vec<(f64, f64)> = Vec::new();
+        for key in ["kernel", "alive", "word", "beta", "status"] {
+            if let Some(conf) = self.banner_conf_for(key) {
+                if conf.on {
+                    keys.push(key.to_string());
+                    points.push((conf.x, conf.y));
+                }
+            }
+        }
+        for item in &self.appearance.banner_custom_texts {
+            let on = self
+                .appearance
+                .banner_layout
+                .get(&item.id)
+                .map(|conf| conf.on)
+                .unwrap_or(true);
+            if on {
+                keys.push(item.id.clone());
+                points.push((item.x, item.y));
+            }
+        }
+        if points.is_empty() {
+            self.toast("No visible banner elements to align", "alert");
+            return;
+        }
+        let before = self.banner_snapshot();
+        if !align_banner_positions(&mut points, align) {
+            let message = match align {
+                BannerAlign::DistributeH | BannerAlign::DistributeV => {
+                    "Spread at least three elements with different positions to distribute"
+                }
+                _ => "Elements are already aligned",
+            };
+            self.toast(message, "info");
+            return;
+        }
+        for (key, (x, y)) in keys.iter().zip(points.iter()) {
+            self.set_banner_position(key, *x, *y);
+        }
+        let saved = self.persist_banner_layout();
+        self.commit_banner_edit(before);
+        let label = match align {
+            BannerAlign::Left => "Aligned left",
+            BannerAlign::Center => "Centered elements",
+            BannerAlign::Right => "Aligned right",
+            BannerAlign::DistributeH => "Distributed horizontally",
+            BannerAlign::DistributeV => "Distributed vertically",
+        };
+        if saved {
+            self.toast(label, "sliders");
+        } else {
+            self.toast(&format!("{label} — not saved on this device"), "alert");
+        }
+    }
+
+    pub fn toggle_banner_safe_area(&mut self) {
+        self.banner_safe_area = !self.banner_safe_area;
+        let on = self.banner_safe_area;
+        if let Some(frame) = dom::by_id("bannerStudioPreview") {
+            dom::toggle_class(&frame, "is-safe-preview", on);
+        }
+        for button in dom::qsa("[data-banner-safe-area]") {
+            dom::toggle_class(&button, "is-on", on);
+            dom::set_attr_el(&button, "aria-checked", if on { "true" } else { "false" });
+        }
+        self.toast(
+            if on {
+                "Safe area preview on"
+            } else {
+                "Safe area preview off"
+            },
+            "smartphone",
+        );
+    }
+
+    /// True while a keyboard shortcut must not trigger undo/redo: another
+    /// screen, an open layer or onboarding, or focus inside a text field.
+    pub fn banner_shortcut_blocked(&self) -> bool {
+        if self.onboard.visible || self.active_screen != "banner" {
+            return true;
+        }
+        for layer in [
+            "searchLayer",
+            "modalLayer",
+            "sheetLayer",
+            "powerLayer",
+            "bannerMenuLayer",
+            "eggSheetLayer",
+            "sessionLayer",
+        ] {
+            if self.layer_open(layer) {
+                return true;
+            }
+        }
+        if let Some(active) = dom::document().active_element() {
+            let tag = active.tag_name().to_ascii_uppercase();
+            if matches!(tag.as_str(), "INPUT" | "TEXTAREA" | "SELECT") {
+                return true;
+            }
+            if let Some(node) = dom::closest(&active, "[contenteditable]") {
+                if dom::get_attr_el(&node, "contenteditable")
+                    .map(|value| value != "false")
+                    .unwrap_or(false)
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::BannerHistory;
 
     #[test]
     fn sanitize_banner_conf_clamps_opacity_z_and_position() {
@@ -1575,5 +1948,156 @@ mod tests {
             }
         }
         assert!(data::banner_preset("missing").is_none());
+    }
+
+    fn snapshot(seq: u32) -> BannerSnapshot {
+        BannerSnapshot {
+            layout: HashMap::new(),
+            custom_texts: Vec::new(),
+            text_styles: HashMap::new(),
+            text_seq: seq,
+        }
+    }
+
+    #[test]
+    fn align_and_distribute_positions() {
+        let mut points = [(10.0, 20.0), (30.0, 40.0), (80.0, 60.0)];
+        assert!(align_banner_positions(&mut points, BannerAlign::Left));
+        assert_eq!(points, [(10.0, 20.0), (10.0, 40.0), (10.0, 60.0)]);
+        assert!(!align_banner_positions(&mut points, BannerAlign::Left));
+
+        // Right aligns to the current maximum x.
+        let mut right = [(12.0, 1.0), (88.0, 2.0), (40.0, 3.0)];
+        assert!(align_banner_positions(&mut right, BannerAlign::Right));
+        assert_eq!(right.iter().map(|p| p.0).collect::<Vec<_>>(), [88.0, 88.0, 88.0]);
+
+        let mut centered = [(12.0, 1.0), (88.0, 2.0)];
+        assert!(align_banner_positions(&mut centered, BannerAlign::Center));
+        assert_eq!(centered.iter().map(|p| p.0).collect::<Vec<_>>(), [50.0, 50.0]);
+        assert!(!align_banner_positions(&mut centered, BannerAlign::Center));
+
+        let mut spread = [(0.0, 0.0), (10.0, 0.0), (25.0, 0.0), (100.0, 0.0)];
+        assert!(align_banner_positions(&mut spread, BannerAlign::DistributeH));
+        assert_eq!(spread[0].0, 0.0);
+        assert_eq!(spread[1].0, 33.33);
+        assert_eq!(spread[2].0, 66.67);
+        assert_eq!(spread[3].0, 100.0);
+        assert!(!align_banner_positions(&mut spread, BannerAlign::DistributeH));
+
+        let mut vertical = [(0.0, 20.0), (0.0, 50.0), (0.0, 90.0), (0.0, 10.0)];
+        assert!(align_banner_positions(&mut vertical, BannerAlign::DistributeV));
+        assert_eq!(vertical[3].1, 10.0);
+        assert_eq!(vertical[0].1, 36.67);
+        assert_eq!(vertical[1].1, 63.33);
+        assert_eq!(vertical[2].1, 90.0);
+    }
+
+    #[test]
+    fn distribute_needs_three_points_with_span() {
+        let mut two = [(10.0, 0.0), (90.0, 0.0)];
+        let original = two;
+        assert!(!align_banner_positions(&mut two, BannerAlign::DistributeH));
+        assert_eq!(two, original);
+
+        let mut stacked = [(50.0, 10.0), (50.0, 20.0), (50.0, 30.0)];
+        let original = stacked;
+        assert!(!align_banner_positions(&mut stacked, BannerAlign::DistributeH));
+        assert_eq!(stacked, original);
+
+        let mut empty: [(f64, f64); 0] = [];
+        assert!(!align_banner_positions(&mut empty, BannerAlign::Left));
+    }
+
+    #[test]
+    fn align_keys_map_and_reject_unknown() {
+        assert_eq!(BannerAlign::from_key("left"), Some(BannerAlign::Left));
+        assert_eq!(BannerAlign::from_key("center"), Some(BannerAlign::Center));
+        assert_eq!(BannerAlign::from_key("right"), Some(BannerAlign::Right));
+        assert_eq!(
+            BannerAlign::from_key("distribute-h"),
+            Some(BannerAlign::DistributeH)
+        );
+        assert_eq!(
+            BannerAlign::from_key("distribute-v"),
+            Some(BannerAlign::DistributeV)
+        );
+        assert_eq!(BannerAlign::from_key("diagonal"), None);
+    }
+
+    #[test]
+    fn banner_history_undo_redo_and_cap() {
+        let mut history = BannerHistory::default();
+        assert!(!history.can_undo());
+        assert!(!history.can_redo());
+        assert!(!history.record(snapshot(1), snapshot(1)));
+        assert!(history.record(snapshot(1), snapshot(2)));
+        assert!(history.can_undo());
+        assert!(!history.can_redo());
+
+        let prev = history.undo(&snapshot(2)).expect("undo snapshot");
+        assert_eq!(prev, snapshot(1));
+        assert!(!history.can_undo());
+        assert!(history.can_redo());
+        let next = history.redo(&snapshot(1)).expect("redo snapshot");
+        assert_eq!(next, snapshot(2));
+        assert!(history.can_undo());
+        assert!(!history.can_redo());
+
+        // A fresh edit clears the redo branch.
+        assert!(history.undo(&snapshot(2)).is_some());
+        assert!(history.can_redo());
+        assert!(history.record(snapshot(1), snapshot(3)));
+        assert!(!history.can_redo());
+
+        let mut capped = BannerHistory::default();
+        for step in 0..50u32 {
+            assert!(capped.record(snapshot(step), snapshot(step + 1)));
+        }
+        let mut current = snapshot(50);
+        let mut oldest = 0;
+        let mut count = 0;
+        while let Some(previous) = capped.undo(&current) {
+            current = previous;
+            oldest = current.text_seq;
+            count += 1;
+        }
+        assert_eq!(count, BannerHistory::MAX);
+        assert_eq!(oldest, 10);
+    }
+
+    #[test]
+    fn studio_markup_and_styles_expose_history_align_and_safe_area() {
+        let html = include_str!("../index.html");
+        let css = include_str!("../styles.css");
+        for needle in [
+            "id=\"bannerUndoBtn\"",
+            "data-action=\"banner-undo\"",
+            "id=\"bannerRedoBtn\"",
+            "data-action=\"banner-redo\"",
+            "data-banner-align=\"left\"",
+            "data-banner-align=\"center\"",
+            "data-banner-align=\"right\"",
+            "data-banner-align=\"distribute-h\"",
+            "data-banner-align=\"distribute-v\"",
+            "data-banner-safe-area",
+            "class=\"studio-safe-area\"",
+            "id=\"i-undo\"",
+            "id=\"i-redo\"",
+            "id=\"i-align-left\"",
+            "id=\"i-align-center\"",
+            "id=\"i-align-right\"",
+            "id=\"i-distribute-x\"",
+            "id=\"i-distribute-y\"",
+        ] {
+            assert!(html.contains(needle), "index.html missing {needle}");
+        }
+        for needle in [
+            ".studio-safe-area",
+            ".studio-frame.is-safe-preview .studio-safe-area",
+            ".banner-align-grid",
+            ".banner-history-btn",
+        ] {
+            assert!(css.contains(needle), "styles.css missing {needle}");
+        }
     }
 }

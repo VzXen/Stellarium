@@ -560,7 +560,7 @@ pub struct SearchPage {
     pub keywords: &'static str,
 }
 
-pub const SEARCH_PAGES: [SearchPage; 15] = [
+pub const SEARCH_PAGES: [SearchPage; 16] = [
     SearchPage {
         screen: "home",
         title: "Home",
@@ -616,6 +616,13 @@ pub const SEARCH_PAGES: [SearchPage; 15] = [
         sub: "Custom photo, labels, positions and visibility",
         icon: "image",
         keywords: "banner photo layout drag hide custom text label moonshot beta kernel alive sot",
+    },
+    SearchPage {
+        screen: "history",
+        title: "Session history",
+        sub: "Per-game FPS, temperature and battery trends",
+        icon: "clock",
+        keywords: "game sessions history trends fps battery temperature",
     },
     SearchPage {
         screen: "preferences",
@@ -770,6 +777,7 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("more", "Display name", "Settings · Shown in the Home greeting", "user", "name display profile greeting", r#"[data-action="edit-name"]"#),
     setting("more", "Personalization", "Settings · Accent color, banner image and effects", "palette", "personalization appearance theme accent", r#"[data-nav="appearance"]"#),
     setting("more", "Banner studio", "Settings · Photo, movable labels and visibility", "image", "banner studio photo labels visibility", r#"[data-nav="banner"]"#),
+    setting("more", "Session history", "Settings · Per-game sessions, FPS trends and battery", "clock", "session history game sessions trends fps battery temperature", r#"[data-nav="history"]"#),
     setting("more", "Display color", "Settings · Panel color preset", "sun", "display color preset natural vivid warm cool amoled", r#"[data-choice="displayColor"]"#),
     setting("more", "Show Toast Notifications", "Settings · In-app toast messages", "info", "toast notifications", r#"[data-toggle="toastNotifications"]"#),
     setting("more", "Show Current Profile Notifications", "Settings · Profile status notification", "user", "profile notifications status", r#"[data-toggle="profileNotifications"]"#),
@@ -783,6 +791,8 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("more", "Experimental", "Settings · Preview features", "star", "experimental preview features", r#"[data-action="experimental"]"#),
     setting("more", "Device information", "Settings · Model, SoC, display and kernel", "smartphone", "device information model soc", r#"[data-action="device-info"]"#),
     setting("more", "Back up profiles", "Settings · Export profile configuration", "cloud", "backup profiles export cloud", r#"[data-action="backup"]"#),
+    setting("more", "Export backup JSON", "Settings · Save UI preferences, app overrides, theme presets and banner layout", "download", "backup export json preferences overrides presets banner layout", r#"[data-action="backup-export-json"]"#),
+    setting("more", "Import backup JSON", "Settings · Restore UI preferences, app overrides, theme presets and banner layout", "upload", "backup import restore json preferences overrides presets banner layout", r#"[data-action="backup-import-json"]"#),
     setting("more", "Clear app cache", "Settings · Free stored cache data", "database", "clear cache storage", r#"[data-action="clear-cache"]"#),
     setting("more", "Field guide", "Settings · Documentation and changelog", "book", "field guide documentation help", r#"[data-action="guide"]"#),
     setting("more", "About Stellarium", "Settings · Version, licenses and maintainers", "info", "about version license maintainers", r#"[data-nav="about"]"#),

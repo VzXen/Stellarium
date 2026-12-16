@@ -4,6 +4,8 @@
 //! (negative frame rates, null battery or low-frame values); the sheet never
 //! substitutes placeholder numbers.
 
+use std::collections::HashMap;
+
 use gloo_timers::callback::Timeout;
 use serde_json::Value;
 
@@ -180,6 +182,168 @@ pub fn format_temp(tenths: i64) -> Option<String> {
     }
 }
 
+/// Battery percentage points consumed during a session (positive = drained).
+/// Prefers the concrete start/end readings and only falls back to the
+/// daemon's delta when one of them is missing.
+pub fn session_battery_drop(record: &SessionRecord) -> Option<i64> {
+    if let (Some(start), Some(end)) = (record.bat_start, record.bat_end) {
+        return Some(start - end);
+    }
+    record.bat_delta.map(|delta| -delta)
+}
+
+/// True only when the daemon reported frame rate, peak temperature and
+/// battery drain for the session. Missing readings are never treated as zero.
+pub fn session_telemetry_complete(record: &SessionRecord) -> bool {
+    record.fps_avg >= 0
+        && record.fps_min >= 0
+        && record.cpu_max >= 0
+        && session_battery_drop(record).is_some()
+}
+
+pub fn format_fps_avg(value: f64) -> String {
+    if !value.is_finite() {
+        return "—".into();
+    }
+    let rounded = value.round();
+    if (value - rounded).abs() < 0.05 {
+        format!("{rounded:.0} fps")
+    } else {
+        format!("{value:.1} fps")
+    }
+}
+
+/// Per-game rollup of the reported sessions. Only sessions present in the
+/// daemon history contribute; averages skip sessions without readings and
+/// stay absent when nothing was reported.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SessionTrend {
+    pub pkg: String,
+    pub label: String,
+    pub sessions: usize,
+    pub incomplete_sessions: usize,
+    pub total_duration: u64,
+    pub avg_fps: Option<f64>,
+    pub worst_fps_min: Option<i64>,
+    /// Peak SoC temperature in tenths of a degree Celsius.
+    pub peak_temp: Option<i64>,
+    /// Total battery drop in percentage points (positive = drained).
+    pub battery_drop: Option<i64>,
+    pub latest_started: u64,
+}
+
+/// Groups sessions by package and sorts the trends by most recent session.
+/// The label comes from the newest reported session for that game.
+pub fn aggregate_sessions(records: &[SessionRecord]) -> Vec<SessionTrend> {
+    let mut groups: HashMap<&str, Vec<&SessionRecord>> = HashMap::new();
+    for record in records {
+        groups.entry(record.pkg.as_str()).or_default().push(record);
+    }
+    let mut trends: Vec<SessionTrend> = groups
+        .into_iter()
+        .map(|(pkg, list)| {
+            let mut trend = SessionTrend {
+                pkg: pkg.to_string(),
+                label: pkg.to_string(),
+                ..Default::default()
+            };
+            let mut fps_sum = 0.0;
+            let mut fps_count = 0usize;
+            let mut worst_min: Option<i64> = None;
+            let mut peak_temp: Option<i64> = None;
+            let mut drop_sum = 0i64;
+            let mut drop_any = false;
+            let mut latest: Option<&SessionRecord> = None;
+            for record in list {
+                trend.sessions += 1;
+                trend.total_duration = trend.total_duration.saturating_add(record.duration);
+                if record.fps_avg >= 0 {
+                    fps_sum += record.fps_avg as f64;
+                    fps_count += 1;
+                }
+                if record.fps_min >= 0 {
+                    worst_min = Some(worst_min.map_or(record.fps_min, |cur| cur.min(record.fps_min)));
+                }
+                if record.cpu_max >= 0 {
+                    peak_temp = Some(peak_temp.map_or(record.cpu_max, |cur| cur.max(record.cpu_max)));
+                }
+                if let Some(drop) = session_battery_drop(record) {
+                    drop_sum = drop_sum.saturating_add(drop);
+                    drop_any = true;
+                }
+                if !session_telemetry_complete(record) {
+                    trend.incomplete_sessions += 1;
+                }
+                if latest.is_none_or(|cur| record.started >= cur.started) {
+                    latest = Some(record);
+                }
+            }
+            if fps_count > 0 {
+                trend.avg_fps = Some(fps_sum / fps_count as f64);
+            }
+            trend.worst_fps_min = worst_min;
+            trend.peak_temp = peak_temp;
+            trend.battery_drop = drop_any.then_some(drop_sum);
+            if let Some(record) = latest {
+                let label = record.label.trim();
+                trend.label = if label.is_empty() {
+                    record.pkg.clone()
+                } else {
+                    label.to_string()
+                };
+                trend.latest_started = record.started;
+            }
+            trend
+        })
+        .collect();
+    trends.sort_by(|a, b| {
+        b.latest_started
+            .cmp(&a.latest_started)
+            .then_with(|| a.label.to_lowercase().cmp(&b.label.to_lowercase()))
+    });
+    trends
+}
+
+/// Local-time label used only while rendering the history screen. Kept out of
+/// the pure aggregation helpers so unit tests never touch the JS clock.
+fn format_session_date(started: u64) -> String {
+    if started == 0 {
+        return "Unknown date".into();
+    }
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(started as f64 * 1000.0));
+    let month = MONTHS
+        .get(date.get_month() as usize)
+        .copied()
+        .unwrap_or("Jan");
+    format!(
+        "{month} {} · {:02}:{:02}",
+        date.get_date(),
+        date.get_hours(),
+        date.get_minutes()
+    )
+}
+
+fn format_battery_change(drop: i64) -> String {
+    if drop > 0 {
+        format!("{drop}% drained")
+    } else if drop < 0 {
+        format!("{}% gained", -drop)
+    } else {
+        "0%".into()
+    }
+}
+
+fn history_metric(label: &str, value: &str) -> String {
+    format!(
+        r##"<div class="history-metric"><small>{}</small><strong>{}</strong></div>"##,
+        dom::html_escape(label),
+        dom::html_escape(value)
+    )
+}
+
 fn stat(icon: &str, label: &str, value: &str) -> String {
     format!(
         r##"<div class="session-stat">
@@ -238,6 +402,238 @@ impl App {
         }
         self.session_current = Some(record);
         self.open_session_summary();
+    }
+
+    /// Renders the per-game trends and recent list from the daemon records in
+    /// `host.sessions`. Only reported sessions are shown; an empty history
+    /// explains why instead of inventing sample rows.
+    pub fn render_session_history(&self) {
+        let records = &self.host.sessions;
+        let trends = aggregate_sessions(records);
+        let total = records.len();
+        let games = trends.len();
+        let sessions_word = if total == 1 { "session" } else { "sessions" };
+        let games_word = if games == 1 { "game" } else { "games" };
+        let summary_value = if total == 0 {
+            if !crate::host::present() {
+                "Needs Android app".to_string()
+            } else if !self.host.root {
+                "Root required".to_string()
+            } else {
+                "No sessions".to_string()
+            }
+        } else {
+            format!("{total} {sessions_word} · {games} {games_word}")
+        };
+        dom::set_text("#historySummaryValue", &summary_value);
+        dom::set_text(
+            "#historyCount",
+            &if total == 0 {
+                "0 sessions".to_string()
+            } else {
+                format!("{total} {sessions_word} · {games} {games_word}")
+            },
+        );
+        // The Settings summary updates on every poll, but the heavier list
+        // markup only needs to be rebuilt while the history screen is open.
+        if self.active_screen != "history" {
+            return;
+        }
+
+        if records.is_empty() {
+            let (title, body, icon) = if !crate::host::present() {
+                (
+                    "Android app required",
+                    "Session history is read from the AZenith daemon's session_history.json. Open Stellarium on your phone to see it.",
+                    "smartphone",
+                )
+            } else if !self.host.root {
+                (
+                    "Root access required",
+                    "Grant root access so Stellarium can read the daemon's session history.",
+                    "lock",
+                )
+            } else {
+                (
+                    "No completed sessions yet",
+                    "Finish a game with the AZenith daemon running and its summary will appear here.",
+                    "clock",
+                )
+            };
+            let empty = format!(
+                r##"<div class="empty-state history-empty"><svg class="i"><use href="#i-{icon}"/></svg><strong>{}</strong><p>{}</p></div>"##,
+                dom::html_escape(title),
+                dom::html_escape(body)
+            );
+            dom::set_html("#historySummary", &empty);
+            dom::set_html("#historyTrends", "");
+            dom::set_html("#historyList", "");
+            dom::set_text("#historyTrendCount", "");
+            dom::set_text("#historyRecentCount", "");
+            return;
+        }
+
+        let total_duration: u64 = records
+            .iter()
+            .fold(0u64, |acc, record| acc.saturating_add(record.duration));
+        let incomplete_total = records
+            .iter()
+            .filter(|record| !session_telemetry_complete(record))
+            .count();
+        let overview = format!(
+            r##"<div class="history-overview">
+  <div class="history-tile"><small>Sessions</small><strong>{total}</strong></div>
+  <div class="history-tile"><small>Games tracked</small><strong>{games}</strong></div>
+  <div class="history-tile"><small>Total play time</small><strong>{}</strong></div>
+  <div class="history-tile{}"><small>Incomplete telemetry</small><strong>{incomplete_total}</strong></div>
+</div>"##,
+            dom::html_escape(&format_duration(total_duration)),
+            if incomplete_total > 0 { " is-warn" } else { "" },
+        );
+        dom::set_html("#historySummary", &overview);
+
+        let mut trend_html = String::new();
+        for trend in &trends {
+            let avg = trend
+                .avg_fps
+                .map(format_fps_avg)
+                .unwrap_or_else(|| "Not reported".into());
+            let min = trend
+                .worst_fps_min
+                .map(|value| format!("{value} fps"))
+                .unwrap_or_else(|| "Not reported".into());
+            let temp = trend
+                .peak_temp
+                .and_then(format_temp)
+                .unwrap_or_else(|| "Not reported".into());
+            let battery = trend
+                .battery_drop
+                .map(format_battery_change)
+                .unwrap_or_else(|| "Not reported".into());
+            let sessions_word = if trend.sessions == 1 { "session" } else { "sessions" };
+            let incomplete_chip = if trend.incomplete_sessions > 0 {
+                format!(
+                    r##"<span class="chip chip-dim history-chip-warn">{} of {} incomplete telemetry</span>"##,
+                    trend.incomplete_sessions, trend.sessions
+                )
+            } else {
+                String::new()
+            };
+            trend_html.push_str(&format!(
+                r##"<article class="history-trend-card">
+  <div class="history-trend-head">
+    <span class="row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+    <span class="history-trend-copy">
+      <strong>{}</strong>
+      <span class="pkg">{}</span>
+    </span>
+  </div>
+  <div class="history-metrics">
+    {}
+    {}
+    {}
+    {}
+  </div>
+  <div class="history-trend-foot">
+    <span>{} {} · {}</span>
+    <span>Latest {}</span>
+  </div>
+  <div class="history-trend-chips">{incomplete_chip}</div>
+</article>"##,
+                dom::html_escape(&trend.label),
+                dom::html_escape(&trend.pkg),
+                history_metric("Avg FPS", &avg),
+                history_metric("Lowest min FPS", &min),
+                history_metric("Peak temp", &temp),
+                history_metric("Battery", &battery),
+                trend.sessions,
+                sessions_word,
+                dom::html_escape(&format_duration(trend.total_duration)),
+                dom::html_escape(&format_session_date(trend.latest_started)),
+            ));
+        }
+        dom::set_html("#historyTrends", &trend_html);
+        dom::set_text("#historyTrendCount", &format!("{games} {games_word}"));
+
+        let mut recent: Vec<&SessionRecord> = records.iter().collect();
+        recent.sort_by(|a, b| b.started.cmp(&a.started));
+        let shown = recent.len().min(5);
+        let mut rows = String::new();
+        for record in recent.iter().take(5) {
+            let label = if record.label.trim().is_empty() {
+                record.pkg.as_str()
+            } else {
+                record.label.trim()
+            };
+            let mut parts: Vec<String> = Vec::new();
+            match (record.fps_avg >= 0, record.fps_min >= 0) {
+                (true, true) => parts.push(format!("{} avg · {} min FPS", record.fps_avg, record.fps_min)),
+                (true, false) => parts.push(format!("{} avg FPS", record.fps_avg)),
+                (false, true) => parts.push(format!("{} min FPS", record.fps_min)),
+                (false, false) => {}
+            }
+            if let Some(temp) = format_temp(record.cpu_max) {
+                parts.push(temp);
+            }
+            if let Some(drop) = session_battery_drop(record) {
+                parts.push(format_battery_change(drop));
+            }
+            let metrics = if parts.is_empty() {
+                "Telemetry not reported".to_string()
+            } else {
+                parts.join(" · ")
+            };
+            let profile = record.profile.trim();
+            let sub = if profile.is_empty() {
+                format!(
+                    "{} · {}",
+                    format_session_date(record.started),
+                    format_duration(record.duration)
+                )
+            } else {
+                format!(
+                    "{} · {} · {}",
+                    format_session_date(record.started),
+                    format_duration(record.duration),
+                    profile
+                )
+            };
+            let incomplete_chip = if session_telemetry_complete(record) {
+                String::new()
+            } else {
+                r##"<span class="chip chip-dim">Incomplete telemetry</span>"##.to_string()
+            };
+            rows.push_str(&format!(
+                r##"<div class="history-row">
+  <span class="history-row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+  <span class="history-row-main">
+    <span class="history-row-title">{}</span>
+    <span class="history-row-sub">{}</span>
+    <span class="history-row-metrics">{}</span>
+    <span class="history-row-chips">{incomplete_chip}</span>
+  </span>
+</div>"##,
+                dom::html_escape(label),
+                dom::html_escape(&sub),
+                dom::html_escape(&metrics),
+            ));
+        }
+        let earlier = recent.len().saturating_sub(shown);
+        if earlier > 0 {
+            let word = if earlier == 1 { "session" } else { "sessions" };
+            rows.push_str(&format!(
+                r##"<p class="history-more">+ {earlier} earlier {word}</p>"##
+            ));
+        }
+        dom::set_html("#historyList", &rows);
+        dom::set_text(
+            "#historyRecentCount",
+            &if earlier > 0 {
+                format!("Last {shown} of {}", recent.len())
+            } else {
+                format!("{} {sessions_word}", recent.len())
+            },
+        );
     }
 
     pub fn render_session_summary(&self) {
@@ -529,5 +925,115 @@ mod tests {
         a.ended = 90;
         a.duration = 80;
         assert_ne!(session_key(&a), session_key(&b));
+    }
+
+    fn record(
+        pkg: &str,
+        label: &str,
+        started: u64,
+        duration: u64,
+        fps_avg: i64,
+        fps_min: i64,
+        cpu_max: i64,
+        bat_start: Option<i64>,
+        bat_end: Option<i64>,
+        bat_delta: Option<i64>,
+    ) -> SessionRecord {
+        SessionRecord {
+            pkg: pkg.into(),
+            label: label.into(),
+            started,
+            duration,
+            fps_avg,
+            fps_min,
+            cpu_max,
+            bat_start,
+            bat_end,
+            bat_delta,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn battery_drop_prefers_readings_and_falls_back_to_delta() {
+        let readings = record("a", "A", 1, 10, 60, 50, 400, Some(90), Some(75), Some(-99));
+        assert_eq!(session_battery_drop(&readings), Some(15));
+        let delta_only = record("a", "A", 1, 10, 60, 50, 400, None, None, Some(-12));
+        assert_eq!(session_battery_drop(&delta_only), Some(12));
+        let partial = record("a", "A", 1, 10, 60, 50, 400, Some(80), None, Some(-4));
+        assert_eq!(session_battery_drop(&partial), Some(4));
+        let missing = record("a", "A", 1, 10, 60, 50, 400, None, Some(70), None);
+        assert_eq!(session_battery_drop(&missing), None);
+    }
+
+    #[test]
+    fn telemetry_complete_requires_every_reading() {
+        let complete = record("a", "A", 1, 10, 60, 50, 400, Some(90), Some(80), None);
+        assert!(session_telemetry_complete(&complete));
+        let mut incomplete = complete.clone();
+        incomplete.fps_min = -1;
+        assert!(!session_telemetry_complete(&incomplete));
+        let mut no_battery = complete.clone();
+        no_battery.bat_start = None;
+        no_battery.bat_end = Some(85);
+        assert!(!session_telemetry_complete(&no_battery));
+        let mut no_temp = complete;
+        no_temp.cpu_max = -1;
+        assert!(!session_telemetry_complete(&no_temp));
+    }
+
+    #[test]
+    fn aggregates_trends_per_game_and_skips_missing_readings() {
+        let records = vec![
+            record("com.a", "Old A", 100, 60, 60, 40, 420, Some(90), Some(80), Some(-10)),
+            record("com.a", "Game A", 200, 120, 50, 30, 450, None, None, Some(-12)),
+            record("com.a", "", 150, 30, -1, -1, -1, None, None, None),
+            record("com.b", "Game B", 300, 300, 120, 90, 380, Some(50), Some(45), None),
+        ];
+        let trends = aggregate_sessions(&records);
+        assert_eq!(trends.len(), 2);
+        assert_eq!(trends[0].pkg, "com.b");
+        assert_eq!(trends[0].label, "Game B");
+        assert_eq!(trends[0].sessions, 1);
+        assert_eq!(trends[0].incomplete_sessions, 0);
+        assert_eq!(trends[0].avg_fps, Some(120.0));
+        assert_eq!(trends[0].worst_fps_min, Some(90));
+        assert_eq!(trends[0].peak_temp, Some(380));
+        assert_eq!(trends[0].battery_drop, Some(5));
+
+        let a = &trends[1];
+        assert_eq!(a.pkg, "com.a");
+        assert_eq!(a.label, "Game A");
+        assert_eq!(a.sessions, 3);
+        assert_eq!(a.incomplete_sessions, 1);
+        assert_eq!(a.total_duration, 210);
+        assert_eq!(a.avg_fps, Some(55.0));
+        assert_eq!(a.worst_fps_min, Some(30));
+        assert_eq!(a.peak_temp, Some(450));
+        assert_eq!(a.battery_drop, Some(22));
+        assert_eq!(a.latest_started, 200);
+    }
+
+    #[test]
+    fn aggregate_keeps_missing_metrics_absent() {
+        let records = vec![record("com.c", "", 10, 45, -1, -1, -1, None, None, None)];
+        let trends = aggregate_sessions(&records);
+        assert_eq!(trends.len(), 1);
+        let trend = &trends[0];
+        assert_eq!(trend.label, "com.c");
+        assert_eq!(trend.avg_fps, None);
+        assert_eq!(trend.worst_fps_min, None);
+        assert_eq!(trend.peak_temp, None);
+        assert_eq!(trend.battery_drop, None);
+        assert_eq!(trend.incomplete_sessions, 1);
+        assert!(aggregate_sessions(&[]).is_empty());
+    }
+
+    #[test]
+    fn formats_average_fps_honestly() {
+        assert_eq!(format_fps_avg(60.0), "60 fps");
+        assert_eq!(format_fps_avg(59.97), "60 fps");
+        assert_eq!(format_fps_avg(55.5), "55.5 fps");
+        assert_eq!(format_fps_avg(f64::NAN), "—");
     }
 }

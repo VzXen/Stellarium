@@ -310,6 +310,37 @@ pub fn encode_custom(packs: &[ThemePack]) -> Option<String> {
     serde_json::to_string(&stored).ok()
 }
 
+/// Validates raw preset entries one at a time, dropping malformed entries,
+/// duplicates, built-in names and entries past the preset limit. Returns the
+/// accepted packs and how many entries were rejected.
+pub fn sanitize_preset_values(entries: &[serde_json::Value]) -> (Vec<ThemePack>, usize) {
+    let mut out: Vec<ThemePack> = Vec::new();
+    let mut rejected = 0usize;
+    // Parse each entry on its own so one malformed pack cannot discard the
+    // rest of the list.
+    for entry in entries {
+        let Ok(pack) = serde_json::from_value::<ThemePack>(entry.clone()) else {
+            rejected += 1;
+            continue;
+        };
+        let Some(pack) = sanitize_pack(pack) else {
+            rejected += 1;
+            continue;
+        };
+        if reserved_name(&pack.name)
+            || out
+                .iter()
+                .any(|existing| existing.name.eq_ignore_ascii_case(&pack.name))
+            || out.len() >= MAX_CUSTOM_PACKS
+        {
+            rejected += 1;
+            continue;
+        }
+        out.push(pack);
+    }
+    (out, rejected)
+}
+
 /// Parses and sanitizes stored custom packs, dropping malformed entries,
 /// duplicates, and names that collide with the built-ins.
 pub fn decode_custom(raw: &str) -> Vec<ThemePack> {
@@ -319,31 +350,7 @@ pub fn decode_custom(raw: &str) -> Vec<ThemePack> {
     let Some(packs) = stored.get("packs").and_then(|value| value.as_array()) else {
         return Vec::new();
     };
-    let mut out: Vec<ThemePack> = Vec::new();
-    // Parse each entry on its own so one malformed pack cannot discard the
-    // rest of the saved list.
-    for entry in packs {
-        let Ok(pack) = serde_json::from_value::<ThemePack>(entry.clone()) else {
-            continue;
-        };
-        let Some(pack) = sanitize_pack(pack) else {
-            continue;
-        };
-        if reserved_name(&pack.name) {
-            continue;
-        }
-        if out
-            .iter()
-            .any(|existing| existing.name.eq_ignore_ascii_case(&pack.name))
-        {
-            continue;
-        }
-        out.push(pack);
-        if out.len() >= MAX_CUSTOM_PACKS {
-            break;
-        }
-    }
-    out
+    sanitize_preset_values(packs).0
 }
 
 impl App {
@@ -558,7 +565,7 @@ impl App {
         );
     }
 
-    fn persist_theme_presets(&self) -> bool {
+    pub(crate) fn persist_theme_presets(&self) -> bool {
         let Some(raw) = encode_custom(&self.theme_custom) else {
             return false;
         };

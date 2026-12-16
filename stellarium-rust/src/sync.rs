@@ -308,6 +308,7 @@ impl App {
             self.host.fpsgo_node = -1;
             self.host.pid.clear();
             self.host.sessions.clear();
+            self.render_session_history();
             // A root-denied read invalidates the last-known dashboard: drop
             // the persisted cache and the cached sparkline window so a later
             // grant never mixes stale cached samples with fresh live ones.
@@ -377,6 +378,7 @@ impl App {
         // daemon's history. The first live read seeds the baseline so old
         // history never pops up as if it had just finished.
         self.observe_sessions(snapshot.get("sessions"));
+        self.render_session_history();
 
         let profile = self.host.profile;
         self.tweaks.thermal = match profile {
@@ -652,7 +654,7 @@ impl App {
     }
 
     /// Local preferences for controls the daemon does not own.
-    fn apply_prefs(&mut self, prefs: Option<&Value>) {
+    pub(crate) fn apply_prefs(&mut self, prefs: Option<&Value>) {
         let Some(Value::Object(map)) = prefs else {
             return;
         };

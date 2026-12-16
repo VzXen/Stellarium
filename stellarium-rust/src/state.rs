@@ -6,7 +6,7 @@ use web_sys::Element;
 
 use crate::data;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BannerConf {
     pub x: f64,
@@ -55,7 +55,7 @@ pub struct SessionRecord {
     pub boost_secs: u64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CustomText {
     pub id: String,
     pub text: String,
@@ -65,10 +65,83 @@ pub struct CustomText {
     pub base_y: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TextStyle {
     pub font: String,
     pub size: f64,
+}
+
+/// Everything a Banner Studio edit can change, captured for undo and redo.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BannerSnapshot {
+    pub layout: HashMap<String, BannerConf>,
+    pub custom_texts: Vec<CustomText>,
+    pub text_styles: HashMap<String, TextStyle>,
+    pub text_seq: u32,
+}
+
+impl Default for BannerSnapshot {
+    fn default() -> Self {
+        Self {
+            layout: data::default_banner_layout(),
+            custom_texts: Vec::new(),
+            text_styles: HashMap::new(),
+            text_seq: 0,
+        }
+    }
+}
+
+/// Bounded undo/redo history for Banner Studio edits. Edits that end up
+/// identical to their starting snapshot are ignored.
+#[derive(Default)]
+pub struct BannerHistory {
+    undo: VecDeque<BannerSnapshot>,
+    redo: Vec<BannerSnapshot>,
+}
+
+impl BannerHistory {
+    pub const MAX: usize = 40;
+
+    pub fn record(&mut self, before: BannerSnapshot, after: BannerSnapshot) -> bool {
+        if before == after {
+            return false;
+        }
+        self.undo.push_back(before);
+        while self.undo.len() > Self::MAX {
+            self.undo.pop_front();
+        }
+        self.redo.clear();
+        true
+    }
+
+    pub fn undo(&mut self, current: &BannerSnapshot) -> Option<BannerSnapshot> {
+        let previous = self.undo.pop_back()?;
+        self.redo.push(current.clone());
+        Some(previous)
+    }
+
+    pub fn redo(&mut self, current: &BannerSnapshot) -> Option<BannerSnapshot> {
+        let next = self.redo.pop()?;
+        self.undo.push_back(current.clone());
+        while self.undo.len() > Self::MAX {
+            self.undo.pop_front();
+        }
+        Some(next)
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -531,6 +604,8 @@ pub struct BannerDrag {
     pub half_w: f64,
     pub half_h: f64,
     pub moved: bool,
+    /// Snapshot from before the drag started, recorded as one undo step.
+    pub before: BannerSnapshot,
 }
 
 pub struct OnboardState {
@@ -613,6 +688,12 @@ pub struct App {
     pub egg_press: Option<EggPress>,
     pub suppress_banner_menu_once: bool,
     pub banner_drag: Option<BannerDrag>,
+    pub banner_history: BannerHistory,
+    /// Snapshot captured when a range slider starts moving so the whole
+    /// gesture becomes a single undo step.
+    pub banner_slider_before: Option<BannerSnapshot>,
+    /// Preview-only overlay showing the display cutout and gesture bar.
+    pub banner_safe_area: bool,
     pub banner_text_seq: u32,
     pub banner_font_seq: u32,
     /// Set when the file picker was opened to build a palette from a new photo.
@@ -696,6 +777,9 @@ impl App {
             egg_press: None,
             suppress_banner_menu_once: false,
             banner_drag: None,
+            banner_history: BannerHistory::default(),
+            banner_slider_before: None,
+            banner_safe_area: false,
             banner_text_seq: 0,
             banner_font_seq: 0,
             palette_pick_pending: false,

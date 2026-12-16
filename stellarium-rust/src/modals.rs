@@ -677,6 +677,9 @@ impl App {
         self.save_ui_text("photoPaletteFp", "");
         self.banner_photo_unsaved = false;
         self.banner_drag = None;
+        self.banner_history.clear();
+        self.banner_slider_before = None;
+        self.banner_safe_area = false;
         host::clear_banner_photo();
         host::clear_banner_layout();
         self.set_banner_guides(None, None);

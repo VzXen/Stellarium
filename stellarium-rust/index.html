@@ -47,6 +47,7 @@
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></symbol>
   <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.2c0 4.4 3.1 8.3 7.5 9.8 4.4-1.5 7.5-5.4 7.5-9.8V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.3l-5.5 2.9 1.1-6.2L3 9.6l6.3-.9L12 3Z"/></symbol>
   <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.4 4.6L18 9l-4.6 1.4L12 15l-1.4-4.6L6 9l4.6-1.4L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/><path d="m5 15 .7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7L5 15Z"/></symbol>
@@ -86,6 +87,13 @@
   <symbol id="i-file-lines" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M4 4v16"/><rect x="8" y="7" width="11" height="4" rx="1"/><rect x="8" y="13" width="7" height="4" rx="1"/></symbol>
+  <symbol id="i-align-center" viewBox="0 0 24 24"><path d="M12 4v16"/><rect x="6" y="7" width="12" height="4" rx="1"/><rect x="8.5" y="13" width="7" height="4" rx="1"/></symbol>
+  <symbol id="i-align-right" viewBox="0 0 24 24"><path d="M20 4v16"/><rect x="5" y="7" width="11" height="4" rx="1"/><rect x="9" y="13" width="7" height="4" rx="1"/></symbol>
+  <symbol id="i-distribute-x" viewBox="0 0 24 24"><rect x="4" y="6" width="4" height="12" rx="1"/><rect x="10" y="6" width="4" height="12" rx="1"/><rect x="16" y="6" width="4" height="12" rx="1"/></symbol>
+  <symbol id="i-distribute-y" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="4" rx="1"/><rect x="6" y="10" width="12" height="4" rx="1"/><rect x="6" y="16" width="12" height="4" rx="1"/></symbol>
 
   <!-- Original crescent-moon mascot, drawn for this prototype -->
   <defs>
@@ -1158,6 +1166,15 @@
                   <span class="row-value">Edit</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
+                <button class="row" data-nav="history">
+                  <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Session history</span>
+                    <span class="row-sub">Per-game session trends from the daemon</span>
+                  </span>
+                  <span class="row-value" id="historySummaryValue">—</span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
                 <button class="row" data-choice="displayColor">
                   <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
                   <span class="row-main">
@@ -1302,6 +1319,22 @@
                   <span class="row-icon"><svg class="i"><use href="#i-cloud"/></svg></span>
                   <span class="row-main"><span class="row-title">Back up profiles</span></span>
                   <span class="row-tail">Export</span>
+                </button>
+                <button class="row" data-action="backup-export-json">
+                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Export backup JSON</span>
+                    <span class="row-sub">Preferences, overrides, presets and banner layout</span>
+                  </span>
+                  <span class="row-tail">Export</span>
+                </button>
+                <button class="row" data-action="backup-import-json">
+                  <span class="row-icon"><svg class="i"><use href="#i-upload"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Import backup JSON</span>
+                    <span class="row-sub">Restore a Stellarium JSON backup file</span>
+                  </span>
+                  <span class="row-tail">Import</span>
                 </button>
                 <button class="row" data-action="clear-cache">
                   <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
@@ -2810,10 +2843,22 @@
                     </div>
                     <div class="banner-custom-layer" data-banner-custom-layer></div>
                   </div>
+                  <div class="studio-safe-area" aria-hidden="true">
+                    <span class="safe-inset"></span>
+                    <span class="safe-cutout"></span>
+                    <span class="safe-gesture"></span>
+                  </div>
                   <div class="studio-guide studio-guide-x" data-guide-x aria-hidden="true"></div>
                   <div class="studio-guide studio-guide-y" data-guide-y aria-hidden="true"></div>
                 </div>
                 <p class="studio-hint" id="bannerStudioHint"><svg class="i"><use href="#i-info"/></svg> Drag any element to place it freely. It snaps to the center and other elements; arrow keys nudge, Shift moves faster.</p>
+                <div class="banner-edit-bar">
+                  <div class="banner-edit-actions" role="group" aria-label="Banner edit history">
+                    <button class="banner-history-btn" id="bannerUndoBtn" type="button" data-action="banner-undo" aria-label="Undo banner edit" title="Undo (Ctrl+Z)" disabled><svg class="i"><use href="#i-undo"/></svg><span>Undo</span></button>
+                    <button class="banner-history-btn" id="bannerRedoBtn" type="button" data-action="banner-redo" aria-label="Redo banner edit" title="Redo (Ctrl+Shift+Z)" disabled><svg class="i"><use href="#i-redo"/></svg><span>Redo</span></button>
+                  </div>
+                  <span class="banner-edit-hint">Ctrl+Z · Ctrl+Shift+Z</span>
+                </div>
               </section>
 
               <section class="control-section">
@@ -2917,6 +2962,28 @@
                   <button class="banner-preset-btn" type="button" data-banner-layout-preset="bottom">Bottom</button>
                 </div>
                 <p class="control-note">Presets reposition, show and restack the built-in banner elements. Custom labels stay on the banner.</p>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Align &amp; distribute</h2><span>Visible elements</span></div>
+                <div class="banner-align-grid" role="group" aria-label="Align visible banner elements">
+                  <button class="banner-align-btn" type="button" data-banner-align="left" aria-label="Align left" title="Align left"><svg class="i"><use href="#i-align-left"/></svg><span>Left</span></button>
+                  <button class="banner-align-btn" type="button" data-banner-align="center" aria-label="Align center" title="Align center"><svg class="i"><use href="#i-align-center"/></svg><span>Center</span></button>
+                  <button class="banner-align-btn" type="button" data-banner-align="right" aria-label="Align right" title="Align right"><svg class="i"><use href="#i-align-right"/></svg><span>Right</span></button>
+                  <button class="banner-align-btn" type="button" data-banner-align="distribute-h" aria-label="Distribute horizontally" title="Distribute horizontally"><svg class="i"><use href="#i-distribute-x"/></svg><span>Spread H</span></button>
+                  <button class="banner-align-btn" type="button" data-banner-align="distribute-v" aria-label="Distribute vertically" title="Distribute vertically"><svg class="i"><use href="#i-distribute-y"/></svg><span>Spread V</span></button>
+                </div>
+                <div class="group studio-safe-group">
+                  <div class="row">
+                    <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Safe area preview</span>
+                      <span class="row-sub">Overlay the display cutout and gesture bar</span>
+                    </span>
+                    <button class="switch" data-banner-safe-area role="switch" aria-checked="false" aria-label="Toggle safe area preview"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
+                  </div>
+                </div>
+                <p class="control-note">Align and distribute move every visible element, including custom labels. Safe area is a preview overlay only; it never changes the saved layout.</p>
               </section>
 
               <section class="control-section">
@@ -3172,6 +3239,35 @@
             </div>
           </section>
 
+          <!-- ============================== SESSION HISTORY ============================== -->
+          <section class="screen is-detail" id="screen-history" data-screen="history" aria-label="Session history">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Settings"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <div class="eyebrow">Game sessions</div>
+                <h1>Session history</h1>
+              </div>
+              <div class="detail-actions">
+                <span class="chip chip-dim" id="historyCount">0 sessions</span>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Read from the AZenith daemon's <code>session_history.json</code>. Missing readings are marked incomplete instead of being filled in.</span>
+              </div>
+
+              <div id="historySummary" aria-live="polite"></div>
+
+              <div class="section-head"><h2>Trends by game</h2><span class="section-note" id="historyTrendCount"></span></div>
+              <div class="history-trends" id="historyTrends"></div>
+
+              <div class="section-head"><h2>Recent sessions</h2><span class="section-note" id="historyRecentCount"></span></div>
+              <div class="history-list" id="historyList"></div>
+            </div>
+          </section>
+
           <!-- ============================== BOTTOM TABS ============================== -->
           <nav class="tabbar" id="tabbar" aria-label="Primary navigation">
             <button class="tab-item is-active" data-tab="home" aria-current="page">
@@ -3381,6 +3477,7 @@
 
           <input type="file" id="bannerFileInput" accept="image/*" hidden aria-label="Select banner image">
           <input type="file" id="bannerFontInput" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden aria-label="Add a custom banner font">
+          <input type="file" id="backupFileInput" accept="application/json,.json" hidden aria-label="Import Stellarium backup JSON">
 
           <div class="toast" id="toast" role="status" aria-live="polite">
             <svg class="i"><use href="#i-check" id="toastIcon"/></svg>

@@ -435,6 +435,7 @@ impl App {
         );
         dom::set_text("#moreNameValue", &self.more.display_name);
         dom::set_text("#cacheValue", &self.cache);
+        self.render_session_history();
     }
 
     pub fn render_governor(&self) {
