@@ -1924,7 +1924,7 @@ public final class RootBridge {
      * unreadable history is reported as an empty array so the WebView never
      * shows a fabricated summary.
      */
-    private static JSONArray sessionHistory(boolean hasRoot) {
+    private JSONArray sessionHistory(boolean hasRoot) {
         if (!hasRoot) {
             return new JSONArray();
         }
