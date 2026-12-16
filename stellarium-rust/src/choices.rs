@@ -1,7 +1,27 @@
+use wasm_bindgen::JsCast;
+use web_sys::HtmlButtonElement;
+
 use crate::data;
 use crate::dom;
 use crate::host;
-use crate::state::App;
+use crate::modals::ModalOptions;
+use crate::state::{App, HostStatus, ModalAction, Parity, Tweaks};
+
+/// The twelve per-app override keys shown in App settings.
+pub const OVERRIDE_KEYS: [&str; 12] = [
+    "performanceLite",
+    "preload",
+    "priority",
+    "dnd",
+    "refresh",
+    "renderer",
+    "gpuCap",
+    "fpsgo",
+    "bypass",
+    "launchBoost",
+    "boostDuration",
+    "memBoost",
+];
 
 #[derive(Clone, Debug)]
 pub struct ChoiceOption {
@@ -122,6 +142,78 @@ fn override_key(choice: &str) -> Option<&'static str> {
         "app_memBoost" => Some("memBoost"),
         _ => None,
     }
+}
+
+/// Human-readable value of the global setting an app row inherits when its
+/// override is left on Default. Kept free of DOM state so it can be unit-tested.
+pub fn override_hint_text(
+    parity: &Parity,
+    host: &HostStatus,
+    tweaks: &Tweaks,
+    key: &str,
+) -> String {
+    let toggle = |name: &str, fallback: bool| -> &'static str {
+        if parity.toggles.get(name).copied().unwrap_or(fallback) {
+            "On"
+        } else {
+            "Off"
+        }
+    };
+    let value = match key {
+        "performanceLite" => toggle("performanceLite", false).to_string(),
+        "preload" => toggle("gamePreloading", true).to_string(),
+        "priority" => toggle("appPriorityControl", true).to_string(),
+        "dnd" => toggle("dndGaming", false).to_string(),
+        "refresh" => {
+            let hz = if host.refresh > 0 {
+                host.refresh
+            } else {
+                tweaks
+                    .refresh
+                    .trim()
+                    .trim_end_matches(" Hz")
+                    .parse::<u32>()
+                    .unwrap_or(0)
+            };
+            if hz > 0 {
+                format!("{hz} Hz")
+            } else {
+                "Auto".to_string()
+            }
+        }
+        "renderer" => {
+            if parity.render_engine == "Default" {
+                "System default".to_string()
+            } else {
+                parity.render_engine.clone()
+            }
+        }
+        "gpuCap" => {
+            if parity.gpu_power_cap.eq_ignore_ascii_case("disabled")
+                || parity.gpu_power_cap.is_empty()
+            {
+                "Disabled".to_string()
+            } else {
+                parity.gpu_power_cap.clone()
+            }
+        }
+        "fpsgo" => toggle("fpsgoEnabled", true).to_string(),
+        "bypass" => toggle("bypassEnabled", true).to_string(),
+        "launchBoost" => toggle("gameLaunchBoost", true).to_string(),
+        "boostDuration" => format!("{}s", parity.boost_duration.round() as i64),
+        "memBoost" => toggle("launchMemoryBoost", true).to_string(),
+        _ => return String::new(),
+    };
+    format!("Global: {value}")
+}
+
+/// "N overrides · M inherit" summary shared by the App settings card and tests.
+pub fn override_summary_label(overridden: usize, total: usize) -> String {
+    let inherit = total.saturating_sub(overridden);
+    format!(
+        "{overridden} override{} · {inherit} inherit",
+        if overridden == 1 { "" } else { "s" }
+    )
 }
 
 fn governor_key(choice: &str) -> Option<(&'static str, &'static str)> {
@@ -634,6 +726,142 @@ impl App {
         }
     }
 
+    /// Human-readable value of the global setting an app row inherits when
+    /// its override is left on Default.
+    pub fn override_global_hint(&self, key: &str) -> String {
+        override_hint_text(&self.parity, &self.host, &self.tweaks, key)
+    }
+
+    /// Counts active overrides on the app currently open in App settings
+    /// against the twelve known override rows.
+    pub fn current_app_overrides(&self) -> (usize, usize) {
+        let total = OVERRIDE_KEYS.len();
+        let overridden = self
+            .current_app()
+            .map(|app| {
+                OVERRIDE_KEYS
+                    .iter()
+                    .filter(|key| {
+                        app.overrides
+                            .get(**key)
+                            .is_some_and(|value| !value.is_empty() && value != "Default")
+                    })
+                    .count()
+            })
+            .unwrap_or(0);
+        (overridden, total.saturating_sub(overridden))
+    }
+
+    pub fn override_summary_text(&self) -> String {
+        let (overridden, inherit) = self.current_app_overrides();
+        override_summary_label(overridden, overridden + inherit)
+    }
+
+    /// Updates the override summary, per-row inherited hints and highlight
+    /// state from the current app and global settings.
+    pub fn render_override_state(&self) {
+        let (overridden, inherit) = self.current_app_overrides();
+        dom::set_text(
+            "#overrideCounts",
+            &override_summary_label(overridden, overridden + inherit),
+        );
+        if let Some(button) = dom::by_id("resetOverridesBtn") {
+            if let Some(button) = button.dyn_ref::<HtmlButtonElement>() {
+                button.set_disabled(overridden == 0);
+            }
+            dom::set_attr_el(
+                &button,
+                "aria-disabled",
+                if overridden == 0 { "true" } else { "false" },
+            );
+        }
+        for row in dom::qsa("[data-choice]") {
+            let choice = dom::get_attr_el(&row, "data-choice").unwrap_or_default();
+            let Some(key) = override_key(&choice) else {
+                continue;
+            };
+            let active = self
+                .current_app()
+                .and_then(|app| app.overrides.get(key))
+                .is_some_and(|value| !value.is_empty() && value != "Default");
+            dom::toggle_class(&row, "is-overridden", active);
+            if let Some(hint) = dom::qs_within(&row, "[data-global-hint]") {
+                let text = self.override_global_hint(key);
+                if !text.is_empty() {
+                    dom::set_text_el(&hint, &text);
+                }
+            }
+        }
+    }
+
+    pub fn confirm_reset_overrides(&mut self) {
+        let (overridden, _) = self.current_app_overrides();
+        if overridden == 0 {
+            self.toast("No overrides to reset", "rotate");
+            return;
+        }
+        let name = self
+            .current_app()
+            .map(|app| app.name.clone())
+            .unwrap_or_else(|| "this app".into());
+        let mut options = ModalOptions::new("Reset app overrides?");
+        options.body = format!(
+            "All {overridden} override{} for {name} return to Default and inherit the global settings again.",
+            if overridden == 1 { "" } else { "s" }
+        );
+        options.icon = "i-rotate".into();
+        options.tone = "danger".into();
+        options.confirm_label = "Reset overrides".into();
+        options.action = Some(ModalAction::ResetOverrides);
+        self.open_modal(options);
+    }
+
+    pub fn reset_current_app_overrides(&mut self) {
+        let Some(app) = self.current_app() else {
+            return;
+        };
+        let pkg = app.pkg.clone();
+        let service = app.service;
+        let keys: Vec<&'static str> = OVERRIDE_KEYS
+            .iter()
+            .copied()
+            .filter(|key| {
+                app.overrides
+                    .get(*key)
+                    .is_some_and(|value| !value.is_empty() && value != "Default")
+            })
+            .collect();
+        if keys.is_empty() {
+            self.toast("No overrides to reset", "rotate");
+            return;
+        }
+        if let Some(app) = self.current_app_mut() {
+            for key in &keys {
+                app.overrides.remove(*key);
+            }
+        }
+        if self.host.connected && service {
+            for key in &keys {
+                if let Some((config_key, config_value)) =
+                    host::app_override_to_config(key, "Default")
+                {
+                    host::set_app_config(&pkg, config_key, &config_value);
+                }
+            }
+        }
+        self.render_parity_summaries();
+        self.render_apps();
+        self.sync_switches();
+        self.toast(
+            &format!(
+                "{} override{} reset · inheriting global",
+                keys.len(),
+                if keys.len() == 1 { "" } else { "s" }
+            ),
+            "rotate",
+        );
+    }
+
     pub fn open_choice(&mut self, key: &str) {
         let Some(spec) = self.choice_spec(key) else {
             return;
@@ -721,6 +949,7 @@ impl App {
                 }
             }
             self.sync_app_boost_lock();
+            self.render_override_state();
             return;
         }
         if let Some((governor_key, kind)) = governor_key(key) {
@@ -875,5 +1104,99 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn override_keys_cover_every_choice_row_once() {
+        assert_eq!(OVERRIDE_KEYS.len(), 12);
+        let mut seen = std::collections::HashSet::new();
+        for key in OVERRIDE_KEYS {
+            assert!(seen.insert(key), "duplicate override key {key}");
+            let choice = format!("app_{key}");
+            assert_eq!(override_key(&choice), Some(key), "choice {choice}");
+        }
+        assert_eq!(override_key("app_unknown"), None);
+        assert_eq!(override_key("refresh"), None);
+    }
+
+    #[test]
+    fn override_hints_follow_global_settings() {
+        let parity = Parity::default();
+        let mut host = HostStatus::default();
+        let mut tweaks = Tweaks::default();
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "performanceLite"),
+            "Global: Off"
+        );
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "preload"), "Global: On");
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "priority"), "Global: On");
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "dnd"), "Global: Off");
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "refresh"), "Global: Auto");
+        tweaks.refresh = "120 Hz".into();
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "refresh"),
+            "Global: 120 Hz"
+        );
+        host.refresh = 90;
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "refresh"),
+            "Global: 90 Hz"
+        );
+        for (key, expected) in [
+            ("renderer", "Global: System default"),
+            ("gpuCap", "Global: Disabled"),
+            ("fpsgo", "Global: On"),
+            ("bypass", "Global: On"),
+            ("launchBoost", "Global: On"),
+            ("boostDuration", "Global: 25s"),
+            ("memBoost", "Global: On"),
+        ] {
+            assert_eq!(override_hint_text(&parity, &host, &tweaks, key), expected, "{key}");
+        }
+        let mut parity = Parity::default();
+        parity.render_engine = "Vulkan".into();
+        parity.gpu_power_cap = "1750 MHz".into();
+        parity.boost_duration = 12.6;
+        parity.toggles.insert("dndGaming".into(), true);
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "renderer"),
+            "Global: Vulkan"
+        );
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "gpuCap"),
+            "Global: 1750 MHz"
+        );
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "boostDuration"),
+            "Global: 13s"
+        );
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "dnd"), "Global: On");
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "missing"), "");
+    }
+
+    #[test]
+    fn override_summary_and_profile_count_ignore_default_values() {
+        assert_eq!(override_summary_label(0, 12), "0 overrides · 12 inherit");
+        assert_eq!(override_summary_label(1, 12), "1 override · 11 inherit");
+        assert_eq!(override_summary_label(3, 12), "3 overrides · 9 inherit");
+        assert_eq!(override_summary_label(20, 12), "20 overrides · 0 inherit");
+
+        let mut apps = data::seed_apps();
+        let app = &mut apps[0];
+        let base = app.override_count();
+        app.overrides.insert("dnd".into(), "Default".into());
+        app.overrides.insert("refresh".into(), String::new());
+        app.overrides.insert("preload".into(), "Off".into());
+        app.overrides.insert("renderer".into(), "Vulkan".into());
+        assert_eq!(app.override_count(), base + 2);
+        assert!(app.has_active_overrides());
+        app.overrides.clear();
+        assert_eq!(app.override_count(), 0);
+        assert!(!app.has_active_overrides());
     }
 }

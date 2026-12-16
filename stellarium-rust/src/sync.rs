@@ -31,6 +31,8 @@ impl App {
             self.appearance.banner_photo = photo;
             self.banner_photo_unsaved = false;
         }
+        self.load_custom_theme_packs();
+        self.load_banner_layout();
         if let Some(prefs) = host::local_prefs() {
             self.apply_prefs(Some(&prefs));
         }
@@ -305,6 +307,7 @@ impl App {
             self.host.fps = 0.0;
             self.host.fpsgo_node = -1;
             self.host.pid.clear();
+            self.host.sessions.clear();
             // A root-denied read invalidates the last-known dashboard: drop
             // the persisted cache and the cached sparkline window so a later
             // grant never mixes stale cached samples with fresh live ones.
@@ -369,6 +372,11 @@ impl App {
                 }
             }
         }
+
+        // Completed game sessions only come from live payloads that carry the
+        // daemon's history. The first live read seeds the baseline so old
+        // history never pops up as if it had just finished.
+        self.observe_sessions(snapshot.get("sessions"));
 
         let profile = self.host.profile;
         self.tweaks.thermal = match profile {
@@ -1656,6 +1664,10 @@ impl App {
             return;
         }
         dom::set_hidden_el(&gate, false);
+        dom::set_html(
+            "#hostGateMascot",
+            &dom::mascot_svg("offline", "host-gate-mascot"),
+        );
         if !self.host.connected {
             dom::set_text("#hostGateTitle", "Root access required");
             dom::set_text(

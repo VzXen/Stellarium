@@ -142,47 +142,96 @@ pub const DEVICE_GPU_OPP: [&str; 12] = [
 
 pub fn default_banner_layout() -> HashMap<String, BannerConf> {
     let mut map = HashMap::new();
-    map.insert(
-        "kernel".into(),
-        BannerConf {
-            x: 17.4,
-            y: 12.8,
-            on: true,
-        },
-    );
-    map.insert(
-        "alive".into(),
-        BannerConf {
-            x: 82.8,
-            y: 12.8,
-            on: true,
-        },
-    );
-    map.insert(
-        "word".into(),
-        BannerConf {
-            x: 24.9,
-            y: 67.8,
-            on: true,
-        },
-    );
-    map.insert(
-        "beta".into(),
-        BannerConf {
-            x: 52.2,
-            y: 72.5,
-            on: true,
-        },
-    );
-    map.insert(
-        "status".into(),
-        BannerConf {
-            x: 22.8,
-            y: 86.9,
-            on: true,
-        },
-    );
+    let entries: [(&str, f64, f64, f64, i32); 5] = [
+        ("kernel", 17.4, 12.8, 1.0, 2),
+        ("alive", 82.8, 12.8, 1.0, 2),
+        ("word", 24.9, 67.8, 1.0, 3),
+        ("beta", 52.2, 72.5, 1.0, 3),
+        ("status", 22.8, 86.9, 1.0, 2),
+    ];
+    for (key, x, y, opacity, z) in entries {
+        map.insert(
+            key.into(),
+            BannerConf {
+                x,
+                y,
+                on: true,
+                opacity,
+                z,
+            },
+        );
+    }
     map
+}
+
+/// Built-in banner layout presets shown in Banner Studio.
+pub const BANNER_PRESETS: [(&str, &str); 6] = [
+    ("default", "Default"),
+    ("balanced", "Balanced"),
+    ("minimal", "Minimal"),
+    ("left", "Left"),
+    ("center", "Center"),
+    ("bottom", "Bottom"),
+];
+
+/// Positions, visibility, opacity (1.0) and layer order for a named layout
+/// preset. Unknown keys return `None`.
+pub fn banner_preset(key: &str) -> Option<HashMap<String, BannerConf>> {
+    if key == "default" {
+        return Some(default_banner_layout());
+    }
+    let rows: [(&str, f64, f64, bool, i32); 5] = match key {
+        "balanced" => [
+            ("kernel", 20.0, 13.0, true, 2),
+            ("alive", 80.0, 13.0, true, 2),
+            ("word", 30.0, 63.0, true, 3),
+            ("beta", 57.5, 67.5, true, 3),
+            ("status", 27.0, 85.0, true, 2),
+        ],
+        "minimal" => [
+            ("kernel", 17.4, 12.8, false, 2),
+            ("alive", 82.8, 12.8, false, 2),
+            ("word", 50.0, 74.0, true, 3),
+            ("beta", 52.2, 72.5, false, 3),
+            ("status", 22.8, 86.9, false, 2),
+        ],
+        "left" => [
+            ("kernel", 17.4, 12.8, true, 2),
+            ("alive", 22.0, 25.0, true, 2),
+            ("word", 25.0, 65.0, true, 3),
+            ("beta", 52.0, 69.5, true, 3),
+            ("status", 22.8, 86.9, true, 2),
+        ],
+        "center" => [
+            ("kernel", 34.0, 11.0, true, 2),
+            ("alive", 66.0, 11.0, true, 2),
+            ("word", 50.0, 55.0, true, 3),
+            ("beta", 50.0, 67.0, true, 3),
+            ("status", 50.0, 86.0, true, 2),
+        ],
+        "bottom" => [
+            ("kernel", 20.0, 59.0, true, 2),
+            ("alive", 80.0, 59.0, true, 2),
+            ("word", 27.0, 79.0, true, 3),
+            ("beta", 55.0, 83.5, true, 3),
+            ("status", 25.0, 93.5, true, 2),
+        ],
+        _ => return None,
+    };
+    let mut map = HashMap::new();
+    for (key, x, y, on, z) in rows {
+        map.insert(
+            key.into(),
+            BannerConf {
+                x,
+                y,
+                on,
+                opacity: 1.0,
+                z,
+            },
+        );
+    }
+    Some(map)
 }
 
 pub fn banner_label(key: &str) -> &'static str {

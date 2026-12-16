@@ -30,10 +30,11 @@ impl App {
             .iter()
             .filter(|app| {
                 let matches_filter = self.filter == "all" || app.category == self.filter;
+                let matches_override = !self.only_overridden || app.has_active_overrides();
                 let matches_search = term.is_empty()
                     || app.name.to_lowercase().contains(&term)
                     || app.pkg.to_lowercase().contains(&term);
-                matches_filter && matches_search
+                matches_filter && matches_override && matches_search
             })
             .collect();
 
@@ -65,7 +66,7 @@ impl App {
             <span class="pkg">com.stellarium.gamespace</span>
             <span class="row-chips"><span class="chip chip-accent">Shortcut</span><span class="chip chip-dim">Overlay</span></span>
           </span>
-          <svg class="chev" style="color:var(--accent-text)"><use href="#i-external"></use></svg>
+          <svg class="chev chev-accent"><use href="#i-external"></use></svg>
         </button>"##
         } else {
             ""
@@ -122,6 +123,29 @@ impl App {
 
         dom::set_html("#appList", &format!("{egg_row}{game_space_row}{rows}"));
         dom::set_hidden("#appEmpty", !visible.is_empty() || egg_term);
+        if visible.is_empty() && !egg_term {
+            let (mood, message) = if self.apps.is_empty() {
+                ("sleepy", "No app profiles yet. Connect the Android shell to load apps.")
+            } else if self.only_overridden {
+                if term.is_empty() {
+                    ("curious", "No apps have overrides yet.")
+                } else {
+                    ("curious", "No overridden apps match that search.")
+                }
+            } else if term.is_empty() {
+                ("curious", "No apps match this filter.")
+            } else {
+                ("curious", "No apps match that search.")
+            };
+            dom::set_html(
+                "#appEmpty",
+                &format!(
+                    "{}<span>{}</span>",
+                    dom::mascot_svg(mood, "empty-mascot"),
+                    message
+                ),
+            );
+        }
 
         let shortcut_count = if self
             .parity
@@ -162,6 +186,20 @@ impl App {
             let active = dom::get_attr_el(&chip, "data-filter").as_deref() == Some(&self.filter);
             dom::toggle_class(&chip, "is-active", active);
         }
+        for chip in dom::qsa("[data-filter-overridden]") {
+            dom::toggle_class(&chip, "is-active", self.only_overridden);
+            dom::set_attr_el(
+                &chip,
+                "aria-pressed",
+                if self.only_overridden { "true" } else { "false" },
+            );
+        }
+        let overridden_apps = self
+            .apps
+            .iter()
+            .filter(|app| app.has_active_overrides())
+            .count();
+        dom::set_text("#overriddenCount", &overridden_apps.to_string());
         for counter in dom::qsa("[data-count-for]") {
             let key = dom::get_attr_el(&counter, "data-count-for").unwrap_or_default();
             let count = if key == "all" {
@@ -670,6 +708,7 @@ impl App {
             let key = dom::get_attr_el(&target, "data-override-value").unwrap_or_default();
             dom::set_text_el(&target, &self.app_override(&key));
         }
+        self.render_override_state();
         self.sync_app_boost_lock();
     }
 
@@ -740,7 +779,7 @@ impl App {
                     app.fps
                 ));
             }
-            let tuned = app.overrides.len();
+            let tuned = app.override_count();
             chips.push_str(&format!(
                 r##"<span class="gs-mini-chip"><svg class="i xs"><use href="#i-sliders"/></svg><b>{}</b></span>"##,
                 if tuned == 0 {
@@ -789,18 +828,19 @@ impl App {
                 chips,
             ));
         }
-        dom::set_html(
-            "#gsRecent",
-            if games.is_empty() {
+        let recent_html = if games.is_empty() {
+            format!(
                 r##"<div class="gs-recent-empty">
-  <svg class="i"><use href="#i-gamepad"/></svg>
-  <strong>No games configured yet</strong>
-  <span>Add a game profile in Apps, then it appears here.</span>
-</div>"##
-            } else {
-                recent.as_str()
-            },
-        );
+  {}
+  <strong>No game profiles yet</strong>
+  <span>Game profiles from Apps appear here — recent games are ranked by when you last opened their profile, not by launch history.</span>
+</div>"##,
+                dom::mascot_svg("sleepy", "empty-mascot")
+            )
+        } else {
+            recent
+        };
+        dom::set_html("#gsRecent", &recent_html);
 
         dom::set_text("#gsLibraryGames", &games.len().to_string());
         dom::set_text("#gsLibraryApps", &self.apps.len().to_string());
@@ -1429,6 +1469,7 @@ impl App {
             &format!("{} · {}", data::theme_label(&look.theme), palette.name),
         );
         self.apply_banner_look();
+        self.render_theme_packs();
         self.sync_switches();
     }
 

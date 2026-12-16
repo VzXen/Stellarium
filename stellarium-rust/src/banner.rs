@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use gloo_timers::callback::Timeout;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsCast;
@@ -5,8 +7,67 @@ use web_sys::{Element, File, FileReader, HtmlInputElement, KeyboardEvent, Pointe
 
 use crate::data;
 use crate::dom;
+use crate::host;
 use crate::state::{App, BannerConf, CustomText, TextStyle};
 use crate::{with_app_mut};
+
+/// Smallest opacity the Banner Studio slider can reach.
+pub const BANNER_MIN_OPACITY: f64 = 0.15;
+/// Highest z-order value the studio accepts.
+pub const BANNER_MAX_Z: i32 = 9;
+
+/// Coerces one stored element layout entry into the ranges the Banner
+/// Studio sliders and drag code accept.
+pub fn sanitize_banner_conf(conf: &BannerConf) -> BannerConf {
+    let x = if conf.x.is_finite() { conf.x.clamp(0.0, 100.0) } else { 50.0 };
+    let y = if conf.y.is_finite() { conf.y.clamp(0.0, 100.0) } else { 50.0 };
+    let opacity = if conf.opacity.is_finite() {
+        conf.opacity.clamp(BANNER_MIN_OPACITY, 1.0)
+    } else {
+        1.0
+    };
+    let z = conf.z.clamp(0, BANNER_MAX_Z);
+    BannerConf {
+        x,
+        y,
+        on: conf.on,
+        opacity,
+        z,
+    }
+}
+
+/// Starts from the default layout and overlays sanitized stored values so a
+/// missing element can never disappear because of a partial or corrupt save.
+pub fn sanitize_banner_layout(raw: &HashMap<String, BannerConf>) -> HashMap<String, BannerConf> {
+    let mut layout = data::default_banner_layout();
+    for (key, conf) in layout.iter_mut() {
+        if let Some(stored) = raw.get(key) {
+            *conf = sanitize_banner_conf(stored);
+        }
+    }
+    // Custom labels ("label-N") keep opacity and stacking in the same map;
+    // unknown keys and absurd counts are dropped before they reach the DOM.
+    let mut extras: Vec<&String> = raw
+        .keys()
+        .filter(|key| key.starts_with("label-") && key.len() <= 32)
+        .collect();
+    extras.sort();
+    for key in extras.into_iter().take(64) {
+        if let Some(stored) = raw.get(key) {
+            layout.insert(key.clone(), sanitize_banner_conf(stored));
+        }
+    }
+    layout
+}
+
+pub fn encode_banner_layout(layout: &HashMap<String, BannerConf>) -> Option<String> {
+    serde_json::to_string(&sanitize_banner_layout(layout)).ok()
+}
+
+pub fn decode_banner_layout(raw: &str) -> Option<HashMap<String, BannerConf>> {
+    let parsed: HashMap<String, BannerConf> = serde_json::from_str(raw).ok()?;
+    Some(sanitize_banner_layout(&parsed))
+}
 
 const BANNER_LABEL_SLOTS: [(f64, f64); 7] = [
     (50.0, 45.0),
@@ -327,6 +388,12 @@ impl App {
         dom::set_input_value_if_unfocused("#bannerTextSize", &style.size.to_string());
         dom::set_text("#bannerTextSizeVal", &format!("{}%", style.size));
         dom::paint_range_sel("#bannerTextSize");
+        let conf = self.banner_conf_for(&key).unwrap_or_default();
+        let opacity_pct = (conf.opacity * 100.0).round();
+        dom::set_input_value_if_unfocused("#bannerOpacity", &format!("{opacity_pct:.0}"));
+        dom::set_text("#bannerOpacityVal", &format!("{opacity_pct:.0}%"));
+        dom::paint_range_sel("#bannerOpacity");
+        dom::set_text("#bannerZVal", &format!("z {}", conf.z));
         let count = self.appearance.banner_fonts.len();
         let font_count = if count > 0 {
             format!("{count} custom")
@@ -394,6 +461,14 @@ impl App {
                 let _ = el.set_attribute("data-banner-custom", &item.id);
                 dom::set_style(&el, "--bx", &item.x.to_string());
                 dom::set_style(&el, "--by", &item.y.to_string());
+                let conf = self
+                    .appearance
+                    .banner_layout
+                    .get(&item.id)
+                    .map(sanitize_banner_conf)
+                    .unwrap_or_default();
+                dom::set_style(&el, "--bo", &format!("{:.2}", conf.opacity));
+                dom::set_style(&el, "--bz", &conf.z.to_string());
                 if studio {
                     let _ = el.set_attribute("tabindex", "0");
                     let _ = el.set_attribute("role", "button");
@@ -531,6 +606,9 @@ impl App {
         };
         self.appearance.banner_custom_texts.remove(index);
         self.appearance.banner_text_styles.remove(id);
+        if self.appearance.banner_layout.remove(id).is_some() {
+            let _ = self.persist_banner_layout();
+        }
         self.render_banner_custom_texts();
         self.render_banner_custom_list();
         self.render_banner_type_options(if was_selected { Some("word") } else { None });
@@ -562,12 +640,144 @@ impl App {
             let Some(conf) = conf else {
                 continue;
             };
+            let conf = sanitize_banner_conf(&conf);
             dom::set_style(&el, "--bx", &conf.x.to_string());
             dom::set_style(&el, "--by", &conf.y.to_string());
+            dom::set_style(&el, "--bo", &format!("{:.2}", conf.opacity));
+            dom::set_style(&el, "--bz", &conf.z.to_string());
             dom::toggle_class(&el, "is-hidden", !conf.on);
         }
+        self.render_banner_custom_texts();
         self.apply_banner_text_styles();
         self.sync_banner_controls();
+    }
+
+    pub fn load_banner_layout(&mut self) {
+        let Some(raw) = host::load_banner_layout_raw() else {
+            return;
+        };
+        if let Some(layout) = decode_banner_layout(&raw) {
+            self.appearance.banner_layout = layout;
+        }
+    }
+
+    /// Persists the element positions, visibility, opacity and z-order as a
+    /// small JSON map. Returns false when local storage rejects the write.
+    pub fn persist_banner_layout(&self) -> bool {
+        let Some(raw) = encode_banner_layout(&self.appearance.banner_layout) else {
+            return false;
+        };
+        host::save_banner_layout_raw(&raw)
+    }
+
+    /// Layout entry for a built-in or custom banner element. Custom labels
+    /// without an explicit entry fall back to neutral opacity and stacking.
+    fn banner_conf_for(&self, key: &str) -> Option<BannerConf> {
+        if let Some(conf) = self.appearance.banner_layout.get(key) {
+            return Some(sanitize_banner_conf(conf));
+        }
+        self.appearance
+            .banner_custom_texts
+            .iter()
+            .find(|item| item.id == key)
+            .map(|item| BannerConf {
+                x: item.x,
+                y: item.y,
+                on: true,
+                ..Default::default()
+            })
+    }
+
+    pub fn set_banner_opacity(&mut self, key: &str, opacity: f64) {
+        if key.is_empty() {
+            return;
+        }
+        let opacity = if opacity.is_finite() {
+            opacity.clamp(BANNER_MIN_OPACITY, 1.0)
+        } else {
+            1.0
+        };
+        let Some(mut conf) = self.banner_conf_for(key) else {
+            return;
+        };
+        conf.opacity = opacity;
+        conf = sanitize_banner_conf(&conf);
+        self.appearance.banner_layout.insert(key.to_string(), conf);
+        let saved = self.persist_banner_layout();
+        self.apply_banner_look();
+        if !saved {
+            self.toast("Opacity changed — banner layout not saved on this device", "alert");
+        }
+    }
+
+    pub fn adjust_banner_z(&mut self, key: &str, to_front: bool) {
+        if key.is_empty() {
+            return;
+        }
+        if !self.appearance.banner_layout.contains_key(key) {
+            let Some(conf) = self.banner_conf_for(key) else {
+                return;
+            };
+            self.appearance.banner_layout.insert(key.to_string(), conf);
+        }
+        let mut keys: Vec<String> = self
+            .appearance
+            .banner_layout
+            .iter()
+            .filter(|(_, conf)| conf.on)
+            .map(|(key, _)| key.clone())
+            .collect();
+        keys.sort_by(|a, b| {
+            let za = self.appearance.banner_layout.get(a).map(|c| c.z).unwrap_or(0);
+            let zb = self.appearance.banner_layout.get(b).map(|c| c.z).unwrap_or(0);
+            za.cmp(&zb).then_with(|| a.cmp(b))
+        });
+        keys.retain(|item| item != key);
+        if to_front {
+            keys.push(key.to_string());
+        } else {
+            keys.insert(0, key.to_string());
+        }
+        let total = keys.len().max(1) as i32;
+        for (index, item) in keys.iter().enumerate() {
+            if let Some(conf) = self.appearance.banner_layout.get_mut(item) {
+                // Spread visible elements across 1..=9 so front/back always
+                // change the stacking order even near the cap.
+                let step = if total <= 1 {
+                    1
+                } else {
+                    (index as i32 * BANNER_MAX_Z) / (total - 1)
+                };
+                conf.z = step.clamp(0, BANNER_MAX_Z);
+            }
+        }
+        let saved = self.persist_banner_layout();
+        self.apply_banner_look();
+        if !saved {
+            self.toast("Stack order changed — banner layout not saved on this device", "alert");
+        }
+    }
+
+    pub fn apply_banner_preset(&mut self, preset_key: &str) {
+        let Some(layout) = data::banner_preset(preset_key) else {
+            return;
+        };
+        self.appearance.banner_layout = sanitize_banner_layout(&layout);
+        let saved = self.persist_banner_layout();
+        self.apply_banner_look();
+        let label = data::BANNER_PRESETS
+            .iter()
+            .find(|(key, _)| *key == preset_key)
+            .map(|(_, label)| *label)
+            .unwrap_or("Layout");
+        if saved {
+            self.toast(&format!("Layout preset · {label}"), "layers");
+        } else {
+            self.toast(
+                &format!("Layout preset · {label} — not saved on this device"),
+                "alert",
+            );
+        }
     }
 
     pub fn sync_banner_controls(&self) {
@@ -610,13 +820,13 @@ impl App {
     }
 
     pub fn set_banner_position(&mut self, key: &str, x: f64, y: f64) {
-        let fixed = self.appearance.banner_layout.contains_key(key);
-        if fixed {
-            if let Some(conf) = self.appearance.banner_layout.get_mut(key) {
-                conf.x = x;
-                conf.y = y;
-            }
-        } else if let Some(item) = self
+        let x = if x.is_finite() { x.clamp(0.0, 100.0) } else { 50.0 };
+        let y = if y.is_finite() { y.clamp(0.0, 100.0) } else { 50.0 };
+        // Custom labels keep their own coordinates; built-in elements live in
+        // the layout map. A custom label may also have a layout entry for its
+        // opacity and stacking, so check the custom list first.
+        let mut matched_custom = false;
+        if let Some(item) = self
             .appearance
             .banner_custom_texts
             .iter_mut()
@@ -624,6 +834,16 @@ impl App {
         {
             item.x = x;
             item.y = y;
+            matched_custom = true;
+        }
+        if matched_custom {
+            if let Some(conf) = self.appearance.banner_layout.get_mut(key) {
+                conf.x = x;
+                conf.y = y;
+            }
+        } else if let Some(conf) = self.appearance.banner_layout.get_mut(key) {
+            conf.x = x;
+            conf.y = y;
         } else {
             return;
         }
@@ -641,13 +861,23 @@ impl App {
 
     pub fn reset_banner_layout(&mut self) {
         self.appearance.banner_layout = data::default_banner_layout();
+        self.banner_drag = None;
+        self.set_banner_guides(None, None);
         for item in &mut self.appearance.banner_custom_texts {
             item.x = if item.base_x.is_finite() { item.base_x } else { 50.0 };
             item.y = if item.base_y.is_finite() { item.base_y } else { 38.0 };
         }
+        let saved = self.persist_banner_layout();
         self.apply_banner_look();
         self.render_banner_custom_texts();
-        self.toast("Banner layout reset", "rotate");
+        self.toast(
+            if saved {
+                "Banner layout reset"
+            } else {
+                "Banner layout reset — not saved on this device"
+            },
+            if saved { "rotate" } else { "alert" },
+        );
     }
 
     pub fn toggle_banner_element(&mut self, key: &str) {
@@ -656,10 +886,18 @@ impl App {
         };
         conf.on = !conf.on;
         let on = conf.on;
+        let saved = self.persist_banner_layout();
         self.apply_banner_look();
         let label = data::banner_label(key);
         self.toast(
-            &format!("{label} {}", if on { "shown" } else { "hidden" }),
+            &if saved {
+                format!("{label} {}", if on { "shown" } else { "hidden" })
+            } else {
+                format!(
+                    "{label} {} — layout not saved on this device",
+                    if on { "shown" } else { "hidden" }
+                )
+            },
             if on { "check" } else { "x" },
         );
     }
@@ -942,6 +1180,25 @@ impl App {
         true
     }
 
+    /// Shows or hides the snap guide lines in the Banner Studio frame.
+    pub fn set_banner_guides(&self, x: Option<f64>, y: Option<f64>) {
+        let Some(frame) = dom::by_id("bannerStudioPreview") else {
+            return;
+        };
+        if let Some(guide) = dom::qs_within(&frame, "[data-guide-x]") {
+            dom::toggle_class(&guide, "is-visible", x.is_some());
+            if let Some(value) = x {
+                dom::set_style(&guide, "left", &format!("{value:.2}%"));
+            }
+        }
+        if let Some(guide) = dom::qs_within(&frame, "[data-guide-y]") {
+            dom::toggle_class(&guide, "is-visible", y.is_some());
+            if let Some(value) = y {
+                dom::set_style(&guide, "top", &format!("{value:.2}%"));
+            }
+        }
+    }
+
     pub fn start_banner_drag(&mut self, event: &PointerEvent) {
         let Some(frame) = dom::by_id("bannerStudioPreview") else {
             return;
@@ -1017,10 +1274,65 @@ impl App {
             .clamp(min_x, max_x);
         let center_y = (event.client_y() as f64 - rect.top() + drag.offset_y)
             .clamp(min_y, max_y);
-        let x = (center_x / rect.width() * 100.0 * 100.0).round() / 100.0;
-        let y = (center_y / rect.height() * 100.0 * 100.0).round() / 100.0;
-        drag.moved = true;
+        let mut x = (center_x / rect.width() * 100.0 * 100.0).round() / 100.0;
+        let mut y = (center_y / rect.height() * 100.0 * 100.0).round() / 100.0;
         let key = drag.key.clone();
+        drag.moved = true;
+        // Snap to the center line and to the other visible elements' centers.
+        let threshold = 2.4_f64;
+        let mut xs: Vec<f64> = vec![50.0, 25.0, 75.0];
+        let mut ys: Vec<f64> = vec![50.0, 25.0, 75.0];
+        for (other_key, conf) in &self.appearance.banner_layout {
+            if other_key == &key || !conf.on {
+                continue;
+            }
+            if conf.x.is_finite() {
+                xs.push(conf.x);
+            }
+            if conf.y.is_finite() {
+                ys.push(conf.y);
+            }
+        }
+        for item in &self.appearance.banner_custom_texts {
+            if item.id == key {
+                continue;
+            }
+            let on = self
+                .appearance
+                .banner_layout
+                .get(&item.id)
+                .map(|conf| conf.on)
+                .unwrap_or(true);
+            if on {
+                if item.x.is_finite() {
+                    xs.push(item.x);
+                }
+                if item.y.is_finite() {
+                    ys.push(item.y);
+                }
+            }
+        }
+        let mut guide_x = None;
+        if let Some(target) = xs
+            .iter()
+            .copied()
+            .filter(|candidate| (x - candidate).abs() <= threshold)
+            .min_by(|a, b| (x - a).abs().total_cmp(&(x - b).abs()))
+        {
+            x = target;
+            guide_x = Some(target);
+        }
+        let mut guide_y = None;
+        if let Some(target) = ys
+            .iter()
+            .copied()
+            .filter(|candidate| (y - candidate).abs() <= threshold)
+            .min_by(|a, b| (y - a).abs().total_cmp(&(y - b).abs()))
+        {
+            y = target;
+            guide_y = Some(target);
+        }
+        self.set_banner_guides(guide_x, guide_y);
         self.set_banner_position(&key, x, y);
         event.prevent_default();
     }
@@ -1030,9 +1342,18 @@ impl App {
             return;
         };
         dom::remove_class(&drag.el, "is-dragging");
+        self.set_banner_guides(None, None);
         if drag.moved {
+            let saved = self.persist_banner_layout();
             let label = data::banner_label(&drag.key);
-            self.toast(&format!("{label} moved"), "sliders");
+            if saved {
+                self.toast(&format!("{label} moved"), "sliders");
+            } else {
+                self.toast(
+                    &format!("{label} moved — layout not saved on this device"),
+                    "alert",
+                );
+            }
         }
     }
 
@@ -1070,6 +1391,7 @@ impl App {
                         x: item.x,
                         y: item.y,
                         on: true,
+                        ..Default::default()
                     })
             });
         let Some(conf) = conf else {
@@ -1091,5 +1413,167 @@ impl App {
             (x * 100.0).round() / 100.0,
             (y * 100.0).round() / 100.0,
         );
+        let _ = self.persist_banner_layout();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_banner_conf_clamps_opacity_z_and_position() {
+        let clean = sanitize_banner_conf(&BannerConf {
+            x: 155.0,
+            y: -20.0,
+            on: false,
+            opacity: 0.01,
+            z: 99,
+        });
+        assert_eq!(clean.x, 100.0);
+        assert_eq!(clean.y, 0.0);
+        assert!(!clean.on);
+        assert_eq!(clean.opacity, BANNER_MIN_OPACITY);
+        assert_eq!(clean.z, BANNER_MAX_Z);
+
+        let non_finite = sanitize_banner_conf(&BannerConf {
+            x: f64::NAN,
+            y: f64::INFINITY,
+            on: true,
+            opacity: f64::NAN,
+            z: -4,
+        });
+        assert_eq!(non_finite.x, 50.0);
+        assert_eq!(non_finite.y, 50.0);
+        assert_eq!(non_finite.opacity, 1.0);
+        assert_eq!(non_finite.z, 0);
+
+        let full = sanitize_banner_conf(&BannerConf {
+            opacity: 3.0,
+            z: BANNER_MAX_Z + 3,
+            ..Default::default()
+        });
+        assert_eq!(full.opacity, 1.0);
+        assert_eq!(full.z, BANNER_MAX_Z);
+    }
+
+    #[test]
+    fn sanitize_banner_layout_merges_defaults_and_bounds_custom_labels() {
+        let mut raw = HashMap::new();
+        raw.insert(
+            "kernel".into(),
+            BannerConf {
+                x: -5.0,
+                y: 140.0,
+                on: false,
+                opacity: 0.02,
+                z: 42,
+            },
+        );
+        raw.insert(
+            "label-keep".into(),
+            BannerConf {
+                x: 30.0,
+                y: 40.0,
+                on: true,
+                opacity: 0.5,
+                z: 8,
+            },
+        );
+        raw.insert(format!("label-{}", "x".repeat(40)), BannerConf::default());
+        raw.insert("not-a-label".into(), BannerConf::default());
+
+        let layout = sanitize_banner_layout(&raw);
+        let defaults = data::default_banner_layout();
+        // All five built-in slots survive even when storage is partial.
+        for key in ["kernel", "alive", "word", "beta", "status"] {
+            assert!(layout.contains_key(key), "missing {key}");
+        }
+        let kernel = &layout["kernel"];
+        assert_eq!(kernel.x, 0.0);
+        assert_eq!(kernel.y, 100.0);
+        assert!(!kernel.on);
+        assert_eq!(kernel.opacity, BANNER_MIN_OPACITY);
+        assert_eq!(kernel.z, BANNER_MAX_Z);
+        assert_eq!(layout["alive"].x, defaults["alive"].x);
+        assert_eq!(layout["label-keep"].x, 30.0);
+        assert_eq!(layout["label-keep"].opacity, 0.5);
+        assert!(!layout.keys().any(|key| key.len() > 32));
+        assert!(!layout.contains_key("not-a-label"));
+
+        let mut many = HashMap::new();
+        for index in 0..80 {
+            many.insert(format!("label-{index:02}"), BannerConf::default());
+        }
+        let capped = sanitize_banner_layout(&many);
+        let labels = capped.keys().filter(|key| key.starts_with("label-")).count();
+        assert_eq!(labels, 64);
+        assert!(capped.contains_key("label-00"));
+        assert!(capped.contains_key("label-63"));
+        assert!(!capped.contains_key("label-64"));
+    }
+
+    #[test]
+    fn banner_layout_encoding_roundtrips_and_repairs_storage() {
+        let mut layout = data::default_banner_layout();
+        if let Some(word) = layout.get_mut("word") {
+            word.opacity = 0.6;
+            word.z = 9;
+        }
+        layout.insert(
+            "label-1".into(),
+            BannerConf {
+                x: 12.5,
+                y: 88.0,
+                on: true,
+                opacity: 0.4,
+                z: 5,
+            },
+        );
+        let raw = encode_banner_layout(&layout).expect("encodes");
+        let decoded = decode_banner_layout(&raw).expect("decodes");
+        assert_eq!(decoded["word"].opacity, 0.6);
+        assert_eq!(decoded["word"].z, 9);
+        assert_eq!(decoded["label-1"].x, 12.5);
+        assert_eq!(decoded["label-1"].opacity, 0.4);
+
+        // Old entries without opacity/z get safe defaults instead of failing.
+        let legacy =
+            decode_banner_layout(r##"{"kernel":{"x":10.0,"y":20.0,"on":true}}"##)
+                .expect("legacy layout decodes");
+        assert_eq!(legacy["kernel"].x, 10.0);
+        assert_eq!(legacy["kernel"].y, 20.0);
+        assert_eq!(legacy["kernel"].opacity, 1.0);
+        assert_eq!(legacy["kernel"].z, 0);
+        assert_eq!(
+            legacy["status"].x,
+            data::default_banner_layout()["status"].x
+        );
+
+        assert!(decode_banner_layout("not json").is_none());
+        assert!(decode_banner_layout(r#"{"kernel":"nope"}"#).is_none());
+        assert!(decode_banner_layout("[]").is_none());
+    }
+
+    #[test]
+    fn every_banner_preset_sanitizes_inside_studio_ranges() {
+        assert_eq!(data::BANNER_PRESETS.len(), 6);
+        for (key, _) in data::BANNER_PRESETS {
+            let preset = data::banner_preset(key).unwrap_or_else(|| panic!("preset {key}"));
+            let clean = sanitize_banner_layout(&preset);
+            for slot in ["kernel", "alive", "word", "beta", "status"] {
+                let conf = clean
+                    .get(slot)
+                    .unwrap_or_else(|| panic!("{key} missing {slot}"));
+                let original = &preset[slot];
+                assert!((0.0..=100.0).contains(&conf.x), "{key} {slot} x");
+                assert!((0.0..=100.0).contains(&conf.y), "{key} {slot} y");
+                assert_eq!(conf.opacity, 1.0, "{key} {slot} opacity");
+                assert!((0..=BANNER_MAX_Z).contains(&conf.z), "{key} {slot} z");
+                assert_eq!(conf.x, original.x, "{key} {slot} x changed");
+                assert_eq!(conf.y, original.y, "{key} {slot} y changed");
+            }
+        }
+        assert!(data::banner_preset("missing").is_none());
     }
 }

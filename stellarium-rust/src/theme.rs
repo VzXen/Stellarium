@@ -358,3 +358,108 @@ pub fn noph_scheme(source_hex: &str, dark: bool, intensity: f64) -> Vec<(&'stati
     push("shadow", "#000000".into());
     roles
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data;
+
+    const PALETTE_KEYS: [&str; 6] = ["periwinkle", "mint", "peach", "rose", "sky", "gold"];
+    const LIGHT_SURFACES: [&str; 3] = ["#f5f3f9", "#ffffff", "#f8f7fb"];
+    const DARK_SURFACES: [&str; 3] = ["#08080c", "#121217", "#17171e"];
+    const BLACK_SURFACES: [&str; 3] = ["#000000", "#0a0a0d", "#101014"];
+
+    #[test]
+    fn every_palette_keeps_text_contrast_on_light_dark_and_black() {
+        assert!(contrast_ratio("#000000", "#ffffff") > 20.0);
+        assert!((contrast_ratio("#777777", "#ffffff") - 4.48).abs() < 0.05);
+        for key in PALETTE_KEYS {
+            let palette = data::palette(key);
+            let light = accent_hex(&palette.light_text, 1.0);
+            let dark = accent_hex(&palette.dark_text, 1.0);
+            let accent = accent_hex(&palette.hex, 1.0);
+            for surface in LIGHT_SURFACES {
+                let ratio = contrast_ratio(&light, surface);
+                assert!(
+                    ratio >= 4.5,
+                    "{key} light accent text on {surface}: {ratio:.2}"
+                );
+            }
+            for surface in DARK_SURFACES.iter().chain(BLACK_SURFACES.iter()) {
+                let ratio = contrast_ratio(&dark, surface);
+                assert!(
+                    ratio >= 4.5,
+                    "{key} dark accent text on {surface}: {ratio:.2}"
+                );
+            }
+            let ink_on_accent = contrast_ratio(&palette.ink, &accent);
+            assert!(
+                ink_on_accent >= 4.5,
+                "{key} ink on solid accent: {ink_on_accent:.2}"
+            );
+        }
+    }
+
+    #[test]
+    fn text_tokens_keep_secondary_contrast_on_light_dark_and_black() {
+        // Mirrors --text-3 in styles.css (.device[data-theme=...]).
+        for surface in LIGHT_SURFACES {
+            let ratio = contrast_ratio("#655f73", surface);
+            assert!(ratio >= 4.5, "light --text-3 on {surface}: {ratio:.2}");
+            let text2 = contrast_ratio("#514c64", surface);
+            assert!(text2 >= 4.5, "light --text-2 on {surface}: {text2:.2}");
+        }
+        for surface in DARK_SURFACES.iter().chain(BLACK_SURFACES.iter()) {
+            let ratio = contrast_ratio("#8b8799", surface);
+            assert!(ratio >= 4.5, "dark --text-3 on {surface}: {ratio:.2}");
+            let text2 = contrast_ratio("#b8b5c7", surface);
+            assert!(text2 >= 4.5, "dark --text-2 on {surface}: {text2:.2}");
+        }
+    }
+
+    #[test]
+    fn noph_scheme_roles_keep_contrast_in_light_and_dark() {
+        for key in PALETTE_KEYS {
+            let source = data::palette(key).hex;
+            for dark in [false, true] {
+                let scheme = noph_scheme(&source, dark, 1.0);
+                let color = |name: &str| {
+                    scheme
+                        .iter()
+                        .find(|(role, _)| *role == name)
+                        .map(|(_, value)| value.as_str())
+                        .unwrap_or_else(|| panic!("missing role {name}"))
+                };
+                let pairs = [
+                    ("on-primary", "primary"),
+                    ("on-secondary", "secondary"),
+                    ("on-tertiary", "tertiary"),
+                    ("on-error", "error"),
+                    ("on-primary-container", "primary-container"),
+                    ("on-secondary-container", "secondary-container"),
+                    ("on-surface", "surface"),
+                    ("on-surface", "surface-container-low"),
+                    ("on-surface", "surface-container-high"),
+                    ("on-surface", "background"),
+                    ("on-surface-variant", "surface"),
+                    ("on-surface-variant", "surface-container"),
+                    ("primary", "surface"),
+                    ("primary", "surface-container-low"),
+                    ("primary", "surface-container-high"),
+                ];
+                for (fg, bg) in pairs {
+                    let ratio = contrast_ratio(color(fg), color(bg));
+                    assert!(
+                        ratio >= 4.5,
+                        "{key} dark={dark} {fg} on {bg}: {ratio:.2}"
+                    );
+                }
+                let outline = contrast_ratio(color("outline"), color("surface-container"));
+                assert!(
+                    outline >= 3.0,
+                    "{key} dark={dark} outline on surface-container: {outline:.2}"
+                );
+            }
+        }
+    }
+}

@@ -501,6 +501,71 @@ pub fn clear_home_cache() {
     }
 }
 
+/// localStorage key holding the user's saved theme presets. Small JSON, but
+/// still too long for the 256-character host preference limit.
+pub const THEME_PACKS_KEY: &str = "stellarium.customThemePack";
+const MAX_THEME_PACKS_CHARS: usize = 32_768;
+
+pub fn load_theme_packs_raw() -> Option<String> {
+    let storage = web_sys::window()?.local_storage().ok().flatten()?;
+    let raw = storage.get_item(THEME_PACKS_KEY).ok()??;
+    if raw.is_empty() || raw.len() > MAX_THEME_PACKS_CHARS {
+        return None;
+    }
+    Some(raw)
+}
+
+pub fn save_theme_packs_raw(raw: &str) -> bool {
+    if raw.is_empty() || raw.len() > MAX_THEME_PACKS_CHARS {
+        return false;
+    }
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return false;
+    };
+    storage.set_item(THEME_PACKS_KEY, raw).is_ok()
+}
+
+pub fn clear_theme_packs() {
+    if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    {
+        let _ = storage.remove_item(THEME_PACKS_KEY);
+    }
+}
+
+/// localStorage key holding the banner element layout (positions, visibility,
+/// opacity and z-order). Kept apart from the 256-character host preference
+/// mirror because the full layout is larger.
+pub const BANNER_LAYOUT_KEY: &str = "stellarium.bannerLayout";
+const MAX_BANNER_LAYOUT_CHARS: usize = 4_096;
+
+pub fn load_banner_layout_raw() -> Option<String> {
+    let storage = web_sys::window()?.local_storage().ok().flatten()?;
+    let raw = storage.get_item(BANNER_LAYOUT_KEY).ok()??;
+    if raw.is_empty() || raw.len() > MAX_BANNER_LAYOUT_CHARS {
+        return None;
+    }
+    Some(raw)
+}
+
+pub fn save_banner_layout_raw(raw: &str) -> bool {
+    if raw.is_empty() || raw.len() > MAX_BANNER_LAYOUT_CHARS {
+        return false;
+    }
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return false;
+    };
+    storage.set_item(BANNER_LAYOUT_KEY, raw).is_ok()
+}
+
+pub fn clear_banner_layout() {
+    if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    {
+        let _ = storage.remove_item(BANNER_LAYOUT_KEY);
+    }
+}
+
 /// Keeps the ongoing AZenith card aligned with the daemon and active profile.
 pub fn update_status_notification(profile: u8, running: bool) -> bool {
     call2(

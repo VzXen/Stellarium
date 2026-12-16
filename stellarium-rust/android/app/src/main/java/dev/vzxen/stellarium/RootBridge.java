@@ -70,6 +70,9 @@ public final class RootBridge {
     private static final String API_DIR = "/data/data/zx.azenith/API";
     private static final String APPLIST_MIRROR = API_DIR + "/azenithApplist.json";
     private static final String PROFILE_FILE = API_DIR + "/current_profile";
+    private static final String SESSION_HISTORY_PATH =
+            "/data/adb/.config/AZenith/API/session_history.json";
+    private static final String SESSION_HISTORY_MIRROR = API_DIR + "/session_history.json";
     private static final String DOWNLOAD_DIR = "/storage/emulated/0/Download";
     private static final String BACKUP_KEY = "ZexshiaAZenithSecuredKey";
 
@@ -386,6 +389,7 @@ public final class RootBridge {
             JSONObject applist = root.optJSONObject("applist");
             root.put("labels", appLabels(applist));
             root.put("versions", appVersions(applist));
+            root.put("sessions", sessionHistory(hasRoot));
         } catch (Exception ignored) {
             // A malformed snapshot must never take the UI down. The Rust side
             // treats missing fields as "keep the current value".
@@ -400,6 +404,7 @@ public final class RootBridge {
             root.put("root", hasRoot);
             root.put("status", hasRoot ? status() : new JSONObject());
             root.put("device", device());
+            root.put("sessions", sessionHistory(hasRoot));
         } catch (Exception ignored) {
         }
         return root.toString();
@@ -420,6 +425,8 @@ public final class RootBridge {
             telemetry.put("status", hasRoot && status != null ? status : new JSONObject());
             JSONObject device = snapshot.optJSONObject("device");
             telemetry.put("device", device != null ? device : new JSONObject());
+            JSONArray sessions = snapshot.optJSONArray("sessions");
+            telemetry.put("sessions", sessions != null ? sessions : new JSONArray());
         } catch (Exception ignored) {
         }
         long now = System.currentTimeMillis();
@@ -1909,6 +1916,33 @@ public final class RootBridge {
             return new JSONObject(raw);
         } catch (Exception ignored) {
             return new JSONObject();
+        }
+    }
+
+    /**
+     * Completed game sessions written by the AZenith daemon. Missing or
+     * unreadable history is reported as an empty array so the WebView never
+     * shows a fabricated summary.
+     */
+    private static JSONArray sessionHistory(boolean hasRoot) {
+        if (!hasRoot) {
+            return new JSONArray();
+        }
+        JSONArray list = parseArray(readFile(SESSION_HISTORY_PATH));
+        if (list.length() == 0) {
+            list = parseArray(readFile(SESSION_HISTORY_MIRROR));
+        }
+        return list;
+    }
+
+    private static JSONArray parseArray(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return new JSONArray();
+        }
+        try {
+            return new JSONArray(raw);
+        } catch (Exception ignored) {
+            return new JSONArray();
         }
     }
 

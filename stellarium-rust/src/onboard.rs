@@ -131,21 +131,33 @@ impl App {
         let (class, body) = if self.onboard.checking {
             (
                 "is-checking",
-                "<span class=\"onboard-spinner\" aria-hidden=\"true\"></span><span><strong>Checking root access</strong><small>Waiting for the superuser grant.</small></span>".to_string(),
+                format!(
+                    "{}<span class=\"onboard-spinner\" aria-hidden=\"true\"></span><span><strong>Checking root access</strong><small>Waiting for the superuser grant.</small></span>",
+                    dom::mascot_svg("curious", "onboard-mascot")
+                ),
             )
         } else {
             match self.onboard.root {
                 Some(true) => (
                     "is-ok",
-                    "<span class=\"onboard-status-icon\"><svg class=\"i\"><use href=\"#i-check-circle\"/></svg></span><span><strong>Root access granted</strong><small>The AZenith daemon is reachable.</small></span>".to_string(),
+                    format!(
+                        "{}<span><strong>Root access granted</strong><small>The AZenith daemon is reachable.</small></span>",
+                        dom::mascot_svg("happy", "onboard-mascot")
+                    ),
                 ),
                 Some(false) => (
                     "is-bad",
-                    "<span class=\"onboard-status-icon\"><svg class=\"i\"><use href=\"#i-lock\"/></svg></span><span><strong>Root access denied</strong><small>Allow Stellarium in your root manager, then check again.</small></span>".to_string(),
+                    format!(
+                        "{}<span><strong>Root access denied</strong><small>Allow Stellarium in your root manager, then check again.</small></span>",
+                        dom::mascot_svg("offline", "onboard-mascot")
+                    ),
                 ),
                 None => (
                     "is-warn",
-                    "<span class=\"onboard-status-icon\"><svg class=\"i\"><use href=\"#i-info\"/></svg></span><span><strong>Preview mode</strong><small>The Android root bridge is not connected.</small></span>".to_string(),
+                    format!(
+                        "{}<span><strong>Preview mode</strong><small>The Android root bridge is not connected.</small></span>",
+                        dom::mascot_svg("sleepy", "onboard-mascot")
+                    ),
                 ),
             }
         };

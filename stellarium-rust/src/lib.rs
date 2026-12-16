@@ -10,9 +10,11 @@ mod onboard;
 mod photo;
 mod render;
 mod search;
+mod session;
 mod state;
 mod sync;
 mod theme;
+mod themes;
 
 use std::cell::RefCell;
 
@@ -270,6 +272,34 @@ impl App {
             self.render_apps();
             return;
         }
+        if dom::closest(&target, "[data-filter-overridden]").is_some() {
+            self.only_overridden = !self.only_overridden;
+            self.render_apps();
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-theme-pack-delete]") {
+            let name = dom::get_attr_el(&button, "data-theme-pack-delete").unwrap_or_default();
+            self.delete_theme_preset(&name);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-theme-pack]") {
+            let name = dom::get_attr_el(&button, "data-theme-pack").unwrap_or_default();
+            if !self.apply_theme_pack(&name) {
+                self.toast("Theme pack not found", "alert");
+            }
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-banner-layout-preset]") {
+            let key = dom::get_attr_el(&button, "data-banner-layout-preset").unwrap_or_default();
+            self.apply_banner_preset(&key);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-banner-z]") {
+            let direction = dom::get_attr_el(&button, "data-banner-z").unwrap_or_default();
+            let key = self.banner_type_target();
+            self.adjust_banner_z(&key, direction != "back");
+            return;
+        }
         if let Some(dot) = dom::closest(&target, "[data-onboard-goto]") {
             if let Some(step) = dom::get_attr_el(&dot, "data-onboard-goto")
                 .and_then(|raw| raw.parse::<u8>().ok())
@@ -285,7 +315,8 @@ impl App {
         }
         if let Some(app_row) = dom::closest(&target, "[data-app]") {
             let id = dom::get_attr_el(&app_row, "data-app").unwrap_or_default();
-            self.open_app(&id);
+            let source = dom::qs_within(&app_row, ".app-icon").map(|icon| icon.get_bounding_client_rect());
+            self.open_app_from(&id, source);
             return;
         }
         if let Some(launch) = dom::closest(&target, "[data-gs-launch]") {
@@ -383,6 +414,7 @@ impl App {
                 "search" => self.close_search(),
                 "banner-menu" => self.close_banner_menu(),
                 "egg-sheet" => self.close_egg_sheet(),
+                "session" => self.close_session_summary(),
                 _ => {}
             }
             return;
@@ -623,8 +655,13 @@ impl App {
             }
             "gs-open-apps" => {
                 self.filter = "all".into();
+                self.only_overridden = false;
                 self.go("apps");
             }
+            "save-theme-preset" => self.prompt_save_theme_preset(),
+            "reset-overrides" => self.confirm_reset_overrides(),
+            "session-tune" => self.tune_session_profile(),
+            "session-close" => self.close_session_summary(),
             "gs-open-tweaks" => self.go("tweaks"),
             "gs-open-appearance" => self.go("appearance"),
             "gs-open-about" => self.show_changelog(),
@@ -794,6 +831,11 @@ impl App {
                 self.set_banner_text_style(&key, None, Some(size));
             }
             "bannerCustomInput" => self.sync_banner_composer(),
+            "bannerOpacity" => {
+                let key = self.banner_type_target();
+                let opacity = input.value().parse::<f64>().unwrap_or(100.0) / 100.0;
+                self.set_banner_opacity(&key, opacity);
+            }
             _ => {}
         }
     }
@@ -878,9 +920,15 @@ impl App {
         let search_open = self.layer_open("searchLayer");
         let banner_menu_open = self.layer_open("bannerMenuLayer");
         let egg_open = self.layer_open("eggSheetLayer");
+        let session_open = self.layer_open("sessionLayer");
 
         if (event.ctrl_key() || event.meta_key()) && key.eq_ignore_ascii_case("k")
-            && !modal_open && !sheet_open && !power_open && !banner_menu_open && !egg_open
+            && !modal_open
+            && !sheet_open
+            && !power_open
+            && !banner_menu_open
+            && !egg_open
+            && !session_open
         {
             event.prevent_default();
             if search_open {
@@ -900,6 +948,11 @@ impl App {
             if modal_open {
                 event.prevent_default();
                 self.close_modal();
+                return;
+            }
+            if session_open {
+                event.prevent_default();
+                self.close_session_summary();
                 return;
             }
             if sheet_open {
@@ -990,6 +1043,8 @@ impl App {
             "searchLayer"
         } else if modal_open {
             "modalLayer"
+        } else if session_open {
+            "sessionLayer"
         } else if egg_open {
             "eggSheetLayer"
         } else if power_open {
@@ -1162,6 +1217,10 @@ impl App {
             self.close_modal();
             return true;
         }
+        if self.layer_open("sessionLayer") {
+            self.close_session_summary();
+            return true;
+        }
         if self.layer_open("sheetLayer") {
             self.close_sheet();
             return true;
@@ -1216,6 +1275,13 @@ impl App {
     }
 
     pub fn open_app(&mut self, id: &str) {
+        self.open_app_from(id, None);
+    }
+
+    /// Opens App detail, optionally animating the tapped list icon into the
+    /// hero icon (FLIP). `source` is the list icon's rect captured before the
+    /// screen switched.
+    pub fn open_app_from(&mut self, id: &str, source: Option<web_sys::DomRect>) {
         if !self.apps.iter().any(|app| app.id == id) {
             return;
         }
@@ -1226,6 +1292,51 @@ impl App {
         self.populate_app();
         self.render_apps();
         self.go("app");
+        self.flip_app_icon(source);
+    }
+
+    /// Shared-element transition from the list icon rect to the hero `#appIcon`.
+    fn flip_app_icon(&self, source: Option<web_sys::DomRect>) {
+        let Some(source) = source else {
+            return;
+        };
+        if self.appearance.reduce_motion {
+            return;
+        }
+        if let Ok(Some(query)) = dom::window().match_media("(prefers-reduced-motion: reduce)") {
+            if query.matches() {
+                return;
+            }
+        }
+        let Some(icon) = dom::by_id("appIcon") else {
+            return;
+        };
+        let target = icon.get_bounding_client_rect();
+        if source.width() <= 0.0
+            || source.height() <= 0.0
+            || target.width() <= 0.0
+            || target.height() <= 0.0
+        {
+            return;
+        }
+        let dx = source.left() + source.width() / 2.0 - (target.left() + target.width() / 2.0);
+        let dy = source.top() + source.height() / 2.0 - (target.top() + target.height() / 2.0);
+        let sx = source.width() / target.width();
+        let sy = source.height() / target.height();
+        dom::set_style(&icon, "--flip-x", &format!("{dx:.1}px"));
+        dom::set_style(&icon, "--flip-y", &format!("{dy:.1}px"));
+        dom::set_style(&icon, "--flip-sx", &format!("{sx:.3}"));
+        dom::set_style(&icon, "--flip-sy", &format!("{sy:.3}"));
+        dom::remove_class(&icon, "is-flipping");
+        // Restart the keyframes even when the same icon is opened twice.
+        let _ = icon.get_bounding_client_rect();
+        dom::add_class(&icon, "is-flipping");
+        Timeout::new(480, || {
+            if let Some(icon) = dom::by_id("appIcon") {
+                dom::remove_class(&icon, "is-flipping");
+            }
+        })
+        .forget();
     }
 
     pub fn toast(&mut self, message: &str, icon: &str) {

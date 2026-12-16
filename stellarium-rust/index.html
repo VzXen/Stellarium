@@ -88,22 +88,22 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 
   <!-- Original crescent-moon mascot, drawn for this prototype -->
+  <defs>
+    <linearGradient id="mascotMoon" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0" stop-color="#fff8e8"/>
+      <stop offset=".5" stop-color="#f1dfd2"/>
+      <stop offset="1" stop-color="#c9b7e8"/>
+    </linearGradient>
+    <radialGradient id="mascotGlow">
+      <stop offset="0" stop-color="#bcc7ff" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#bcc7ff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="mascotCut">
+      <rect width="100" height="100" fill="#fff"/>
+      <circle cx="63" cy="37" r="27" fill="#000"/>
+    </mask>
+  </defs>
   <symbol id="mascot" viewBox="0 0 100 100">
-    <defs>
-      <linearGradient id="mascotMoon" x1="15%" y1="0%" x2="85%" y2="100%">
-        <stop offset="0" stop-color="#fff8e8"/>
-        <stop offset=".5" stop-color="#f1dfd2"/>
-        <stop offset="1" stop-color="#c9b7e8"/>
-      </linearGradient>
-      <radialGradient id="mascotGlow">
-        <stop offset="0" stop-color="#bcc7ff" stop-opacity=".3"/>
-        <stop offset="1" stop-color="#bcc7ff" stop-opacity="0"/>
-      </radialGradient>
-      <mask id="mascotCut">
-        <rect width="100" height="100" fill="#fff"/>
-        <circle cx="63" cy="37" r="27" fill="#000"/>
-      </mask>
-    </defs>
     <rect width="100" height="100" fill="#101326"/>
     <circle cx="48" cy="52" r="48" fill="url(#mascotGlow)"/>
     <circle cx="76" cy="24" r="1.2" fill="#fff" opacity=".8"/>
@@ -123,6 +123,87 @@
     <circle cx="74" cy="67" r="4" fill="#bcc7ff" opacity=".8"/>
     <ellipse cx="74" cy="67" rx="8" ry="2.4" fill="none" stroke="#bcc7ff" stroke-width=".8" opacity=".5" transform="rotate(-18 74 67)"/>
     <circle cx="80" cy="78" r="1" fill="#fff" opacity=".6"/>
+  </symbol>
+  <!-- Contextual mascot moods: sleepy, curious, happy, offline -->
+  <symbol id="mascot-sleepy" viewBox="0 0 100 100">
+    <rect width="100" height="100" fill="#101326"/>
+    <circle cx="48" cy="52" r="48" fill="url(#mascotGlow)"/>
+    <circle cx="76" cy="24" r="1.2" fill="#fff" opacity=".8"/>
+    <circle cx="24" cy="30" r="1.4" fill="#fff" opacity=".65"/>
+    <circle cx="20" cy="74" r="1.1" fill="#fff" opacity=".45"/>
+    <g mask="url(#mascotCut)">
+      <circle cx="45" cy="53" r="30" fill="url(#mascotMoon)"/>
+      <circle cx="45" cy="53" r="30" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".7"/>
+    </g>
+    <path d="M32 52c2 2.2 4.8 2.2 6.8 0" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M46 54c2 2.2 4.8 2.2 6.8 0" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="43" cy="63" rx="2.6" ry="3.2" fill="#4b4464" opacity=".78"/>
+    <circle cx="29" cy="60" r="2.4" fill="#f3b9c9" opacity=".42"/>
+    <circle cx="55" cy="64" r="2" fill="#f3b9c9" opacity=".3"/>
+    <path d="M73 24h7l-7 8h7" fill="none" stroke="#bcc7ff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+    <path d="M84 36h5l-5 6h5" fill="none" stroke="#bcc7ff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+    <circle cx="74" cy="67" r="4" fill="#bcc7ff" opacity=".8"/>
+    <ellipse cx="74" cy="67" rx="8" ry="2.4" fill="none" stroke="#bcc7ff" stroke-width=".8" opacity=".5" transform="rotate(-18 74 67)"/>
+  </symbol>
+  <symbol id="mascot-curious" viewBox="0 0 100 100">
+    <rect width="100" height="100" fill="#101326"/>
+    <circle cx="48" cy="52" r="48" fill="url(#mascotGlow)"/>
+    <circle cx="76" cy="24" r="1.2" fill="#fff" opacity=".8"/>
+    <circle cx="24" cy="30" r="1.4" fill="#fff" opacity=".65"/>
+    <circle cx="82" cy="58" r="1" fill="#fff" opacity=".5"/>
+    <circle cx="20" cy="74" r="1.1" fill="#fff" opacity=".45"/>
+    <g mask="url(#mascotCut)">
+      <circle cx="45" cy="53" r="30" fill="url(#mascotMoon)"/>
+      <circle cx="45" cy="53" r="30" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".7"/>
+    </g>
+    <path d="M29 45c3-2.2 6.4-2.2 9.2-.4" fill="none" stroke="#4b4464" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="35" cy="53" r="2.5" fill="#4b4464"/>
+    <path d="M46 54c1.8 2.5 4.8 2.5 6.6 0" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="43" cy="63.5" r="2.2" fill="none" stroke="#4b4464" stroke-width="1.4"/>
+    <circle cx="29" cy="60" r="2.4" fill="#f3b9c9" opacity=".42"/>
+    <circle cx="55" cy="64" r="2" fill="#f3b9c9" opacity=".3"/>
+    <circle cx="74" cy="67" r="4" fill="#bcc7ff" opacity=".8"/>
+    <ellipse cx="74" cy="67" rx="8" ry="2.4" fill="none" stroke="#bcc7ff" stroke-width=".8" opacity=".5" transform="rotate(-18 74 67)"/>
+    <circle cx="80" cy="78" r="1" fill="#fff" opacity=".6"/>
+  </symbol>
+  <symbol id="mascot-happy" viewBox="0 0 100 100">
+    <rect width="100" height="100" fill="#101326"/>
+    <circle cx="48" cy="52" r="48" fill="url(#mascotGlow)"/>
+    <circle cx="76" cy="24" r="1.2" fill="#fff" opacity=".8"/>
+    <circle cx="24" cy="30" r="1.4" fill="#fff" opacity=".65"/>
+    <circle cx="82" cy="58" r="1" fill="#fff" opacity=".5"/>
+    <circle cx="20" cy="74" r="1.1" fill="#fff" opacity=".45"/>
+    <g mask="url(#mascotCut)">
+      <circle cx="45" cy="53" r="30" fill="url(#mascotMoon)"/>
+      <circle cx="45" cy="53" r="30" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".7"/>
+    </g>
+    <path d="M32 54c1.6-3 4.8-3 6.6 0" fill="none" stroke="#4b4464" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M46 55c1.6-3 4.8-3 6.6 0" fill="none" stroke="#4b4464" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M37 61c2.8 3.6 7.4 3.6 10.2 0" fill="none" stroke="#4b4464" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="29" cy="60" r="2.6" fill="#f3b9c9" opacity=".5"/>
+    <circle cx="55" cy="64" r="2.2" fill="#f3b9c9" opacity=".36"/>
+    <path d="M72 22l1.2 2.6 2.6 1.2-2.6 1.2L72 30l-1.2-2.6L68.2 26l2.6-1.2Z" fill="#ffe9a8" opacity=".9"/>
+    <circle cx="74" cy="67" r="4" fill="#bcc7ff" opacity=".8"/>
+    <ellipse cx="74" cy="67" rx="8" ry="2.4" fill="none" stroke="#bcc7ff" stroke-width=".8" opacity=".5" transform="rotate(-18 74 67)"/>
+    <circle cx="80" cy="78" r="1" fill="#fff" opacity=".6"/>
+  </symbol>
+  <symbol id="mascot-offline" viewBox="0 0 100 100">
+    <rect width="100" height="100" fill="#101326"/>
+    <circle cx="48" cy="52" r="48" fill="url(#mascotGlow)"/>
+    <circle cx="24" cy="30" r="1.4" fill="#fff" opacity=".5"/>
+    <circle cx="20" cy="74" r="1.1" fill="#fff" opacity=".4"/>
+    <g mask="url(#mascotCut)">
+      <circle cx="45" cy="53" r="30" fill="url(#mascotMoon)" opacity=".82"/>
+      <circle cx="45" cy="53" r="30" fill="none" stroke="rgba(255,255,255,.32)" stroke-width=".7"/>
+    </g>
+    <path d="M32 51l6 5M38 51l-6 5" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M46 53l6 5M52 53l-6 5" fill="none" stroke="#4b4464" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M39 65c2.4-1.6 5.6-1.6 8 0" fill="none" stroke="#4b4464" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="29" cy="60" r="2.4" fill="#f3b9c9" opacity=".3"/>
+    <circle cx="55" cy="64" r="2" fill="#f3b9c9" opacity=".24"/>
+    <circle cx="74" cy="67" r="4" fill="#8b93b8" opacity=".55"/>
+    <ellipse cx="74" cy="67" rx="8" ry="2.4" fill="none" stroke="#8b93b8" stroke-width=".8" opacity=".4" transform="rotate(-18 74 67)"/>
+    <path d="M70 26l10 10M80 26L70 36" fill="none" stroke="#ff9aa8" stroke-width="1.3" stroke-linecap="round" opacity=".75"/>
   </symbol>
 </svg>
 
@@ -149,12 +230,12 @@
   <button class="rail-item" data-rail="apps"><span class="rail-num">02</span><span class="rail-label">Apps</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="tweaks"><span class="rail-num">03</span><span class="rail-label">Tweaks</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="more"><span class="rail-num">04</span><span class="rail-label">Settings</span><span class="rail-line"></span></button>
-  <div class="rail-head" style="padding-top:18px">Detail views</div>
+  <div class="rail-head rail-head-spaced">Detail views</div>
   <button class="rail-item" data-rail="app"><span class="rail-num">05</span><span class="rail-label">App settings</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="advanced"><span class="rail-num">06</span><span class="rail-label">Advanced</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="appearance"><span class="rail-num">07</span><span class="rail-label">Personalization</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="about"><span class="rail-num">08</span><span class="rail-label">About</span><span class="rail-line"></span></button>
-  <div class="rail-head" style="padding-top:18px">Tools</div>
+  <div class="rail-head rail-head-spaced">Tools</div>
   <button class="rail-item" data-rail="fpsgo"><span class="rail-num">09</span><span class="rail-label">FPSGO</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="governor"><span class="rail-num">10</span><span class="rail-label">Governors</span><span class="rail-line"></span></button>
   <button class="rail-item" data-rail="bypass"><span class="rail-num">11</span><span class="rail-label">Bypass charging</span><span class="rail-line"></span></button>
@@ -188,7 +269,7 @@
                 <div class="head-row">
                   <div>
                     <button class="eyebrow" type="button" data-egg="quiet-moon" aria-label="Stellarium brand mark"><span class="eyebrow-dot"></span> Stellarium</button>
-                    <h1 class="display head-title" style="margin-top:10px"><span id="homeGreeting">Evening</span>,<br><span id="homeUserName" style="color:var(--accent-text);font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.03em">Rina</span>.</h1>
+                    <h1 class="display head-title home-title"><span id="homeGreeting">Evening</span>,<br><span id="homeUserName" class="home-user-name">Rina</span>.</h1>
                   </div>
                   <div class="head-actions">
                     <button class="icon-btn power" data-action="power" aria-label="Power menu" title="Power menu"><svg class="i"><use href="#i-power"/></svg></button>
@@ -201,6 +282,7 @@
 
               <section class="card device-card" id="hostGate" hidden>
                 <div class="device-head">
+                  <span class="host-gate-mascot" id="hostGateMascot" aria-hidden="true"></span>
                   <div>
                     <p class="card-title" id="hostGateTitle">Root access required</p>
                     <p class="row-sub" id="hostGateBody">Allow Stellarium in KernelSU, then tap Retry.</p>
@@ -496,6 +578,7 @@
                 <button class="filter-chip" data-filter="game">Games <span data-count-for="game">4</span></button>
                 <button class="filter-chip" data-filter="media">Media <span data-count-for="media">3</span></button>
                 <button class="filter-chip" data-filter="tools">Tools <span data-count-for="tools">2</span></button>
+                <button class="filter-chip filter-chip-override" data-filter-overridden aria-pressed="false"><svg class="i xs"><use href="#i-sliders"/></svg>Only overridden <span id="overriddenCount">0</span></button>
               </div>
 
               <div class="list-meta">
@@ -508,8 +591,8 @@
 
               <div class="group" id="appList"></div>
               <div class="empty-state" id="appEmpty" hidden>
-                <svg class="i"><use href="#i-search"/></svg>
-                No apps match that search.
+                <svg class="empty-mascot" viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot-curious"/></svg>
+                <span>No apps match that search.</span>
               </div>
             </div>
           </section>
@@ -543,6 +626,17 @@
                 <span>App-specific settings override global settings. Keep a row on <b>Default</b> to inherit the global configuration.</span>
               </div>
 
+              <section class="override-summary" id="overrideSummary" aria-label="Override summary">
+                <div class="override-summary-main">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">App overrides</div>
+                    <p class="row-sub" id="overrideCounts" aria-live="polite">0 overrides · 12 inherit</p>
+                  </div>
+                </div>
+                <button class="reset-btn" id="resetOverridesBtn" data-action="reset-overrides" disabled aria-label="Reset overrides" title="Reset overrides"><svg class="i"><use href="#i-rotate"/></svg><span>Reset overrides</span></button>
+              </section>
+
               <div class="section-head"><h2>AZenith Service</h2><span class="section-note">Foreground</span></div>
               <section class="card service-card">
                 <div class="row">
@@ -567,6 +661,7 @@
                     <span class="row-main">
                       <span class="row-title">Performance Lite</span>
                       <span class="row-sub">Reduce CPU frequency to lower heat</span>
+                      <span class="row-hint" data-global-hint="performanceLite"></span>
                     </span>
                     <span class="row-value" data-override-value="performanceLite">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -576,6 +671,7 @@
                     <span class="row-main">
                       <span class="row-title">Game Preloading</span>
                       <span class="row-sub">Preload runtime libraries when a game starts</span>
+                      <span class="row-hint" data-global-hint="preload"></span>
                     </span>
                     <span class="row-value" data-override-value="preload">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -585,6 +681,7 @@
                     <span class="row-main">
                       <span class="row-title">App Priority</span>
                       <span class="row-sub">Boost I/O scheduling priority</span>
+                      <span class="row-hint" data-global-hint="priority"></span>
                     </span>
                     <span class="row-value" data-override-value="priority">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -594,6 +691,7 @@
                     <span class="row-main">
                       <span class="row-title">Do Not Disturb Mode</span>
                       <span class="row-sub">Silence notifications while this app runs</span>
+                      <span class="row-hint" data-global-hint="dnd"></span>
                     </span>
                     <span class="row-value" data-override-value="dnd">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -607,6 +705,7 @@
                     <span class="row-main">
                       <span class="row-title">Launch Boost</span>
                       <span class="row-sub">Lift CPU and GPU ceilings when this game starts</span>
+                      <span class="row-hint" data-global-hint="launchBoost"></span>
                     </span>
                     <span class="row-value" data-override-value="launchBoost">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -616,6 +715,7 @@
                     <span class="row-main">
                       <span class="row-title">Boost Duration</span>
                       <span class="row-sub">How long the launch boost stays active</span>
+                      <span class="row-hint" data-global-hint="boostDuration"></span>
                     </span>
                     <span class="row-value" data-override-value="boostDuration">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -625,6 +725,7 @@
                     <span class="row-main">
                       <span class="row-title">Memory &amp; I/O Boost</span>
                       <span class="row-sub">Compact memory and burst I/O on launch</span>
+                      <span class="row-hint" data-global-hint="memBoost"></span>
                     </span>
                     <span class="row-value" data-override-value="memBoost">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -634,6 +735,7 @@
                     <span class="row-main">
                       <span class="row-title">Bypass Charging</span>
                       <span class="row-sub">Power the device directly while gaming</span>
+                      <span class="row-hint" data-global-hint="bypass"></span>
                     </span>
                     <span class="row-value" data-override-value="bypass">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -662,6 +764,7 @@
                     <span class="row-main">
                       <span class="row-title">Refresh Rate</span>
                       <span class="row-sub">Matches the panel mode for this app</span>
+                      <span class="row-hint" data-global-hint="refresh"></span>
                     </span>
                     <span class="row-value" data-override-value="refresh">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -671,6 +774,7 @@
                     <span class="row-main">
                       <span class="row-title">Current Render Engine</span>
                       <span class="row-sub">Backends this device can switch to</span>
+                      <span class="row-hint" data-global-hint="renderer"></span>
                     </span>
                     <span class="row-value" data-override-value="renderer">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -710,6 +814,7 @@
                     <span class="row-main">
                       <span class="row-title">Per-game GPU Cap</span>
                       <span class="row-sub">Limit the GPU clock for this game only</span>
+                      <span class="row-hint" data-global-hint="gpuCap"></span>
                     </span>
                     <span class="row-value" data-override-value="gpuCap">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -719,6 +824,7 @@
                     <span class="row-main">
                       <span class="row-title">Per-game FPSGO</span>
                       <span class="row-sub">Override frame-rate boosting for this game</span>
+                      <span class="row-hint" data-global-hint="fpsgo"></span>
                     </span>
                     <span class="row-value" data-override-value="fpsgo">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -2157,9 +2263,10 @@
 
                   <section class="gs-recent">
                     <div class="gs-recent-head">
-                      <h2>Recent sessions</h2>
+                      <h2>Game profiles</h2>
                       <button class="gs-text-btn" data-action="gs-open-apps">View all</button>
                     </div>
+                    <p class="gs-recent-desc">Game profiles from Apps, ranked by when you last opened their profile screen — not by actual game launches.</p>
                     <div class="gs-recent-list" id="gsRecent"></div>
                   </section>
                 </main>
@@ -2374,7 +2481,7 @@
                     <span class="row-title">Enter Game Space</span>
                     <span class="row-sub">Jump to the Game Space dashboard.</span>
                   </span>
-                  <svg class="chev" style="color:var(--accent-text)"><use href="#i-external"/></svg>
+                  <svg class="chev chev-accent"><use href="#i-external"/></svg>
                 </button>
               </div>
 
@@ -2450,6 +2557,15 @@
               </section>
 
               <section class="control-section">
+                <div class="control-head"><h2>Theme packs</h2><span>One tap</span></div>
+                <div class="theme-pack-grid" id="themePackGrid" role="group" aria-label="Theme packs"></div>
+                <div class="theme-pack-actions">
+                  <button class="btn btn-ghost" type="button" data-action="save-theme-preset"><svg class="i"><use href="#i-plus"/></svg>Save current as preset</button>
+                </div>
+                <p class="control-note">Theme packs set the theme, accent, roundness, navigation, blur and banner tone together. Saved presets stay on this device.</p>
+              </section>
+
+              <section class="control-section">
                 <div class="control-head"><h2>Color engine</h2><span class="section-note">Noph UI</span></div>
                 <div class="segmented theme-seg" id="colorEngineSeg" role="group" aria-label="Color engine">
                   <button class="seg-btn" data-color-engine="material-you" aria-pressed="false">Material You</button>
@@ -2461,25 +2577,25 @@
               <section class="control-section">
                 <div class="control-head"><h2>Accent palette</h2><span id="paletteName">Periwinkle</span></div>
                 <div class="palette-grid" id="paletteGrid" role="group" aria-label="Accent palette">
-                  <button class="swatch is-active" data-palette="periwinkle" style="--sw:#bcc7ff" aria-pressed="true">
+                  <button class="swatch is-active" data-palette="periwinkle" aria-pressed="true">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Periwinkle</span>
                   </button>
-                  <button class="swatch" data-palette="mint" style="--sw:#9fe8c4" aria-pressed="false">
+                  <button class="swatch" data-palette="mint" aria-pressed="false">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Mint</span>
                   </button>
-                  <button class="swatch" data-palette="peach" style="--sw:#ffc9b8" aria-pressed="false">
+                  <button class="swatch" data-palette="peach" aria-pressed="false">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Peach</span>
                   </button>
-                  <button class="swatch" data-palette="rose" style="--sw:#ffb7c9" aria-pressed="false">
+                  <button class="swatch" data-palette="rose" aria-pressed="false">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Rose</span>
                   </button>
-                  <button class="swatch" data-palette="sky" style="--sw:#a8d8f5" aria-pressed="false">
+                  <button class="swatch" data-palette="sky" aria-pressed="false">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Sky</span>
                   </button>
-                  <button class="swatch" data-palette="gold" style="--sw:#f4d68c" aria-pressed="false">
+                  <button class="swatch" data-palette="gold" aria-pressed="false">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span><span class="swatch-name">Gold</span>
                   </button>
-                  <button class="swatch swatch-photo is-empty" id="palettePhotoSwatch" data-palette="photo" style="--sw:#bcc7ff;--sw2:#8e9dff" aria-pressed="false" aria-label="Choose a banner photo and sample its palette">
+                  <button class="swatch swatch-photo is-empty" id="palettePhotoSwatch" data-palette="photo" aria-pressed="false" aria-label="Choose a banner photo and sample its palette">
                     <span class="swatch-dot"><svg class="i"><use href="#i-check"/></svg></span>
                     <span class="swatch-main">
                       <span class="swatch-name" id="palettePhotoName">From photo</span>
@@ -2500,7 +2616,7 @@
                     <button class="btn btn-ghost photo-palette-btn" data-action="photo-palette-pick"><svg class="i"><use href="#i-image"/></svg>Choose photo</button>
                   </div>
                 </div>
-                <section class="slider-card slider-block" style="margin-top:14px">
+                <section class="slider-card slider-block is-spaced">
                   <div class="slider-head">
                     <span class="slider-title">Accent intensity</span>
                     <span class="slider-value" id="accentIntensityVal">100%</span>
@@ -2517,7 +2633,7 @@
                   <button class="seg-btn" data-corner="smooth" aria-pressed="false">Smooth</button>
                   <button class="seg-btn" data-corner="soft" aria-pressed="false">Soft</button>
                 </div>
-                <section class="slider-card slider-block" style="margin-top:14px">
+                <section class="slider-card slider-block is-spaced">
                   <div class="slider-head">
                     <span class="slider-title">Text size</span>
                     <span class="slider-value" id="textSizeVal">100%</span>
@@ -2531,7 +2647,7 @@
                 <div class="control-head"><h2>Navigation</h2></div>
                 <div class="setting-block">
                   <div class="setting-head"><span>Navbar corners</span></div>
-                  <section class="slider-card slider-block" style="margin-top:0">
+                  <section class="slider-card slider-block is-flush">
                     <div class="slider-head">
                       <span class="slider-title">Corner radius</span>
                       <span class="slider-value" id="navCornerVal">20 px</span>
@@ -2542,7 +2658,7 @@
                 </div>
                 <div class="setting-block">
                   <div class="setting-head"><span>Navbar spacing</span></div>
-                  <section class="slider-card slider-block" style="margin-top:0">
+                  <section class="slider-card slider-block is-flush">
                     <div class="slider-head">
                       <span class="slider-title">Tab gap</span>
                       <span class="slider-value" id="navSpacingVal">100%</span>
@@ -2553,7 +2669,7 @@
                 </div>
                 <div class="setting-block">
                   <div class="setting-head"><span>Navbar size</span></div>
-                  <section class="slider-card slider-block" style="margin-top:0">
+                  <section class="slider-card slider-block is-flush">
                     <div class="slider-head">
                       <span class="slider-title">Icon and label scale</span>
                       <span class="slider-value" id="navSizeVal">100%</span>
@@ -2632,7 +2748,7 @@
 
               <section class="control-section">
                 <div class="control-head"><h2>Adjust Gradient</h2><span id="bannerGradientVal">50%</span></div>
-                <section class="slider-card slider-block" style="margin-top:0">
+                <section class="slider-card slider-block is-flush">
                   <div class="slider-head">
                     <span class="slider-title">Gradient opacity</span>
                   </div>
@@ -2694,8 +2810,10 @@
                     </div>
                     <div class="banner-custom-layer" data-banner-custom-layer></div>
                   </div>
+                  <div class="studio-guide studio-guide-x" data-guide-x aria-hidden="true"></div>
+                  <div class="studio-guide studio-guide-y" data-guide-y aria-hidden="true"></div>
                 </div>
-                <p class="studio-hint" id="bannerStudioHint"><svg class="i"><use href="#i-info"/></svg> Drag any element to place it freely. Arrow keys nudge, Shift moves faster.</p>
+                <p class="studio-hint" id="bannerStudioHint"><svg class="i"><use href="#i-info"/></svg> Drag any element to place it freely. It snaps to the center and other elements; arrow keys nudge, Shift moves faster.</p>
               </section>
 
               <section class="control-section">
@@ -2769,7 +2887,36 @@
                     <input id="bannerTextSize" type="range" min="60" max="180" step="5" value="100" aria-label="Selected banner text size">
                     <div class="slider-ends"><span>Smaller</span><span>Larger</span></div>
                   </div>
+                  <div class="slider-card type-size type-opacity">
+                    <div class="slider-head">
+                      <span class="slider-title">Opacity</span>
+                      <span class="slider-value" id="bannerOpacityVal">100%</span>
+                    </div>
+                    <input id="bannerOpacity" type="range" min="15" max="100" step="5" value="100" aria-label="Selected banner element opacity">
+                    <div class="slider-ends"><span>Faint</span><span>Solid</span></div>
+                  </div>
+                  <div class="type-z-row">
+                    <span class="type-label">Layer order</span>
+                    <span class="type-z-actions">
+                      <button class="btn btn-ghost type-z-btn" type="button" data-banner-z="back" aria-label="Send selected banner element to back"><svg class="i"><use href="#i-layers"/></svg>Send back</button>
+                      <button class="btn btn-ghost type-z-btn" type="button" data-banner-z="front" aria-label="Bring selected banner element to front"><svg class="i"><use href="#i-layers"/></svg>Bring front</button>
+                    </span>
+                    <span class="type-z-value" id="bannerZVal">z 3</span>
+                  </div>
                 </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Layout presets</h2><span>Snap on drag</span></div>
+                <div class="banner-preset-grid" role="group" aria-label="Banner layout presets">
+                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="default">Default</button>
+                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="balanced">Balanced</button>
+                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="minimal">Minimal</button>
+                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="left">Left</button>
+                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="center">Center</button>
+                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="bottom">Bottom</button>
+                </div>
+                <p class="control-note">Presets reposition, show and restack the built-in banner elements. Custom labels stay on the banner.</p>
               </section>
 
               <section class="control-section">
@@ -3012,11 +3159,11 @@
                   <div class="collab-main"><div class="collab-name">QA &amp; testing</div><div class="collab-role">@kite · 9 devices</div></div>
                 </div>
                 <div class="collab-row">
-                  <span class="avatar-letter" style="background:linear-gradient(145deg,#ffc9b8,#b97b68);color:#3a1a10">DC</span>
+                  <span class="avatar-letter avatar-letter-dc">DC</span>
                   <div class="collab-main"><div class="collab-name">Documentation</div><div class="collab-role">@mori</div></div>
                 </div>
                 <div class="collab-row">
-                  <span class="avatar-letter" style="background:linear-gradient(145deg,#ffe3a8,#d39a55);color:#3a260d">NT</span>
+                  <span class="avatar-letter avatar-letter-nt">NT</span>
                   <div class="collab-main"><div class="collab-name">Nightly testers</div><div class="collab-role">@nightly · 120 builds</div></div>
                 </div>
               </div>
@@ -3042,6 +3189,26 @@
           </nav>
 
           <!-- ============================== OVERLAYS ============================== -->
+          <div class="overlay-layer" id="sessionLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="session"></div>
+            <div class="sheet session-sheet" id="sessionSheet" role="dialog" aria-modal="true" aria-labelledby="sessionTitle" aria-describedby="sessionSubtitle">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow" id="sessionKicker">Session complete</p>
+                  <h2 class="sheet-title" id="sessionTitle">Game session summary</h2>
+                  <p class="sheet-sub" id="sessionSubtitle"></p>
+                </div>
+                <button class="icon-btn sm" data-close="session" aria-label="Close session summary"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="session-body" id="sessionBody"></div>
+              <div class="session-actions">
+                <button class="btn btn-primary" type="button" data-action="session-tune"><svg class="i"><use href="#i-sliders"/></svg>Tune this game's profile</button>
+                <button class="btn btn-ghost" type="button" data-close="session">Done</button>
+              </div>
+            </div>
+          </div>
+
           <div class="overlay-layer" id="sheetLayer" hidden aria-hidden="true">
             <div class="scrim" data-close="sheet"></div>
             <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-describedby="sheetSubtitle">

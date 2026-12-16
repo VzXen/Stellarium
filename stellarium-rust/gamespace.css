@@ -1212,3 +1212,30 @@ button.gs-set-row:hover { background: rgba(31, 36, 50, 0.82); border-color: rgba
   border-color: rgba(255, 255, 255, 0.10);
 }
 .gs-game-tile.has-img::after { display: none; }
+
+/* ---------- honesty copy, mascot empty state and touch targets ---------- */
+
+.gs-recent-desc {
+  margin: -2px 0 8px;
+  font-size: 8.5px;
+  line-height: 1.45;
+  color: rgba(245, 246, 251, 0.5);
+}
+.gs-recent-empty .empty-mascot {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 2px;
+}
+.gs-text-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+}
+.gs-text-btn:hover { background: rgba(255, 255, 255, 0.07); }
+.gs-round { width: 44px; height: 44px; }
+.gs-avatar { width: 44px; height: 44px; }
+.gs-tab { height: 44px; }
+.gs-set-tab { min-height: 44px; }
+.gs-set-row { min-height: 44px; }

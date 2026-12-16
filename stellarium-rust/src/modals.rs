@@ -228,6 +228,34 @@ impl App {
             Some(ModalAction::ResetAppearance) => {
                 self.reset_appearance();
             }
+            Some(ModalAction::ResetOverrides) => {
+                self.reset_current_app_overrides();
+            }
+            Some(ModalAction::SaveThemePreset) => {
+                let name = input.unwrap_or_default();
+                match self.save_theme_preset(&name) {
+                    Ok(persisted) => {
+                        if persisted {
+                            self.toast(&format!("Theme preset saved · {}", name.trim()), "check");
+                        } else {
+                            self.toast(
+                                "Preset added for this session — local storage is unavailable",
+                                "alert",
+                            );
+                        }
+                    }
+                    Err(message) => {
+                        self.toast(&message, "alert");
+                        if let Some(el) = dom::by_id("modalInput") {
+                            if let Some(field) = el.dyn_ref::<HtmlInputElement>() {
+                                let _ = field.focus();
+                                field.select();
+                            }
+                        }
+                        close = false;
+                    }
+                }
+            }
             Some(ModalAction::ResetAll) => {
                 for app in &mut self.apps {
                     app.fps = 60.0;
@@ -648,7 +676,10 @@ impl App {
         self.save_ui_text("photoPalette", "");
         self.save_ui_text("photoPaletteFp", "");
         self.banner_photo_unsaved = false;
+        self.banner_drag = None;
         host::clear_banner_photo();
+        host::clear_banner_layout();
+        self.set_banner_guides(None, None);
         self.save_ui_text("corners", "rounded");
         self.save_ui_text("navStyle", "floating");
         self.save_ui_text("tabLabels", "selected");

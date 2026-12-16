@@ -365,10 +365,11 @@ impl App {
         if html.is_empty() {
             html = format!(
                 r##"<div class="search-empty">
-      <svg class="i"><use href="#i-search"></use></svg>
+      {}
       <b>No matches</b>
       Nothing found for “{}”.
     </div>"##,
+                dom::mascot_svg("curious", "empty-mascot"),
                 dom::html_escape(&raw_term)
             );
         }

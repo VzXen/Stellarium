@@ -268,3 +268,18 @@ pub fn paint_range_sel(selector: &str) {
 pub fn is_connected(el: &Element) -> bool {
     el.dyn_ref::<Node>().map(|node| node.is_connected()).unwrap_or(false)
 }
+
+/// Builds an inline mascot SVG for one of the contextual moods. Unknown moods
+/// fall back to the neutral crescent so callers cannot point at a missing
+/// symbol id.
+pub fn mascot_svg(mood: &str, class: &str) -> String {
+    let id = match mood {
+        "sleepy" | "curious" | "happy" | "offline" => format!("mascot-{mood}"),
+        _ => "mascot".to_string(),
+    };
+    format!(
+        r##"<svg class="{}" viewBox="0 0 100 100" aria-hidden="true"><use href="#{}"></use></svg>"##,
+        html_escape(class),
+        id
+    )
+}

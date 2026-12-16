@@ -6,11 +6,53 @@ use web_sys::Element;
 
 use crate::data;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct BannerConf {
     pub x: f64,
     pub y: f64,
     pub on: bool,
+    pub opacity: f64,
+    pub z: i32,
+}
+
+impl Default for BannerConf {
+    fn default() -> Self {
+        Self {
+            x: 50.0,
+            y: 50.0,
+            on: true,
+            opacity: 1.0,
+            z: 0,
+        }
+    }
+}
+
+/// One completed game session written by the AZenith daemon to
+/// `session_history.json`. Negative numbers and nulls mean "not reported";
+/// they are never displayed as real readings.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct SessionRecord {
+    pub pkg: String,
+    pub label: String,
+    pub started: u64,
+    pub ended: u64,
+    pub duration: u64,
+    pub profile: String,
+    /// Average FPS; negative means unavailable.
+    pub fps_avg: i64,
+    /// Minimum FPS; negative means unavailable.
+    pub fps_min: i64,
+    pub low1: Option<f64>,
+    pub low01: Option<f64>,
+    pub jank: Option<u64>,
+    /// Peak SoC temperature in tenths of a degree Celsius; -1 is unavailable.
+    pub cpu_max: i64,
+    pub bat_start: Option<i64>,
+    pub bat_end: Option<i64>,
+    pub bat_delta: Option<i64>,
+    pub boost_secs: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -206,6 +248,7 @@ pub struct HostStatus {
     pub hwui_vulkan: bool,
     pub renderer_options: Vec<String>,
     pub gpu_drivers: Vec<String>,
+    pub sessions: Vec<SessionRecord>,
 }
 
 impl Default for HostStatus {
@@ -250,6 +293,7 @@ impl Default for HostStatus {
             hwui_vulkan: false,
             renderer_options: Vec::new(),
             gpu_drivers: Vec::new(),
+            sessions: Vec::new(),
         }
     }
 }
@@ -345,6 +389,20 @@ pub struct AppProfile {
     pub service: bool,
     pub ue4: bool,
     pub overrides: HashMap<String, String>,
+}
+
+impl AppProfile {
+    /// Overrides that actually differ from the inherited (Default) value.
+    pub fn override_count(&self) -> usize {
+        self.overrides
+            .values()
+            .filter(|value| !value.is_empty() && value.as_str() != "Default")
+            .count()
+    }
+
+    pub fn has_active_overrides(&self) -> bool {
+        self.override_count() > 0
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -451,6 +509,8 @@ pub enum ModalAction {
     ResetAll,
     ResetEggs,
     DisplayName,
+    ResetOverrides,
+    SaveThemePreset,
 }
 
 pub struct EggPress {
@@ -508,6 +568,8 @@ pub struct App {
     pub banner_return: String,
     pub current_app_id: Option<String>,
     pub filter: String,
+    /// When true the Apps list only shows profiles with at least one override.
+    pub only_overridden: bool,
     pub sort_mode: String,
     pub use_counter: u64,
     pub last_used: HashMap<String, u64>,
@@ -563,6 +625,16 @@ pub struct App {
     pub cache: String,
     pub catalog: Vec<EggCatalogEntry>,
     pub prefs: HashMap<String, String>,
+    /// Session currently shown in the end-of-game summary sheet, if any.
+    pub session_current: Option<SessionRecord>,
+    /// Session keys already offered (or observed before the game ended) so a
+    /// summary is shown at most once per completed session.
+    pub session_seen: HashSet<String>,
+    /// True after the first live root snapshot seeded `session_seen`, so old
+    /// history never pops up as if it just finished.
+    pub session_baseline: bool,
+    /// User-saved theme packs (sanitized; built-ins are compiled in).
+    pub theme_custom: Vec<crate::themes::ThemePack>,
 }
 
 impl App {
@@ -589,6 +661,7 @@ impl App {
             banner_return: "appearance".into(),
             current_app_id: Some("ml".into()),
             filter: "all".into(),
+            only_overridden: false,
             sort_mode: "name".into(),
             use_counter: 1000,
             last_used,
@@ -632,6 +705,10 @@ impl App {
             cache: "—".into(),
             catalog,
             prefs: HashMap::new(),
+            session_current: None,
+            session_seen: HashSet::new(),
+            session_baseline: false,
+            theme_custom: Vec::new(),
         }
     }
 

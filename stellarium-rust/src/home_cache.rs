@@ -184,6 +184,8 @@ fn sanitize_host(mut host: HostStatus) -> HostStatus {
     if host.display.is_empty() && host.width > 0 && host.height > 0 {
         host.display = format!("{} \u{00d7} {}", host.width, host.height);
     }
+    // Session summaries only come from a live snapshot, never a cached one.
+    host.sessions.clear();
     host
 }
 
@@ -256,6 +258,7 @@ mod tests {
             hwui_vulkan: true,
             renderer_options: vec!["skiagl".into(), "skiavk".into()],
             gpu_drivers: vec!["stock".into()],
+            sessions: Vec::new(),
         }
     }
 
