@@ -863,6 +863,12 @@ impl App {
     }
 
     pub fn open_choice(&mut self, key: &str) {
+        if key == "gpuPowerCap"
+            && crate::prefs::pref_support(self, key) == crate::prefs::Support::Unsupported
+        {
+            self.toast("GPU Power Cap is not supported on this device", "alert");
+            return;
+        }
         let Some(spec) = self.choice_spec(key) else {
             return;
         };
@@ -923,13 +929,15 @@ impl App {
         };
         self.apply_choice_value(&key, value);
         self.close_sheet();
-        self.toast(
-            &format!("{} · {}", spec.title, option.title),
-            "check",
-        );
+        if key == "gpuPowerCap" {
+            // The Preferences commit already reported the outcome (with Undo).
+            return;
+        }
+        self.toast(&format!("{} · {}", spec.title, option.title), "check");
     }
 
     fn apply_choice_value(&mut self, key: &str, value: &str) {
+        self.pending_choice_note = None;
         if let Some(override_key) = override_key(key) {
             self.set_app_override(override_key, value);
             if let Some(target) =
@@ -1064,12 +1072,37 @@ impl App {
                 self.toast(&format!("Display color · {value}"), "palette");
             }
             "gpuPowerCap" => {
-                self.parity.gpu_power_cap = value.into();
-                dom::set_text("#gpuPowerCapValue", value);
-                if self.host.connected {
-                    let config = host::gpu_cap_to_config(value);
-                    host::set_config("gpu_cap", &config);
-                    host::profilesettings("SetGpuCap", &config);
+                let before = crate::prefs::pref_values(self);
+                let mut after = before.clone();
+                after.gpu_power_cap = value.into();
+                if after.gpu_power_cap != "Disabled"
+                    && after
+                        .toggles
+                        .get("prefDynamicGpuCap")
+                        .copied()
+                        .unwrap_or(false)
+                {
+                    after.toggles.insert("prefDynamicGpuCap".into(), false);
+                    self.pending_choice_note =
+                        Some("Dynamic GPU cap off · conflicts with GPU Power Cap".into());
+                }
+                let action = format!("GPU Power Cap · {}", value);
+                let outcome =
+                    crate::prefs::commit_pref_values(self, before, &mut after, &action);
+                let note = self.pending_choice_note.take();
+                let message = match note {
+                    Some(note) => format!("{action} · {note}"),
+                    None => action.clone(),
+                };
+                let icon = if message.contains("conflicts") {
+                    "info"
+                } else {
+                    "check"
+                };
+                if outcome.changed.is_empty() {
+                    self.toast(&message, icon);
+                } else {
+                    self.toast_action(&message, icon, "Undo", "prefs-undo", 6_000);
                 }
             }
             "preloadBudget" => {

@@ -19,6 +19,8 @@ impl App {
         self.render_color();
         self.render_parity_summaries();
         self.render_guard_controls();
+        self.render_prefs_presets();
+        self.render_prefs_ui();
         self.render_game_space();
         self.apply_appearance();
     }
@@ -182,7 +184,7 @@ impl App {
             },
         );
 
-        for chip in dom::qsa(".filter-chip") {
+        for chip in dom::qsa(".filter-chip[data-filter]") {
             let active = dom::get_attr_el(&chip, "data-filter").as_deref() == Some(&self.filter);
             dom::toggle_class(&chip, "is-active", active);
         }
@@ -400,7 +402,7 @@ impl App {
             },
         );
         dom::paint_range_sel("#swappinessSlider");
-        if let Some(button) = dom::qs("[data-toggle='walttunes']") {
+        if let Some(button) = dom::qs("#waltRow [data-toggle='walttunes']") {
             let supported = !self.host.connected || self.host.walt;
             dom::toggle_class(&button, "is-locked", !supported);
             dom::set_attr_el(&button, "aria-disabled", if supported { "false" } else { "true" });
@@ -408,7 +410,7 @@ impl App {
         dom::set_text(
             "#waltSub",
             if self.host.connected && !self.host.walt {
-                "Requires a Qualcomm WALT kernel. Not available on this device."
+                "Requires a WALT kernel. Not available on this device."
             } else {
                 "Tune WALT task placement instead of scheduler tuning."
             },
@@ -1093,6 +1095,7 @@ impl App {
             }
         }
         dom::set_text("#gpuPowerCapValue", &self.parity.gpu_power_cap);
+        self.render_guard_live_context();
     }
 
     pub fn read_toggle(&self, key: &str) -> bool {

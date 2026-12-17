@@ -384,7 +384,7 @@ public final class RootBridge {
             root.put("device", device());
             root.put("engine", engine(hasRoot));
             root.put("available", hasRoot ? availableModes() : new JSONObject());
-            root.put("features", featuresFrom(config));
+            root.put("features", featuresFrom(config, hasRoot));
             root.put("prefs", prefsJson());
             JSONObject applist = root.optJSONObject("applist");
             root.put("labels", appLabels(applist));
@@ -782,7 +782,8 @@ public final class RootBridge {
 
     @JavascriptInterface
     public String features() {
-        return featuresFrom(parseObject(root() ? readFile(CONFIG_PATH) : "")).toString();
+        boolean hasRoot = root();
+        return featuresFrom(parseObject(hasRoot ? readFile(CONFIG_PATH) : ""), hasRoot).toString();
     }
 
     @JavascriptInterface
@@ -1078,7 +1079,7 @@ public final class RootBridge {
         return out;
     }
 
-    private static JSONObject featuresFrom(JSONObject config) {
+    private JSONObject featuresFrom(JSONObject config, boolean hasRoot) {
         JSONObject features = new JSONObject();
         try {
             String soc = config.optString("soc_type", "");
@@ -1093,10 +1094,43 @@ public final class RootBridge {
                     || hardware.startsWith("mt")
                     || hardware.contains("mediatek");
             features.put("soc", qualcomm ? "qualcomm" : mediatek ? "mediatek" : "other");
-            features.put("walt", qualcomm);
             features.put("walttunes", config.optBoolean("walttunes", false));
             features.put("preloadBudget", config.optString("preload_budget", "500M"));
             features.put("bypassPath", config.optString("bypass_path", ""));
+            features.put("surfaceFlinger", "running".equals(readProp("init.svc.surfaceflinger")));
+            if (hasRoot) {
+                // One root shell probes the optional kernel interfaces. A flag
+                // stays absent when the probe yields no answer, so the UI can
+                // say "status unknown" instead of a false negative.
+                String probe = exec(
+                        "( [ -e /sys/kernel/mm/ksm/run ] && echo ksm=1 || echo ksm=0 );"
+                                + " ( [ -e /proc/gpufreqv2/gpu_working_opp_table ] && echo gpuOpp=1 || echo gpuOpp=0 );"
+                                + " ( ls -d /sys/devices/system/cpu/cpufreq/policy*/walt >/dev/null 2>&1 && echo walt=1 || echo walt=0 );"
+                                + " ( if ls -d /sys/devices/platform/soc/*mali*/scheduling >/dev/null 2>&1"
+                                + " || [ -d /sys/class/misc/mali0/scheduling ]"
+                                + " || [ -d /sys/class/misc/mali0/device/scheduling ]; then echo mali=1; else echo mali=0; fi )",
+                        12).out;
+                LinkedHashMap<String, String> probed = new LinkedHashMap<>();
+                for (String line : probe.split("\n")) {
+                    String value = line.trim();
+                    int eq = value.indexOf('=');
+                    if (eq > 0) {
+                        probed.put(value.substring(0, eq), value.substring(eq + 1));
+                    }
+                }
+                if (probed.containsKey("walt")) {
+                    features.put("walt", "1".equals(probed.get("walt")));
+                }
+                if (probed.containsKey("ksm")) {
+                    features.put("ksm", "1".equals(probed.get("ksm")));
+                }
+                if (probed.containsKey("gpuOpp")) {
+                    features.put("gpuOpp", "1".equals(probed.get("gpuOpp")));
+                }
+                if (probed.containsKey("mali")) {
+                    features.put("mali", "1".equals(probed.get("mali")));
+                }
+            }
         } catch (Exception ignored) {
         }
         return features;

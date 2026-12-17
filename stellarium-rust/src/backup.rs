@@ -21,6 +21,7 @@ use crate::choices::OVERRIDE_KEYS;
 use crate::dom;
 use crate::host;
 use crate::modals::{copy_text, ModalOptions};
+use crate::prefs::{self, PrefsPreset};
 use crate::state::{App, AppProfile, BannerConf, BannerSnapshot, CustomText, TextStyle};
 use crate::themes::{self, ThemePack};
 use crate::with_app_mut;
@@ -53,6 +54,8 @@ pub struct BackupFile {
     #[serde(default)]
     pub theme_presets: Vec<ThemePack>,
     #[serde(default)]
+    pub prefs_presets: Vec<PrefsPreset>,
+    #[serde(default)]
     pub banner: BannerSnapshot,
 }
 
@@ -65,6 +68,7 @@ impl Default for BackupFile {
             preferences: BTreeMap::new(),
             app_overrides: BTreeMap::new(),
             theme_presets: Vec::new(),
+            prefs_presets: Vec::new(),
             banner: BannerSnapshot::default(),
         }
     }
@@ -80,6 +84,8 @@ pub struct ParsedBackup {
     pub rejected_overrides: usize,
     pub presets: Vec<ThemePack>,
     pub rejected_presets: usize,
+    pub prefs_presets: Vec<PrefsPreset>,
+    pub rejected_prefs_presets: usize,
     /// `None` when the file has no banner section or the section is unusable.
     pub banner: Option<BannerSnapshot>,
     pub rejected_banner: usize,
@@ -96,6 +102,9 @@ pub struct BackupReport {
     pub presets: usize,
     pub presets_saved: bool,
     pub rejected_presets: usize,
+    pub prefs_presets: usize,
+    pub prefs_presets_saved: bool,
+    pub rejected_prefs_presets: usize,
     pub banner: bool,
     pub banner_saved: bool,
     pub rejected_banner: usize,
@@ -103,11 +112,19 @@ pub struct BackupReport {
 
 impl BackupReport {
     pub fn rejected_total(&self) -> usize {
-        self.rejected_preferences + self.rejected_overrides + self.rejected_presets + self.rejected_banner
+        self.rejected_preferences
+            + self.rejected_overrides
+            + self.rejected_presets
+            + self.rejected_prefs_presets
+            + self.rejected_banner
     }
 
     pub fn applied_total(&self) -> usize {
-        self.preferences + self.override_entries + self.presets + usize::from(self.banner)
+        self.preferences
+            + self.override_entries
+            + self.presets
+            + self.prefs_presets
+            + usize::from(self.banner)
     }
 
     /// Title and icon for the report modal, kept honest when nothing applied.
@@ -175,6 +192,30 @@ impl BackupReport {
             "Theme presets · none in backup".to_string()
         };
         lines.push(preset_line);
+        let prefs_preset_line = if self.prefs_presets > 0 {
+            let saved = if self.prefs_presets_saved {
+                String::new()
+            } else {
+                " (this session only — storage rejected the save)".to_string()
+            };
+            let skipped = if self.rejected_prefs_presets > 0 {
+                format!(" · {} skipped", self.rejected_prefs_presets)
+            } else {
+                String::new()
+            };
+            format!(
+                "Preference presets · {} restored{saved}{skipped}",
+                self.prefs_presets
+            )
+        } else if self.rejected_prefs_presets > 0 {
+            format!(
+                "Preference presets · kept current · {} skipped",
+                self.rejected_prefs_presets
+            )
+        } else {
+            "Preference presets · none in backup".to_string()
+        };
+        lines.push(prefs_preset_line);
         let banner_line = if self.banner {
             let saved = if self.banner_saved {
                 String::new()
@@ -550,6 +591,16 @@ pub fn parse_backup(raw: &str) -> Result<ParsedBackup, String> {
         Some(_) => parsed.rejected_presets += 1,
     }
 
+    match obj.get("prefs_presets") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(entries)) => {
+            let (presets, rejected) = prefs::sanitize_preset_values(entries);
+            parsed.prefs_presets = presets;
+            parsed.rejected_prefs_presets = rejected;
+        }
+        Some(_) => parsed.rejected_prefs_presets += 1,
+    }
+
     match obj.get("banner") {
         None | Some(Value::Null) => {}
         Some(banner) => match sanitize_backup_banner(banner) {
@@ -631,6 +682,7 @@ impl App {
             preferences: collect_preferences(&self.prefs, local.as_ref()),
             app_overrides: collect_overrides(&self.apps),
             theme_presets: self.theme_custom.clone(),
+            prefs_presets: self.prefs_presets.clone(),
             banner: self.banner_snapshot(),
         };
         let Ok(json) = serde_json::to_string_pretty(&payload) else {
@@ -721,7 +773,7 @@ impl App {
         let (title, icon, tone) = report.headline();
         let lines = report.lines();
         let mut options = ModalOptions::new(title);
-        options.body = "JSON backups cover UI preferences, per-app overrides, theme presets and Banner Studio layout.".into();
+        options.body = "JSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.".into();
         options.icon = icon.into();
         options.tone = tone.into();
         options.list = lines;
@@ -736,6 +788,7 @@ impl App {
             rejected_preferences: parsed.rejected_preferences,
             rejected_overrides: parsed.rejected_overrides,
             rejected_presets: parsed.rejected_presets,
+            rejected_prefs_presets: parsed.rejected_prefs_presets,
             rejected_banner: parsed.rejected_banner,
             ..Default::default()
         };
@@ -808,7 +861,16 @@ impl App {
             self.render_theme_packs();
         }
 
-        // 4. Banner Studio layout and custom labels.
+        // 4. Preference presets: only replace the saved list when at least one
+        // preset validated, so a rejected backup never wipes existing ones.
+        if !parsed.prefs_presets.is_empty() {
+            self.prefs_presets = parsed.prefs_presets;
+            report.prefs_presets = self.prefs_presets.len();
+            report.prefs_presets_saved = self.persist_prefs_presets();
+            self.render_prefs_presets();
+        }
+
+        // 5. Banner Studio layout and custom labels.
         if let Some(snapshot) = parsed.banner {
             report.banner_saved = self.restore_banner_snapshot(snapshot);
             report.banner = true;
@@ -884,6 +946,14 @@ mod tests {
                 palette: "mint".into(),
                 ..ThemePack::default()
             }],
+            prefs_presets: vec![PrefsPreset {
+                name: "Night play".into(),
+                values: {
+                    let mut values = prefs::PrefValues::default();
+                    values.toggles.insert("walttunes".into(), true);
+                    values
+                },
+            }],
             banner,
         }
     }
@@ -897,12 +967,20 @@ mod tests {
         assert_eq!(parsed.rejected_preferences, 0);
         assert_eq!(parsed.rejected_overrides, 0);
         assert_eq!(parsed.rejected_presets, 0);
+        assert_eq!(parsed.rejected_prefs_presets, 0);
         assert_eq!(parsed.rejected_banner, 0);
         assert_eq!(parsed.preferences, payload.preferences);
         assert_eq!(parsed.app_overrides, payload.app_overrides);
         assert_eq!(parsed.presets.len(), 1);
         assert_eq!(parsed.presets[0].name, "My preset");
         assert!(!parsed.presets[0].builtin);
+        assert_eq!(parsed.prefs_presets.len(), 1);
+        assert_eq!(parsed.prefs_presets[0].name, "Night play");
+        assert_eq!(
+            parsed.prefs_presets[0].values.toggles.get("walttunes"),
+            Some(&true)
+        );
+        assert_eq!(parsed.prefs_presets[0].values.toggles.len(), 22);
         let snapshot = parsed.banner.expect("banner section present");
         assert_eq!(snapshot.layout.get("kernel").map(|c| c.x), Some(12.5));
         assert!(!snapshot.layout["kernel"].on);
@@ -971,6 +1049,12 @@ mod tests {
                 { "name": "", "theme": "dark" },
                 "not an object"
             ],
+            "prefs_presets": [
+                { "name": "Night", "values": { "toggles": { "walttunes": true }, "guard_temp": 90.0 } },
+                { "name": "night", "values": {} },
+                { "name": "", "values": {} },
+                "not an object"
+            ],
             "banner": {
                 "layout": {
                     "kernel": { "x": 250.0, "y": -12.0, "on": false, "opacity": 0.01, "z": 99 },
@@ -1012,6 +1096,16 @@ mod tests {
         assert_eq!(parsed.presets.len(), 1);
         assert_eq!(parsed.presets[0].name, "Kept");
         assert_eq!(parsed.rejected_presets, 4);
+
+        assert_eq!(parsed.prefs_presets.len(), 1);
+        assert_eq!(parsed.prefs_presets[0].name, "Night");
+        assert_eq!(
+            parsed.prefs_presets[0].values.toggles.get("walttunes"),
+            Some(&true)
+        );
+        assert_eq!(parsed.prefs_presets[0].values.toggles.len(), 22);
+        assert_eq!(parsed.prefs_presets[0].values.guard_temp, 55.0);
+        assert_eq!(parsed.rejected_prefs_presets, 3);
 
         let snapshot = parsed.banner.expect("banner accepted");
         let kernel = &snapshot.layout["kernel"];
@@ -1104,6 +1198,9 @@ mod tests {
             presets: 1,
             presets_saved: false,
             rejected_presets: 0,
+            prefs_presets: 2,
+            prefs_presets_saved: true,
+            rejected_prefs_presets: 1,
             banner: true,
             banner_saved: true,
             rejected_banner: 1,
@@ -1113,18 +1210,21 @@ mod tests {
         assert!(lines[0].contains("3 restored") && lines[0].contains("1 skipped"));
         assert!(lines[1].contains("2 restored on 1 app") && lines[1].contains("2 skipped"));
         assert!(lines[2].contains("this session only"));
-        assert!(lines[3].contains("restored") && lines[3].contains("1 skipped"));
-        assert!(lines[4].contains("not included"));
+        assert!(lines[3].contains("Preference presets") && lines[3].contains("2 restored") && lines[3].contains("1 skipped"));
+        assert!(lines[4].contains("restored") && lines[4].contains("1 skipped"));
+        assert!(lines[5].contains("not included"));
 
         let skipped_only = BackupReport {
             rejected_overrides: 2,
             rejected_presets: 1,
+            rejected_prefs_presets: 1,
             ..Default::default()
         };
         assert_eq!(skipped_only.headline().0, "Backup skipped");
         let lines = skipped_only.lines();
         assert!(lines[1].contains("skipped"));
         assert!(lines[2].contains("kept current"));
+        assert!(lines[3].contains("kept current"));
 
         let empty = BackupReport::default();
         assert_eq!(empty.headline().0, "Nothing to restore");

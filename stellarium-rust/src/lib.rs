@@ -9,6 +9,7 @@ mod host;
 mod modals;
 mod onboard;
 mod photo;
+mod prefs;
 mod render;
 mod search;
 mod session;
@@ -266,6 +267,39 @@ impl App {
                     self.open_search_entry(index);
                 }
             }
+            return;
+        }
+        if let Some(action) = dom::closest(&target, "[data-toast-action]") {
+            let id = dom::get_attr_el(&action, "data-toast-action").unwrap_or_default();
+            if id == "prefs-undo" {
+                self.undo_prefs();
+            }
+            return;
+        }
+        if let Some(chip) = dom::closest(&target, "[data-prefs-filter]") {
+            self.prefs_filter =
+                dom::get_attr_el(&chip, "data-prefs-filter").unwrap_or_else(|| "all".into());
+            self.render_prefs_ui();
+            return;
+        }
+        if dom::closest(&target, "[data-prefs-only-changed]").is_some() {
+            self.prefs_only_changed = !self.prefs_only_changed;
+            self.render_prefs_ui();
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-prefs-reset-group]") {
+            let group = dom::get_attr_el(&button, "data-prefs-reset-group").unwrap_or_default();
+            self.confirm_reset_prefs_group(&group);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-prefs-preset-delete]") {
+            let name = dom::get_attr_el(&button, "data-prefs-preset-delete").unwrap_or_default();
+            self.delete_prefs_preset(&name);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-prefs-preset]") {
+            let name = dom::get_attr_el(&button, "data-prefs-preset").unwrap_or_default();
+            self.request_apply_prefs_preset(&name);
             return;
         }
         if let Some(chip) = dom::closest(&target, "[data-filter]") {
@@ -604,7 +638,8 @@ impl App {
             "reset-appearance" => self.confirm_reset_appearance(),
             "reset-fpsgo" => self.reset_fpsgo(),
             "reset-governor" => self.reset_governor(),
-            "reset-preferences" => self.reset_preferences(),
+            "reset-preferences" => self.confirm_reset_preferences(),
+            "save-prefs-preset" => self.prompt_save_prefs_preset(),
             "reset-color" => self.reset_color(),
             "bypass-check" => self.start_bypass_scan(),
             "bypass-nodes" => self.load_bypass_nodes(),
@@ -766,16 +801,28 @@ impl App {
                 self.render_bypass();
             }
             "guardTemp" => {
+                if self.prefs_slider_before.is_none() {
+                    self.prefs_slider_before = Some(crate::prefs::pref_values(self));
+                }
                 self.parity.guard_temp = input.value().parse().unwrap_or(45.0);
                 self.render_guard_controls();
+                self.render_prefs_ui();
             }
             "guardBattery" => {
+                if self.prefs_slider_before.is_none() {
+                    self.prefs_slider_before = Some(crate::prefs::pref_values(self));
+                }
                 self.parity.guard_battery = input.value().parse().unwrap_or(15.0);
                 self.render_guard_controls();
+                self.render_prefs_ui();
             }
             "boostDuration" => {
+                if self.prefs_slider_before.is_none() {
+                    self.prefs_slider_before = Some(crate::prefs::pref_values(self));
+                }
                 self.parity.boost_duration = input.value().parse().unwrap_or(25.0);
                 self.render_guard_controls();
+                self.render_prefs_ui();
             }
             "colorR" => self.set_color_channel("red", input.value().parse().unwrap_or(1000.0)),
             "colorG" => self.set_color_channel("green", input.value().parse().unwrap_or(1000.0)),
@@ -870,7 +917,10 @@ impl App {
             }
             "govOffset" => self.push_freq_offset(),
             "bypassThreshold" | "cutOffLevel" => self.push_bypass(),
-            "guardTemp" | "guardBattery" | "boostDuration" => self.push_guard(),
+            "guardTemp" | "guardBattery" | "boostDuration" => {
+                let id = input.id();
+                self.finish_pref_slider(id.as_str());
+            }
             "swappinessSlider" => {
                 host::set_pref("ui.swappiness", &format!("{:.0}", self.advanced.swappiness));
             }
@@ -1386,18 +1436,60 @@ impl App {
     }
 
     pub fn toast(&mut self, message: &str, icon: &str) {
+        self.show_toast(message, icon, None, 2_500);
+    }
+
+    pub fn toast_action(
+        &mut self,
+        message: &str,
+        icon: &str,
+        action_label: &str,
+        action_id: &str,
+        duration_ms: u32,
+    ) {
+        self.show_toast(message, icon, Some((action_label, action_id)), duration_ms);
+    }
+
+    fn show_toast(
+        &mut self,
+        message: &str,
+        icon: &str,
+        action: Option<(&str, &str)>,
+        duration_ms: u32,
+    ) {
         dom::set_text("#toastText", message);
         dom::set_attr("#toastIcon", "href", &format!("#i-{icon}"));
+        let has_action = action.is_some();
+        if let Some((label, id)) = action {
+            dom::set_text("#toastAction", label);
+            dom::set_attr("#toastAction", "data-toast-action", id);
+            dom::set_hidden("#toastAction", false);
+            self.toast_action_id = Some(id.to_string());
+        } else {
+            dom::set_text("#toastAction", "");
+            dom::set_attr("#toastAction", "data-toast-action", "");
+            dom::set_hidden("#toastAction", true);
+            self.toast_action_id = None;
+        }
         if let Some(toast) = dom::by_id("toast") {
             dom::add_class(&toast, "is-visible");
+            dom::toggle_class(&toast, "has-action", has_action);
         }
         if let Some(timer) = self.toast_timer.take() {
             timer.cancel();
         }
-        self.toast_timer = Timeout::new(2_500, || {
-            if let Some(toast) = dom::by_id("toast") {
-                dom::remove_class(&toast, "is-visible");
-            }
+        self.toast_timer = Timeout::new(duration_ms, || {
+            crate::with_app_mut(|app| {
+                if let Some(toast) = dom::by_id("toast") {
+                    dom::remove_class(&toast, "is-visible");
+                    dom::remove_class(&toast, "has-action");
+                }
+                dom::set_hidden("#toastAction", true);
+                let had_action = app.toast_action_id.take().is_some();
+                if had_action {
+                    app.prefs_undo = None;
+                }
+            });
         })
         .into();
     }
@@ -1537,6 +1629,9 @@ impl App {
 
     pub fn close_modal(&mut self) {
         self.modal_action = None;
+        self.pending_risky_toggle = None;
+        self.pending_risky_preset = None;
+        self.pending_prefs_group = None;
         self.close_layer("modalLayer");
     }
 
@@ -1788,8 +1883,8 @@ impl App {
                 );
             }
             _ => {
-                if key == "walttunes" && self.host.connected && !self.host.walt {
-                    self.toast("WALT is not available on this kernel", "cpu");
+                if crate::prefs::is_pref_toggle(key) {
+                    self.toggle_pref(key);
                     return;
                 }
                 if let Some(value) = self.parity.toggles.get_mut(key) {
@@ -1809,14 +1904,6 @@ impl App {
                         // the native receiver and Android toast honour it even
                         // while the WebView is suspended.
                         self.save_ui_pref(key, on);
-                    }
-                    if key == "walttunes" && on {
-                        self.parity.toggles.insert("prefSchedulerTuning".into(), false);
-                        host::set_config_bool("schedtunes", false);
-                    }
-                    if key == "prefSchedulerTuning" && on {
-                        self.parity.toggles.insert("walttunes".into(), false);
-                        host::set_config_bool("walttunes", false);
                     }
                     self.sync_switches();
                     if key == "fpsgoEnabled" || key == "fpsgoGed" {

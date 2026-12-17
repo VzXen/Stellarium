@@ -256,6 +256,53 @@ impl App {
                     }
                 }
             }
+            Some(ModalAction::SavePrefsPreset) => {
+                let name = input.unwrap_or_default();
+                match self.save_prefs_preset(&name) {
+                    Ok(persisted) => {
+                        if persisted {
+                            self.toast(
+                                &format!(
+                                    "Preference preset saved · {}",
+                                    crate::prefs::clean_preset_name(&name)
+                                ),
+                                "check",
+                            );
+                        } else {
+                            self.toast(
+                                "Preset added for this session — local storage is unavailable",
+                                "alert",
+                            );
+                        }
+                    }
+                    Err(message) => {
+                        self.toast(&message, "alert");
+                        if let Some(el) = dom::by_id("modalInput") {
+                            if let Some(field) = el.dyn_ref::<HtmlInputElement>() {
+                                let _ = field.focus();
+                                field.select();
+                            }
+                        }
+                        close = false;
+                    }
+                }
+            }
+            Some(ModalAction::ResetPreferences) => {
+                self.reset_preferences();
+            }
+            Some(ModalAction::ResetPrefsGroup) => {
+                if let Some(group) = self.pending_prefs_group.take() {
+                    self.reset_prefs_group(&group);
+                }
+            }
+            Some(ModalAction::EnableRiskyPref) => {
+                if let Some(name) = self.pending_risky_preset.take() {
+                    self.pending_risky_toggle = None;
+                    self.apply_prefs_preset_direct(&name);
+                } else if let Some(key) = self.pending_risky_toggle.take() {
+                    self.confirm_risky_pref_toggle(&key);
+                }
+            }
             Some(ModalAction::ResetAll) => {
                 for app in &mut self.apps {
                     app.fps = 60.0;
@@ -765,53 +812,6 @@ impl App {
         self.render_tweaks();
         self.render_parity_summaries();
         self.toast("Governor settings restored", "rotate");
-    }
-
-    pub fn reset_preferences(&mut self) {
-        let defaults = data::default_toggles();
-        let keys = [
-            "prefSchedulerTuning",
-            "prefSurfaceFlingerLatency",
-            "prefSurfaceFlingerImage",
-            "prefHighTouchPolling",
-            "prefJitCompilation",
-            "prefDisableTracing",
-            "prefDisableSystemLogging",
-            "prefGpuScheduling",
-            "prefSustainedGaming",
-            "prefDynamicGpuCap",
-            "prefUe4ThreadAffinity",
-            "prefDisableAnisotropic",
-            "prefKsm",
-            "prefGameMemoryPreset",
-            "prefGameIoPreset",
-            "prefDisableThermal",
-            "prefExternalThermal",
-            "thermalGuard",
-            "gameLaunchBoost",
-            "launchMemoryBoost",
-            "gameSessionSummary",
-        ];
-        for key in keys {
-            if let Some(value) = defaults.get(key) {
-                self.parity.toggles.insert(key.to_string(), *value);
-                self.push_toggle(key, *value);
-            }
-        }
-        self.parity.gpu_power_cap = "Disabled".into();
-        self.parity.guard_temp = 45.0;
-        self.parity.guard_battery = 15.0;
-        self.parity.boost_duration = 25.0;
-        if self.host.connected {
-            let gpu_cap = host::gpu_cap_to_config("Disabled");
-            host::set_config("gpu_cap", &gpu_cap);
-            host::profilesettings("SetGpuCap", &gpu_cap);
-        }
-        self.push_guard();
-        self.sync_switches();
-        self.render_guard_controls();
-        self.render_apps();
-        self.toast("Preferences restored", "rotate");
     }
 
     pub fn reset_color(&mut self) {

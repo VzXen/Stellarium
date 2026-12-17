@@ -32,6 +32,7 @@ impl App {
             self.banner_photo_unsaved = false;
         }
         self.load_custom_theme_packs();
+        self.load_prefs_presets();
         self.load_banner_layout();
         if let Some(prefs) = host::local_prefs() {
             self.apply_prefs(Some(&prefs));
@@ -295,6 +296,8 @@ impl App {
 
         if !root {
             self.host.service = false;
+            self.host.features.clear();
+            self.host.walt = false;
             // Status reads are unavailable without root. Clear any transient
             // values (possibly hydrated from the cache) instead of letting
             // stale battery, CPU or PID numbers look live next to the gate.
@@ -308,6 +311,11 @@ impl App {
             self.host.fpsgo_node = -1;
             self.host.pid.clear();
             self.host.sessions.clear();
+            // A denied root read cannot verify daemon writes. Drop any
+            // in-flight verification instead of leaving a false "Applying…".
+            self.prefs_pending = None;
+            self.prefs_failed.clear();
+            self.prefs_failed_expected.clear();
             self.render_session_history();
             // A root-denied read invalidates the last-known dashboard: drop
             // the persisted cache and the cached sparkline window so a later
@@ -322,6 +330,7 @@ impl App {
             if full {
                 self.render_advanced();
                 self.render_apps();
+                self.render_prefs_ui();
             }
             if full || was_cached || !was_live {
                 self.tweaks.thermal = "balanced".to_string();
@@ -331,6 +340,7 @@ impl App {
             }
             self.sync_status_notification();
             self.render_host_telemetry_view(false);
+            self.render_guard_live_context();
             return;
         }
 
@@ -351,7 +361,18 @@ impl App {
                     .toggles
                     .insert("showAppIcon".into(), host::launcher_visible());
             }
+            self.host.features.clear();
+            self.host.walt = false;
             if let Some(features) = snapshot.get("features") {
+                if let Some(map) = features.as_object() {
+                    for (key, value) in map {
+                        if let Some(flag) = value.as_bool() {
+                            if key.chars().count() <= 40 {
+                                self.host.features.insert(key.clone(), flag);
+                            }
+                        }
+                    }
+                }
                 self.host.walt = features
                     .get("walt")
                     .and_then(Value::as_bool)
@@ -395,6 +416,7 @@ impl App {
             self.render_bypass();
             self.render_color();
             self.render_guard_controls();
+            self.render_prefs_ui();
             self.render_advanced();
             self.render_more();
             self.render_apps();
@@ -403,6 +425,7 @@ impl App {
         }
         self.sync_status_notification();
         self.render_host_telemetry_view(true);
+        self.render_guard_live_context();
         self.persist_home_cache();
         if full {
             self.schedule_visible_icons();
@@ -651,6 +674,7 @@ impl App {
         if let Some(value) = number(config.get("auto_cutoff_threshold")) {
             self.tweaks.charging = format!("{value}");
         }
+        self.verify_prefs_pending(config);
     }
 
     /// Local preferences for controls the daemon does not own.

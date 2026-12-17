@@ -1878,279 +1878,542 @@
             </div>
 
             <div class="page-body detail-body">
+              <div class="prefs-toolbar" role="region" aria-label="Preferences tools">
+                <div class="prefs-toolbar-row">
+                  <span class="prefs-changed" id="prefsChangedCount">Changed (0)</span>
+                  <button class="filter-chip prefs-only-changed" type="button" data-prefs-only-changed aria-pressed="false">Only changed</button>
+                  <button class="prefs-preset-add" type="button" data-action="save-prefs-preset" aria-label="Save current preferences as a preset"><svg class="i"><use href="#i-plus"/></svg><span>Save preset</span></button>
+                </div>
+                <div class="pref-filter-row" role="group" aria-label="Filter preferences by group">
+                  <button class="filter-chip is-active" type="button" data-prefs-filter="all" aria-pressed="true">All</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="cpu" aria-pressed="false">CPU</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="display" aria-pressed="false">Display</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="gpu" aria-pressed="false">GPU</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="memory" aria-pressed="false">Memory</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="thermal" aria-pressed="false">Thermal</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="launch" aria-pressed="false">Launch</button>
+                  <button class="filter-chip" type="button" data-prefs-filter="logging" aria-pressed="false">Logging</button>
+                </div>
+              </div>
+
+              <div class="prefs-preset-section">
+                <div class="section-head"><h2>Saved presets</h2><span class="section-note">One tap</span></div>
+                <div class="prefs-preset-grid" id="prefsPresetGrid" hidden></div>
+                <p class="prefs-empty" id="prefsPresetEmpty">No saved presets yet. Tap Save preset to keep the current setup.</p>
+              </div>
+
               <div class="info-note">
                 <svg class="i"><use href="#i-info"/></svg>
                 <span>Apply additional optimization configurations tailored to the device. If a game experiences performance drops, try disabling the corresponding optimization.</span>
               </div>
 
-              <div class="section-head"><h2>Preference tweaks</h2></div>
-              <div class="group">
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Scheduler Tuning</div>
-                    <p class="row-sub">Optimize frequency scaling for all CPU clusters.</p>
+              <section class="pref-section" data-pref-section="cpu">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-cpu"/></svg>CPU &amp; Scheduler</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="cpu" aria-label="Reset CPU and Scheduler preferences">Reset</button>
+                </div>
+                <div class="group">
+                  <div class="row" data-pref-key="prefSchedulerTuning">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Scheduler Tuning</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Optimize frequency scaling for all CPU clusters.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefSchedulerTuning" role="switch" aria-checked="true" aria-label="Toggle scheduler tuning">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
                   </div>
-                  <button class="switch" data-toggle="prefSchedulerTuning" role="switch" aria-checked="true" aria-label="Toggle scheduler tuning">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row is-unsupported">
-                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">WALT Governor Tuning</div>
-                    <p class="row-sub">Only available on supported Qualcomm kernels.</p>
+                  <div class="row" data-pref-key="walttunes" id="prefWaltRow">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">WALT Governor Tuning</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub" id="prefWaltSub">Tune WALT task placement instead of scheduler tuning.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" id="prefWaltToggle" data-toggle="walttunes" role="switch" aria-checked="false" aria-label="Toggle WALT governor tuning">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
                   </div>
-                  <span class="chip chip-dim">MediaTek</span>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">SurfaceFlinger Latency</div>
-                    <p class="row-sub">Reduce display latency and improve touch response.</p>
+                  <div class="row" data-pref-key="prefJitCompilation">
+                    <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">JIT Compilation</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Enable JIT compilation to improve app performance.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefJitCompilation" role="switch" aria-checked="true" aria-label="Toggle JIT compilation">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
                   </div>
-                  <button class="switch" data-toggle="prefSurfaceFlingerLatency" role="switch" aria-checked="true" aria-label="Toggle SurfaceFlinger latency">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">SurfaceFlinger Image Pipeline</div>
-                    <p class="row-sub">Tune composition and render presentation for smoother frames.</p>
+                  <div class="row" data-pref-key="prefUe4ThreadAffinity">
+                    <span class="row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">UE4 Thread Affinity</div>
+                        <span class="risk-chip is-experimental" data-risk-chip>Experimental</span>
+                      </div>
+                      <p class="row-sub">Pin known UE4 game threads to the big CPU cluster.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefUe4ThreadAffinity" role="switch" aria-checked="false" aria-label="Toggle UE4 thread affinity">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
                   </div>
-                  <button class="switch" data-toggle="prefSurfaceFlingerImage" role="switch" aria-checked="false" aria-label="Toggle SurfaceFlinger image pipeline">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
                 </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">High Touch Polling Rate</div>
-                    <p class="row-sub">Enable the highest touch sampling rate available.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefHighTouchPolling" role="switch" aria-checked="false" aria-label="Toggle high touch polling rate">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">JIT Compilation</div>
-                    <p class="row-sub">Enable JIT compilation to improve app performance.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefJitCompilation" role="switch" aria-checked="true" aria-label="Toggle JIT compilation">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Disable Tracing</div>
-                    <p class="row-sub">Disable kernel and Android framework tracing.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefDisableTracing" role="switch" aria-checked="true" aria-label="Toggle disable tracing">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Disable System Logging</div>
-                    <p class="row-sub">Disable system log services to reduce background load.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefDisableSystemLogging" role="switch" aria-checked="true" aria-label="Toggle system logging">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">GPU Mali Scheduling</div>
-                    <p class="row-sub">Force the GPU to process tasks in series for frame-rate stability.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefGpuScheduling" role="switch" aria-checked="true" aria-label="Toggle GPU Mali scheduling">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <button class="row" data-choice="gpuPowerCap">
-                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">GPU Power Cap</span>
-                    <span class="row-sub">Pick an exact clock from the device GPU OPP table.</span>
-                  </span>
-                  <span class="row-value" id="gpuPowerCapValue">Disabled</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Dynamic GPU Cap</div>
-                    <p class="row-sub">Let ThermalCore lower the GPU OPP from temperature.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefDynamicGpuCap" role="switch" aria-checked="true" aria-label="Toggle dynamic GPU cap">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">UE4 Thread Affinity (Experimental)</div>
-                    <p class="row-sub">Pin known UE4 game threads to the big CPU cluster.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefUe4ThreadAffinity" role="switch" aria-checked="false" aria-label="Toggle UE4 thread affinity">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Disable Anisotropic Filtering</div>
-                    <p class="row-sub">Raise GPU fill rate at the cost of texture sharpness.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefDisableAnisotropic" role="switch" aria-checked="true" aria-label="Toggle anisotropic filtering">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Kernel Samepage Merging</div>
-                    <p class="row-sub">Deduplicate identical memory pages to free RAM.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefKsm" role="switch" aria-checked="false" aria-label="Toggle kernel samepage merging">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Game Memory Preset</div>
-                    <p class="row-sub">Tune zram swappiness and pause KSM while Performance is active.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefGameMemoryPreset" role="switch" aria-checked="false" aria-label="Toggle game memory preset">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Game I/O Preset</div>
-                    <p class="row-sub">Raise block read-ahead and queue depth while gaming.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefGameIoPreset" role="switch" aria-checked="false" aria-label="Toggle game I/O preset">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Disable Thermal Control</div>
-                    <p class="row-sub">Stop the thermal control service.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefDisableThermal" role="switch" aria-checked="false" aria-label="Toggle thermal control">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">External Thermal Controller</div>
-                    <p class="row-sub">Another module owns thermal policy; Stellarium only reads temperatures.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefExternalThermal" role="switch" aria-checked="true" aria-label="Toggle external thermal controller">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="section-head"><h2>Thermal &amp; Battery Guard</h2><span class="section-note">Protection</span></div>
-              <div class="group">
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Thermal &amp; Battery Guard</div>
-                    <p class="row-sub">Pause boost and step clocks down when the guard trips.</p>
-                  </div>
-                  <button class="switch" data-toggle="thermalGuard" role="switch" aria-checked="true" aria-label="Toggle thermal and battery guard">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Sustained Gaming</div>
-                    <p class="row-sub">Cap CPU and GPU clocks to a sustainable level.</p>
-                  </div>
-                  <button class="switch" data-toggle="prefSustainedGaming" role="switch" aria-checked="false" aria-label="Toggle sustained gaming">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-              </div>
-
-              <section class="slider-card" data-guard-card>
-                <div class="slider-head">
-                  <span class="slider-title">Guard temperature</span>
-                  <span class="slider-value" id="guardTempVal">45°C</span>
-                </div>
-                <p class="slider-help">Pause the boost and drop the GPU OPP when the SoC reaches this temperature.</p>
-                <input id="guardTemp" type="range" min="35" max="55" step="1" value="45" aria-label="Guard temperature">
-                <div class="slider-ends"><span>35°C</span><span>45°C</span><span>55°C</span></div>
               </section>
 
-              <section class="slider-card" data-guard-card>
-                <div class="slider-head">
-                  <span class="slider-title">Guard battery level</span>
-                  <span class="slider-value" id="guardBatteryVal">15%</span>
+              <section class="pref-section" data-pref-section="display">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-layers"/></svg>Display &amp; Touch</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="display" aria-label="Reset Display and Touch preferences">Reset</button>
                 </div>
-                <p class="slider-help">Stop the launch boost and lower sustained clocks at this battery level.</p>
-                <input id="guardBattery" type="range" min="5" max="30" step="1" value="15" aria-label="Guard battery level">
-                <div class="slider-ends"><span>5%</span><span>15%</span><span>30%</span></div>
+                <div class="group">
+                  <div class="row" data-pref-key="prefSurfaceFlingerLatency">
+                    <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">SurfaceFlinger Latency</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Reduce display latency and improve touch response.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefSurfaceFlingerLatency" role="switch" aria-checked="true" aria-label="Toggle SurfaceFlinger latency">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefSurfaceFlingerImage">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">SurfaceFlinger Image Pipeline</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Tune composition and render presentation for smoother frames.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefSurfaceFlingerImage" role="switch" aria-checked="false" aria-label="Toggle SurfaceFlinger image pipeline">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefHighTouchPolling">
+                    <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">High Touch Polling Rate</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Enable the highest touch sampling rate available.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefHighTouchPolling" role="switch" aria-checked="false" aria-label="Toggle high touch polling rate">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
               </section>
 
-              <div class="section-head"><h2>Game launch boost</h2><span class="section-note">Launch</span></div>
-              <div class="group">
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Game launch boost</div>
-                    <p class="row-sub">Lift CPU and GPU ceilings briefly when a game opens.</p>
-                  </div>
-                  <button class="switch" data-toggle="gameLaunchBoost" role="switch" aria-checked="true" aria-label="Toggle game launch boost">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
+              <section class="pref-section" data-pref-section="gpu">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-gpu"/></svg>GPU</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="gpu" aria-label="Reset GPU preferences">Reset</button>
                 </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Launch memory &amp; I/O boost</div>
-                    <p class="row-sub">Compact memory and burst storage I/O during launch.</p>
+                <div class="group">
+                  <div class="row" data-pref-key="prefGpuScheduling">
+                    <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">GPU Mali Scheduling</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Force the GPU to process tasks in series for frame-rate stability.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefGpuScheduling" role="switch" aria-checked="true" aria-label="Toggle GPU Mali scheduling">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
                   </div>
-                  <button class="switch" data-toggle="launchMemoryBoost" role="switch" aria-checked="true" aria-label="Toggle launch memory and I/O boost">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  <button class="row" data-choice="gpuPowerCap" data-pref-key="gpuPowerCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title-line">
+                        <span class="row-title">GPU Power Cap</span>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </span>
+                      <span class="row-sub">Pick an exact clock from the device GPU OPP table.</span>
+                      <span class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </span>
+                    </span>
+                    <span class="row-value" id="gpuPowerCapValue">Disabled</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
-                </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Game session summary</div>
-                    <p class="row-sub">Show frame rate, temperature, and power after a session.</p>
+                  <div class="row" data-pref-key="prefDynamicGpuCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Dynamic GPU Cap</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Let ThermalCore lower the GPU OPP from temperature.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDynamicGpuCap" role="switch" aria-checked="true" aria-label="Toggle dynamic GPU cap">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
                   </div>
-                  <button class="switch" data-toggle="gameSessionSummary" role="switch" aria-checked="true" aria-label="Toggle game session summary">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
+                  <div class="row" data-pref-key="prefDisableAnisotropic">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Disable Anisotropic Filtering</div>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </div>
+                      <p class="row-sub">Raise GPU fill rate at the cost of texture sharpness.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDisableAnisotropic" role="switch" aria-checked="true" aria-label="Toggle anisotropic filtering">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
                 </div>
+              </section>
+
+              <section class="pref-section" data-pref-section="memory">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-database"/></svg>Memory &amp; I/O</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="memory" aria-label="Reset Memory and I/O preferences">Reset</button>
+                </div>
+                <div class="group">
+                  <div class="row" data-pref-key="prefKsm">
+                    <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Kernel Samepage Merging</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Deduplicate identical memory pages to free RAM.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefKsm" role="switch" aria-checked="false" aria-label="Toggle kernel samepage merging">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefGameMemoryPreset">
+                    <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Game Memory Preset</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Tune zram swappiness and pause KSM while Performance is active.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefGameMemoryPreset" role="switch" aria-checked="false" aria-label="Toggle game memory preset">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefGameIoPreset">
+                    <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Game I/O Preset</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Raise block read-ahead and queue depth while gaming.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefGameIoPreset" role="switch" aria-checked="false" aria-label="Toggle game I/O preset">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="pref-section" data-pref-section="thermal">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-thermometer"/></svg>Thermal</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="thermal" aria-label="Reset Thermal preferences">Reset</button>
+                </div>
+                <div class="group">
+                  <div class="row" data-pref-key="thermalGuard">
+                    <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Thermal &amp; Battery Guard</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Pause boost and step clocks down when the guard trips.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="thermalGuard" role="switch" aria-checked="true" aria-label="Toggle thermal and battery guard">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefSustainedGaming">
+                    <span class="row-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Sustained Gaming</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Cap CPU and GPU clocks to a sustainable level.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefSustainedGaming" role="switch" aria-checked="false" aria-label="Toggle sustained gaming">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <section class="slider-card" data-guard-card data-pref-key="guardTemp">
+                  <div class="slider-head">
+                    <span class="slider-title">Guard temperature</span>
+                    <span class="slider-meta">
+                      <span class="apply-badge" data-apply-badge hidden></span>
+                      <span class="slider-value" id="guardTempVal">45°C</span>
+                    </span>
+                  </div>
+                  <p class="slider-live" id="guardTempLive">Needs live host</p>
+                  <p class="slider-help">Pause the boost and drop the GPU OPP when the SoC reaches this temperature.</p>
+                  <input id="guardTemp" type="range" min="35" max="55" step="1" value="45" aria-label="Guard temperature">
+                  <div class="slider-ends"><span>35°C</span><span>45°C</span><span>55°C</span></div>
+                </section>
+
+                <section class="slider-card" data-guard-card data-pref-key="guardBattery">
+                  <div class="slider-head">
+                    <span class="slider-title">Guard battery level</span>
+                    <span class="slider-meta">
+                      <span class="apply-badge" data-apply-badge hidden></span>
+                      <span class="slider-value" id="guardBatteryVal">15%</span>
+                    </span>
+                  </div>
+                  <p class="slider-live" id="guardBatteryLive">Needs live host</p>
+                  <p class="slider-help">Stop the launch boost and lower sustained clocks at this battery level.</p>
+                  <input id="guardBattery" type="range" min="5" max="30" step="1" value="15" aria-label="Guard battery level">
+                  <div class="slider-ends"><span>5%</span><span>15%</span><span>30%</span></div>
+                </section>
+
+                <div class="group pref-group-gap">
+                  <div class="row" data-pref-key="prefDisableThermal">
+                    <span class="row-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Disable Thermal Control</div>
+                        <span class="risk-chip is-experimental" data-risk-chip>Experimental</span>
+                      </div>
+                      <p class="row-sub">Stop the thermal control service.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDisableThermal" role="switch" aria-checked="false" aria-label="Toggle thermal control">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefExternalThermal">
+                    <span class="row-icon"><svg class="i"><use href="#i-wind"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">External Thermal Controller</div>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </div>
+                      <p class="row-sub">Another module owns thermal policy; Stellarium only reads temperatures.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefExternalThermal" role="switch" aria-checked="true" aria-label="Toggle external thermal controller">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="pref-section" data-pref-section="launch">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-zap"/></svg>Launch</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="launch" aria-label="Reset Launch preferences">Reset</button>
+                </div>
+                <div class="group">
+                  <div class="row" data-pref-key="gameLaunchBoost">
+                    <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Game launch boost</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Lift CPU and GPU ceilings briefly when a game opens.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="gameLaunchBoost" role="switch" aria-checked="true" aria-label="Toggle game launch boost">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="launchMemoryBoost">
+                    <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Launch memory &amp; I/O boost</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Compact memory and burst storage I/O during launch.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="launchMemoryBoost" role="switch" aria-checked="true" aria-label="Toggle launch memory and I/O boost">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="gameSessionSummary">
+                    <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Game session summary</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Show frame rate, temperature, and power after a session.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="gameSessionSummary" role="switch" aria-checked="true" aria-label="Toggle game session summary">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <section class="slider-card" data-boost-card data-pref-key="boostDuration">
+                  <div class="slider-head">
+                    <span class="slider-title">Boost duration</span>
+                    <span class="slider-meta">
+                      <span class="apply-badge" data-apply-badge hidden></span>
+                      <span class="slider-value" id="boostDurationVal">25s</span>
+                    </span>
+                  </div>
+                  <p class="slider-live" id="boostLive">Needs live host</p>
+                  <p class="slider-help">How long the raised CPU and GPU ceilings stay in place after launch.</p>
+                  <input id="boostDuration" type="range" min="10" max="60" step="5" value="25" aria-label="Boost duration">
+                  <div class="slider-ends"><span>10s</span><span>25s</span><span>60s</span></div>
+                </section>
+              </section>
+
+              <section class="pref-section" data-pref-section="logging">
+                <div class="section-head pref-group-head">
+                  <h2><svg class="i"><use href="#i-file-lines"/></svg>Logging &amp; Debug</h2>
+                  <button class="pref-group-reset" type="button" data-prefs-reset-group="logging" aria-label="Reset Logging and Debug preferences">Reset</button>
+                </div>
+                <div class="group">
+                  <div class="row" data-pref-key="prefDisableTracing">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Disable Tracing</div>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </div>
+                      <p class="row-sub">Disable kernel and Android framework tracing.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDisableTracing" role="switch" aria-checked="true" aria-label="Toggle disable tracing">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefDisableSystemLogging">
+                    <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Disable System Logging</div>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </div>
+                      <p class="row-sub">Disable system log services to reduce background load.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDisableSystemLogging" role="switch" aria-checked="true" aria-label="Toggle system logging">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <div class="prefs-empty prefs-empty-view" id="prefsEmpty" hidden>
+                <strong>No preferences in this view</strong>
+                <span>Tap All or turn off Only changed to see everything.</span>
               </div>
 
-              <section class="slider-card" data-boost-card>
-                <div class="slider-head">
-                  <span class="slider-title">Boost duration</span>
-                  <span class="slider-value" id="boostDurationVal">25s</span>
-                </div>
-                <p class="slider-help">How long the raised CPU and GPU ceilings stay in place after launch.</p>
-                <input id="boostDuration" type="range" min="10" max="60" step="5" value="25" aria-label="Boost duration">
-                <div class="slider-ends"><span>10s</span><span>25s</span><span>60s</span></div>
-              </section>
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span><b>Risk labels:</b> Safe tweaks are everyday defaults. Advanced tweaks change kernel behaviour most setups do not need. Experimental tweaks can affect stability or thermals and ask before turning on. Device support is checked on the live device; “Needs live host” means nothing has been verified yet.</span>
+              </div>
 
               <div class="info-note">
                 <svg class="i"><use href="#i-info"/></svg>
@@ -3482,6 +3745,7 @@
           <div class="toast" id="toast" role="status" aria-live="polite">
             <svg class="i"><use href="#i-check" id="toastIcon"/></svg>
             <span id="toastText"></span>
+            <button class="toast-action" id="toastAction" type="button" data-toast-action="" hidden></button>
           </div>
 
         </div><!-- /app -->

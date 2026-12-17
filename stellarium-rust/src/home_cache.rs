@@ -186,6 +186,8 @@ fn sanitize_host(mut host: HostStatus) -> HostStatus {
     }
     // Session summaries only come from a live snapshot, never a cached one.
     host.sessions.clear();
+    host.features
+        .retain(|key, _| !key.is_empty() && key.len() <= 40);
     host
 }
 
@@ -214,6 +216,7 @@ fn sanitize_history(history: &TelemetryHistory) -> TelemetryHistory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     const NOW: f64 = 1_800_000_000_000.0;
 
@@ -259,6 +262,7 @@ mod tests {
             renderer_options: vec!["skiagl".into(), "skiavk".into()],
             gpu_drivers: vec!["stock".into()],
             sessions: Vec::new(),
+            features: HashMap::new(),
         }
     }
 

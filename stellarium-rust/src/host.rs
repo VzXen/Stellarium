@@ -533,6 +533,37 @@ pub fn clear_theme_packs() {
     }
 }
 
+/// localStorage key holding the user's saved Preferences presets.
+pub const PREFS_PRESETS_KEY: &str = "stellarium.prefsPresets";
+const MAX_PREFS_PRESETS_CHARS: usize = 16_384;
+
+pub fn load_prefs_presets_raw() -> Option<String> {
+    let storage = web_sys::window()?.local_storage().ok().flatten()?;
+    let raw = storage.get_item(PREFS_PRESETS_KEY).ok()??;
+    if raw.is_empty() || raw.len() > MAX_PREFS_PRESETS_CHARS {
+        return None;
+    }
+    Some(raw)
+}
+
+pub fn save_prefs_presets_raw(raw: &str) -> bool {
+    if raw.is_empty() || raw.len() > MAX_PREFS_PRESETS_CHARS {
+        return false;
+    }
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return false;
+    };
+    storage.set_item(PREFS_PRESETS_KEY, raw).is_ok()
+}
+
+pub fn clear_prefs_presets() {
+    if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    {
+        let _ = storage.remove_item(PREFS_PRESETS_KEY);
+    }
+}
+
 /// localStorage key holding the banner element layout (positions, visibility,
 /// opacity and z-order). Kept apart from the 256-character host preference
 /// mirror because the full layout is larger.

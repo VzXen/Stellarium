@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use gloo_timers::callback::Timeout;
 use serde::{Deserialize, Serialize};
@@ -322,6 +322,8 @@ pub struct HostStatus {
     pub renderer_options: Vec<String>,
     pub gpu_drivers: Vec<String>,
     pub sessions: Vec<SessionRecord>,
+    /// Boolean kernel/device capability flags reported by the bridge.
+    pub features: HashMap<String, bool>,
 }
 
 impl Default for HostStatus {
@@ -367,6 +369,7 @@ impl Default for HostStatus {
             renderer_options: Vec::new(),
             gpu_drivers: Vec::new(),
             sessions: Vec::new(),
+            features: HashMap::new(),
         }
     }
 }
@@ -584,6 +587,10 @@ pub enum ModalAction {
     DisplayName,
     ResetOverrides,
     SaveThemePreset,
+    ResetPreferences,
+    ResetPrefsGroup,
+    SavePrefsPreset,
+    EnableRiskyPref,
 }
 
 pub struct EggPress {
@@ -716,6 +723,33 @@ pub struct App {
     pub session_baseline: bool,
     /// User-saved theme packs (sanitized; built-ins are compiled in).
     pub theme_custom: Vec<crate::themes::ThemePack>,
+    /// User-saved Preferences presets (combination of tweaks and sliders).
+    pub prefs_presets: Vec<crate::prefs::PrefsPreset>,
+    /// Active Preferences group filter (`all` or a group key).
+    pub prefs_filter: String,
+    /// When true the Preferences screen only shows values changed from defaults.
+    pub prefs_only_changed: bool,
+    /// Snapshot taken before the most recent Preferences change, for Undo.
+    pub prefs_undo: Option<crate::prefs::PrefsUndo>,
+    /// Snapshot taken when a guard/boost slider gesture starts.
+    pub prefs_slider_before: Option<crate::prefs::PrefValues>,
+    /// Target values pushed to the daemon, awaiting the next config snapshot.
+    pub prefs_pending: Option<crate::prefs::PendingApply>,
+    /// Preference keys whose daemon write was not reflected by the next config.
+    pub prefs_failed: HashSet<String>,
+    /// Values the daemon was expected to hold for each failed key, kept so a
+    /// later config snapshot can honestly clear the warning if it catches up.
+    pub prefs_failed_expected: BTreeMap<String, crate::prefs::Expected>,
+    /// Risky toggle waiting for confirmation in the modal.
+    pub pending_risky_toggle: Option<String>,
+    /// Preferences preset waiting for confirmation because it enables risky tweaks.
+    pub pending_risky_preset: Option<String>,
+    /// Preferences group waiting for reset confirmation in the modal.
+    pub pending_prefs_group: Option<String>,
+    /// Extra explanation for the next choice toast (e.g. conflict auto-off).
+    pub pending_choice_note: Option<String>,
+    /// Action id attached to the visible toast (`Undo` button).
+    pub toast_action_id: Option<String>,
 }
 
 impl App {
@@ -793,6 +827,19 @@ impl App {
             session_seen: HashSet::new(),
             session_baseline: false,
             theme_custom: Vec::new(),
+            prefs_presets: Vec::new(),
+            prefs_filter: "all".into(),
+            prefs_only_changed: false,
+            prefs_undo: None,
+            prefs_slider_before: None,
+            prefs_pending: None,
+            prefs_failed: HashSet::new(),
+            prefs_failed_expected: BTreeMap::new(),
+            pending_risky_toggle: None,
+            pending_risky_preset: None,
+            pending_prefs_group: None,
+            pending_choice_note: None,
+            toast_action_id: None,
         }
     }
 
