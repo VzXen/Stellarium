@@ -12,6 +12,10 @@ use std::sync::OnceLock;
 
 pub const CONFIG_PATH: &str = "/data/adb/.config/AZenith";
 
+/// Per-session override file written by archdaemon while a game with
+/// non-default per-game tweaks is active. Lines are `key=on|off`.
+pub const SESSION_OVERRIDES_PATH: &str = "/data/adb/.config/AZenith/session_overrides";
+
 static CACHED_CFG: OnceLock<AZenithConfig> = OnceLock::new();
 
 /// Access the cached `AZenithConfig` loaded once per one-shot invocation.
@@ -96,4 +100,68 @@ pub fn get_curprofile() -> String {
 /// Master switch: `disable_tweak = true` disables every tweak.
 pub fn is_tweak_disabled() -> bool {
     cfg().disable_tweak
+}
+
+/// Reads one boolean entry from the active game's session override file.
+/// `None` when the file is absent or the key is not overridden.
+pub fn session_override(key: &str) -> Option<bool> {
+    let raw = fs::read_to_string(SESSION_OVERRIDES_PATH).ok()?;
+    for line in raw.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        if name.trim() != key {
+            continue;
+        }
+        return match value.trim().to_ascii_lowercase().as_str() {
+            "on" | "1" | "true" | "yes" => Some(true),
+            "off" | "0" | "false" | "no" => Some(false),
+            _ => None,
+        };
+    }
+    None
+}
+
+/// A session override wins over the explicit/global value.
+pub fn effective_flag(key: &str, global: bool) -> bool {
+    session_override(key).unwrap_or(global)
+}
+
+pub fn effective_sustained_gaming() -> bool {
+    effective_flag("sustained_gaming", cfg().sustained_gaming)
+}
+
+pub fn effective_dynamic_gpu_cap() -> bool {
+    effective_flag("dynamic_gpu_cap", cfg().dynamic_gpu_cap)
+}
+
+pub fn effective_ged_aniso() -> bool {
+    effective_flag("ged_aniso", cfg().ged_aniso)
+}
+
+/// Parses an absolute CPU ceiling in kHz. `Disabled`, `default`, empty and
+/// invalid values mean "no ceiling".
+pub fn parse_cpu_cap(raw: &str) -> Option<u64> {
+    let raw = raw.trim();
+    if raw.is_empty()
+        || raw.eq_ignore_ascii_case("disabled")
+        || raw.eq_ignore_ascii_case("default")
+    {
+        return None;
+    }
+    raw.parse::<u64>().ok().filter(|value| *value > 0)
+}
+
+/// Configured ceiling for the big (highest-max-frequency) CPU cluster.
+pub fn cpu_big_cap() -> Option<u64> {
+    parse_cpu_cap(&cfg().cpu_big_cap)
+}
+
+/// Configured ceiling for the little CPU clusters.
+pub fn cpu_little_cap() -> Option<u64> {
+    parse_cpu_cap(&cfg().cpu_little_cap)
 }

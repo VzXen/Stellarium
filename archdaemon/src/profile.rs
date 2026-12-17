@@ -20,11 +20,12 @@ use crate::config::refresh_rate::{apply_dynamic_refresh_rate, get_current_refres
 use crate::core::{
     DaemonContext, GameConfig, ProfileMode,
     SystemStateCache, GAME_INFO, GAME_INFO_APP, DAEMON_STATE_FILE, PROFILE_MODE, PROFILE_MODE_APP,
+    SESSION_OVERRIDES_FILE,
 };
 use crate::{IS_DEFAULT, IS_FALSE, IS_TRUE};
 use crate::config::state::save_daemon_state;
 use crate::io::write2file;
-use crate::log_info;
+use crate::{log_info, log_warn};
 use crate::monitor::get_visible_package;
 use crate::preload::GamePreload;
 use crate::proc::uidof;
@@ -130,24 +131,112 @@ pub fn is_manual_mode(ctx: &DaemonContext) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// session overrides (MediaTek per-game tweaks)
+// ---------------------------------------------------------------------------
+fn override_arg(value: &str) -> &'static str {
+    if IS_TRUE!(value) {
+        "on"
+    } else if IS_FALSE!(value) {
+        "off"
+    } else {
+        "default"
+    }
+}
+
+/// Writes the active game's non-default MediaTek overrides to the root-only
+/// session file read by binprofiles and ThermalCore. Removed when every tweak
+/// follows the global setting.
+pub fn write_session_overrides(ctx: &DaemonContext) {
+    let mut body = String::new();
+    for (key, value) in [
+        ("sustained_gaming", ctx.opts_sustained_gaming()),
+        ("dynamic_gpu_cap", ctx.opts_dynamic_gpu_cap()),
+        ("ged_aniso", ctx.opts_ged_aniso()),
+    ] {
+        if IS_TRUE!(value) {
+            body.push_str(&format!("{key}=on\n"));
+        } else if IS_FALSE!(value) {
+            body.push_str(&format!("{key}=off\n"));
+        }
+    }
+    if body.is_empty() {
+        clear_session_overrides();
+        return;
+    }
+
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    if let Some(parent) = std::path::Path::new(SESSION_OVERRIDES_FILE).parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let tmp = format!("{SESSION_OVERRIDES_FILE}.tmp");
+    let result = (|| -> std::io::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?;
+        file.write_all(body.as_bytes())?;
+        let _ = file.sync_all();
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+        fs::rename(&tmp, SESSION_OVERRIDES_FILE)
+    })();
+    if let Err(error) = result {
+        let _ = fs::remove_file(&tmp);
+        log_warn!("override", "failed to write session overrides err={}", error);
+    }
+}
+
+pub fn clear_session_overrides() {
+    let _ = fs::remove_file(SESSION_OVERRIDES_FILE);
+}
+
+// ---------------------------------------------------------------------------
 // apply_per_app_hardware
 // ---------------------------------------------------------------------------
 /// Applies per-game hardware overrides that must run *after* the global
-/// profile (GPU ceiling and FPSGO). The profiler reads its own config for the
-/// global values, so `default` means "re-apply the global ceiling".
+/// profile (GPU ceiling, FPSGO, Sustained Gaming, Dynamic GPU Cap, GED
+/// anisotropic filter and the CPU cap). The profiler reads the session
+/// override file and its own config for the global values, so `default` means
+/// "re-apply the global setting".
 pub fn apply_per_app_hardware(ctx: &DaemonContext) {
-    if !IS_DEFAULT!(ctx.opts_gpu_cap()) {
-        let _ = systemv(&format!(
-            "sys.azenith-profilesettings SetGpuCap {}",
-            ctx.opts_gpu_cap()
-        ));
-    }
-    if !IS_DEFAULT!(ctx.opts_fpsgo()) {
-        let _ = systemv(&format!(
-            "sys.azenith-profilesettings SetFpsgo {}",
-            ctx.opts_fpsgo()
-        ));
-    }
+    // Must exist before any command below resolves `default`.
+    write_session_overrides(ctx);
+
+    let _ = systemv(&format!(
+        "sys.azenith-profilesettings SetSustainedGaming {}",
+        override_arg(ctx.opts_sustained_gaming())
+    ));
+    let _ = systemv(&format!(
+        "sys.azenith-profilesettings SetDynamicGpuCap {}",
+        override_arg(ctx.opts_dynamic_gpu_cap())
+    ));
+    let _ = systemv(&format!(
+        "sys.azenith-profilesettings SetGedAniso {}",
+        override_arg(ctx.opts_ged_aniso())
+    ));
+    let gpu_cap = if IS_DEFAULT!(ctx.opts_gpu_cap()) {
+        "default"
+    } else {
+        ctx.opts_gpu_cap()
+    };
+    let _ = systemv(&format!(
+        "sys.azenith-profilesettings SetGpuCap {}",
+        gpu_cap
+    ));
+    let fpsgo = if IS_DEFAULT!(ctx.opts_fpsgo()) {
+        "default"
+    } else {
+        ctx.opts_fpsgo()
+    };
+    let _ = systemv(&format!(
+        "sys.azenith-profilesettings SetFpsgo {}",
+        fpsgo
+    ));
+    // Re-apply the active profile's CPU frequencies with the configured
+    // big/little ceilings (no-op when no ceiling is set).
+    let _ = systemv("sys.azenith-profilesettings SetCpuCap apply");
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +295,10 @@ pub fn restore_saved_renderer(ctx: &mut DaemonContext) {
 /// must not be gated by manual mode. Renderer/resolution/PID priority are
 /// applied separately in the game block.
 pub fn apply_per_app_overrides(ctx: &mut DaemonContext) {
+    // Publish the per-game MediaTek tweak overrides before anything reads
+    // them (run_profiler invokes binprofiles, which reads the session file).
+    write_session_overrides(ctx);
+
     // lite mode - must be set before run_profiler() because the profile
     // settings binary reads this prop while applying a profile.
     if IS_TRUE!(ctx.opts_perf_lite_mode()) {
@@ -273,6 +366,7 @@ pub fn apply_per_app_overrides(ctx: &mut DaemonContext) {
     if is_manual_mode(ctx) {
         apply_per_app_hardware(ctx);
     }
+    ctx.need_hardware_reapply = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -302,7 +396,12 @@ pub fn restore_per_app_overrides(ctx: &mut DaemonContext) {
 
     restore_saved_renderer(ctx);
 
-    // Clear per-game GPU/FPSGO overrides back to the global values.
+    // Drop the session overrides first so `default` resolves the global
+    // values for every per-game hardware tweak.
+    clear_session_overrides();
+    let _ = systemv("sys.azenith-profilesettings SetSustainedGaming default");
+    let _ = systemv("sys.azenith-profilesettings SetDynamicGpuCap default");
+    let _ = systemv("sys.azenith-profilesettings SetGedAniso default");
     let _ = systemv("sys.azenith-profilesettings SetGpuCap default");
     let _ = systemv("sys.azenith-profilesettings SetFpsgo default");
 
@@ -371,6 +470,7 @@ pub fn apply_guard_profile(ctx: &mut DaemonContext, reason: &str) {
         reason
     );
 
+    clear_session_overrides();
     let start = std::time::Instant::now();
     run_profiler(2, ctx);
     log_info!(
@@ -413,6 +513,7 @@ pub fn apply_eco_profile(ctx: &mut DaemonContext) {
     ctx.display.saved_zen_mode = -1;
 
     restore_saved_renderer(ctx);
+    clear_session_overrides();
 
     let start = std::time::Instant::now();
     run_profiler(3, ctx);
@@ -464,6 +565,7 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
     ctx.display.saved_zen_mode = -1;
 
     restore_saved_renderer(ctx);
+    clear_session_overrides();
 
     let start = std::time::Instant::now();
     run_profiler(2, ctx);
@@ -482,6 +584,9 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
 // load_game_config_for_pkg
 // ---------------------------------------------------------------------------
 pub fn load_game_config_for_pkg(pkg: &str, options: &mut GameConfig) -> bool {
+    // The previous package's session overrides must not leak into the new
+    // package; the caller re-publishes them after applying the profile.
+    clear_session_overrides();
     let _mutex = crate::core::CACHE_MUTEX.get().unwrap().lock().unwrap();
     if let Some(cache_lock) = crate::core::G_GAME_CACHE.get() {
         let cache_vec = cache_lock.read().unwrap();
@@ -508,6 +613,9 @@ pub fn load_game_config_for_pkg(pkg: &str, options: &mut GameConfig) -> bool {
     GameConfig::set_field(&mut options.launch_boost, "default");
     GameConfig::set_field(&mut options.launch_boost_duration, "default");
     GameConfig::set_field(&mut options.launch_mem_io, "default");
+    GameConfig::set_field(&mut options.sustained_gaming, "default");
+    GameConfig::set_field(&mut options.dynamic_gpu_cap, "default");
+    GameConfig::set_field(&mut options.ged_aniso, "default");
     false
 }
 
@@ -526,6 +634,7 @@ pub fn apply_prelaunch_game(ctx: &mut DaemonContext, pkg: &str) {
     if pkg.is_empty() {
         return;
     }
+    clear_session_overrides();
 
     if ctx.game.gamestart.as_deref() != Some(pkg) {
         if let Some(old_gs) = ctx.game.gamestart.clone() {
@@ -662,6 +771,9 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
     let mut launch_boost = String::new();
     let mut launch_boost_duration = String::new();
     let mut launch_mem_io = String::new();
+    let mut sustained_gaming = String::new();
+    let mut dynamic_gpu_cap = String::new();
+    let mut ged_aniso = String::new();
 
     for entry in cache_vec.iter() {
         let entry_pkg = entry.field_as_str(&entry.package);
@@ -681,6 +793,9 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
             launch_boost = entry.field_as_str(&entry.launch_boost).to_string();
             launch_boost_duration = entry.field_as_str(&entry.launch_boost_duration).to_string();
             launch_mem_io = entry.field_as_str(&entry.launch_mem_io).to_string();
+            sustained_gaming = entry.field_as_str(&entry.sustained_gaming).to_string();
+            dynamic_gpu_cap = entry.field_as_str(&entry.dynamic_gpu_cap).to_string();
+            ged_aniso = entry.field_as_str(&entry.ged_aniso).to_string();
             break;
         }
     }
@@ -700,6 +815,11 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
         GameConfig::set_field(&mut options.launch_boost, &launch_boost);
         GameConfig::set_field(&mut options.launch_boost_duration, &launch_boost_duration);
         GameConfig::set_field(&mut options.launch_mem_io, &launch_mem_io);
+        // Older applist entries omit these keys; monitor.rs fills them with
+        // the "default" sentinel while loading the cache.
+        GameConfig::set_field(&mut options.sustained_gaming, &sustained_gaming);
+        GameConfig::set_field(&mut options.dynamic_gpu_cap, &dynamic_gpu_cap);
+        GameConfig::set_field(&mut options.ged_aniso, &ged_aniso);
     }
 
     if !match_found {

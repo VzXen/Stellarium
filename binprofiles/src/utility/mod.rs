@@ -16,9 +16,10 @@
 
 use crate::utils::logging::{log_debug, log_error, log_info, log_warn};
 use crate::utils::{
-    MY_PATH, apply_sustained_cpu_cap, applyfreqgame, cfg, chmod, get_curprofile, get_litemode,
-    hide_val, hide_write_multi, setprop, systemv, unshield_cpu_freq_nodes, which_midfreq,
-    write_unlock,
+    MY_PATH, apply_sustained_cpu_cap, applyfreqgame, cfg, chmod, cpu_capped_freq,
+    cpu_global_max_freq, effective_flag, effective_ged_aniso, effective_sustained_gaming,
+    get_curprofile, get_litemode, hide_val, hide_write_multi, setprop, systemv,
+    unshield_cpu_freq_nodes, which_midfreq, write_unlock,
 };
 use glob::glob;
 use std::fs;
@@ -273,7 +274,13 @@ pub fn set_ged_aniso(mode: &str) {
         return;
     }
 
-    let enable = matches!(mode.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
+    let raw = mode.trim();
+    let enable = if raw.is_empty() || raw.eq_ignore_ascii_case("default") {
+        effective_ged_aniso()
+    } else {
+        let explicit = matches!(raw.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
+        effective_flag("ged_aniso", explicit)
+    };
     let value = if enable { "1" } else { "0" };
     write_unlock(&format!("-1 anisotropic_disable {value}"), node);
     log_info("ged_aniso", if enable { "enabled" } else { "disabled" });
@@ -434,6 +441,7 @@ pub fn launch_boost(mode: &str) {
 
         unshield_cpu_freq_nodes();
         let lite = get_litemode();
+        let global_max = cpu_global_max_freq().unwrap_or(0);
         let mut policies: Vec<(String, u64, u64)> = Vec::new();
         let mut max_cmds = Vec::new();
         let mut min_cmds = Vec::new();
@@ -453,14 +461,18 @@ pub fn launch_boost(mode: &str) {
                 }
 
                 let avail_file = format!("{p_str}/scaling_available_frequencies");
+                // The configured CPU ceiling still applies during the launch
+                // boost; the boost lifts profile caps, not user ceilings.
+                let boost_max = cpu_capped_freq(&avail_file, cpu_maxfreq, global_max)
+                    .unwrap_or(cpu_maxfreq);
                 let cpu_minfreq = if lite {
-                    which_midfreq(&avail_file).unwrap_or(cpu_maxfreq)
+                    which_midfreq(&avail_file).unwrap_or(boost_max).min(boost_max)
                 } else {
-                    cpu_maxfreq
+                    boost_max
                 };
 
-                policies.push((p_str.to_string(), cpu_maxfreq, cpu_minfreq));
-                max_cmds.push(format!("{cluster} {cpu_maxfreq}"));
+                policies.push((p_str.to_string(), boost_max, cpu_minfreq));
+                max_cmds.push(format!("{cluster} {boost_max}"));
                 min_cmds.push(format!("{cluster} {cpu_minfreq}"));
                 cluster += 1;
             }
@@ -514,7 +526,7 @@ pub fn launch_boost(mode: &str) {
         // values; restoring the old performance ceiling then would fight it.
         if get_curprofile() == "1" {
             applyfreqgame();
-            if cfg().soc_type == Some(1) && cfg().sustained_gaming {
+            if cfg().soc_type == Some(1) && effective_sustained_gaming() {
                 apply_sustained_cpu_cap(90);
             }
             if cfg().soc_type == Some(1) {

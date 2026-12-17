@@ -767,6 +767,43 @@ pub fn gpu_cap_to_config(value: &str) -> String {
     }
 }
 
+/// Normalizes a CPU frequency ceiling from config into `"Disabled"` or a
+/// canonical kHz string. The kernel config accepts the same two shapes.
+pub fn cpu_cap_from_config(value: &str) -> String {
+    let value = value.trim();
+    if value.is_empty()
+        || value.eq_ignore_ascii_case("default")
+        || value.eq_ignore_ascii_case("disabled")
+    {
+        return "Disabled".to_string();
+    }
+    match value.parse::<u64>() {
+        Ok(khz) if khz > 0 => khz.to_string(),
+        _ => "Disabled".to_string(),
+    }
+}
+
+/// Human-readable MHz label for a kHz frequency.
+pub fn cpu_khz_label(khz: u64) -> String {
+    if khz == 0 {
+        return "unknown".to_string();
+    }
+    if khz % 1000 == 0 {
+        format!("{} MHz", khz / 1000)
+    } else {
+        format!("{:.1} MHz", khz as f64 / 1000.0)
+    }
+}
+
+/// Human-readable MHz label for a kHz CPU ceiling.
+pub fn cpu_cap_label(value: &str) -> String {
+    let clean = cpu_cap_from_config(value);
+    let Ok(khz) = clean.parse::<u64>() else {
+        return "Disabled".to_string();
+    };
+    cpu_khz_label(khz)
+}
+
 pub fn renderer_from_config(value: &str) -> String {
     match value.trim().to_ascii_lowercase().as_str() {
         "skiagl" => "SkiaGL".to_string(),
@@ -807,6 +844,9 @@ pub fn app_override_to_config(key: &str, value: &str) -> Option<(&'static str, S
             value.trim_end_matches('s').to_string(),
         ),
         "memBoost" => ("launch_mem_io", bool_value(value)),
+        "sustainedGaming" => ("sustained_gaming", bool_value(value)),
+        "dynamicGpuCap" => ("dynamic_gpu_cap", bool_value(value)),
+        "disableAniso" => ("ged_aniso", bool_value(value)),
         _ => return None,
     };
     Some((
@@ -836,6 +876,9 @@ pub fn app_config_to_override(config_key: &str, value: &str) -> Option<(&'static
             format!("{}s", value.trim_end_matches('s')),
         ),
         "launch_mem_io" => ("memBoost", bool_label(value)),
+        "sustained_gaming" => ("sustainedGaming", bool_label(value)),
+        "dynamic_gpu_cap" => ("dynamicGpuCap", bool_label(value)),
+        "ged_aniso" => ("disableAniso", bool_label(value)),
         _ => return None,
     })
 }

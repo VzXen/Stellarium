@@ -899,8 +899,9 @@ pub fn prefsettings() -> bool {
     }
 
     // Restore the GED default when disabled; the helper is a no-op on kernels
-    // without the MediaTek gpu_tuner node.
-    crate::utility::set_ged_aniso(if c.ged_aniso { "1" } else { "0" });
+    // without the MediaTek gpu_tuner node. A session override for the running
+    // game wins over the global toggle.
+    crate::utility::set_ged_aniso(if crate::utils::effective_ged_aniso() { "1" } else { "0" });
 
     apply_logd(c.kill_logd);
 

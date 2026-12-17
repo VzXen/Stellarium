@@ -57,6 +57,7 @@ fn main() {
             "SetKsm" => if args.len() > 2 { utility::set_ksm(&args[2]) },
             "SetGedAniso" => if args.len() > 2 { utility::set_ged_aniso(&args[2]) },
             "SetGpuCap" => if args.len() > 2 { chipsets::mediatek::mediatek_apply_gpu_cap(&args[2]) },
+            "SetCpuCap" => if args.len() > 2 { apply_cpu_cap_now() },
             "SetSustainedGaming" => if args.len() > 2 { chipsets::mediatek::mediatek_apply_sustained(&args[2]) },
             "SetDynamicGpuCap" => if args.len() > 2 { chipsets::mediatek::mediatek_apply_dynamic_gpu_cap(&args[2]) },
             "SetFpsgo" => if args.len() > 2 { utility::set_fpsgo(&args[2]) },

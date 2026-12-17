@@ -252,7 +252,7 @@ fn parse_gpu_cap(raw: &str) -> Option<GpuCap> {
 /// 80% GPU is enough to keep Mali-G57 MC2 from cooking itself over long UE4
 /// sessions while still leaving headroom for frame-time spikes.
 fn effective_gpu_cap(base: Option<GpuCap>) -> Option<GpuCap> {
-    if !cfg().sustained_gaming {
+    if !effective_sustained_gaming() {
         return base;
     }
     Some(match base {
@@ -512,7 +512,7 @@ pub fn mediatek_performance() {
     // ceiling to ~90% instead of pinning every core at the absolute max.
     setgamefreqppm();
     setgov("performance");
-    if cfg().sustained_gaming {
+    if effective_sustained_gaming() {
         apply_sustained_cpu_cap(90);
     }
 }
@@ -561,7 +561,7 @@ fn gpu_opp_supported() -> bool {
 /// must also be on; otherwise the service is not running and nobody would apply
 /// the ceiling.
 fn dynamic_gpu_owner() -> bool {
-    cfg().dynamic_gpu_cap && cfg().thermalcore && gpu_opp_supported()
+    effective_dynamic_gpu_cap() && cfg().thermalcore && gpu_opp_supported()
 }
 
 /// Top GPU frequency from the real OPP table, in MHz.
@@ -633,10 +633,19 @@ pub fn mediatek_apply_gpu_cap(value: &str) {
 /// ceiling. Disabling removes the coordination file and restores the static
 /// cap right away so the GPU cannot stay at a ThermalCore-chosen index.
 pub fn mediatek_apply_dynamic_gpu_cap(value: &str) {
-    let enable = matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    );
+    // `default` re-resolves the active global config (or the session override
+    // written by archdaemon for the running game). Explicit values still lose
+    // to a session override, which is the effective per-game setting.
+    let raw = value.trim();
+    let enable = if raw.is_empty() || raw.eq_ignore_ascii_case("default") {
+        effective_dynamic_gpu_cap()
+    } else {
+        let explicit = matches!(
+            raw.to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        );
+        effective_flag("dynamic_gpu_cap", explicit)
+    };
     if enable {
         // The value passed by the UI is authoritative. Do not re-read the
         // toggle here: the config write and this call are separate async
@@ -672,14 +681,24 @@ pub fn mediatek_apply_sustained(value: &str) {
     if get_curprofile() != "1" {
         return;
     }
-    let enable = matches!(
-        value.trim().to_ascii_lowercase().as_str(),
-        "1" | "true" | "yes" | "on"
-    );
+    // `default` resolves the session override and then the global config;
+    // explicit values lose to a session override.
+    let raw = value.trim();
+    let enable = if raw.is_empty() || raw.eq_ignore_ascii_case("default") {
+        effective_sustained_gaming()
+    } else {
+        let explicit = matches!(
+            raw.to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        );
+        effective_flag("sustained_gaming", explicit)
+    };
     if enable {
         crate::utils::freq::apply_sustained_cpu_cap(90);
     } else {
-        setgamefreqppm();
+        // Use the profile dispatcher so kernels without PPM (plain sysfs) also
+        // get their game ceiling back instead of nothing.
+        applyfreqgame();
     }
     mediatek_apply_gpu_cap("default");
 }

@@ -125,21 +125,6 @@ pub fn corner_label(key: &str) -> &'static str {
     }
 }
 
-pub const DEVICE_GPU_OPP: [&str; 12] = [
-    "Disabled",
-    "1750 MHz",
-    "1700 MHz",
-    "1650 MHz",
-    "1600 MHz",
-    "1550 MHz",
-    "1500 MHz",
-    "1400 MHz",
-    "1300 MHz",
-    "1200 MHz",
-    "1100 MHz",
-    "1003 MHz",
-];
-
 pub fn default_banner_layout() -> HashMap<String, BannerConf> {
     let mut map = HashMap::new();
     let entries: [(&str, f64, f64, f64, i32); 5] = [
@@ -849,7 +834,9 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("preferences", "Disable Tracing", "Preferences · Disable kernel and framework tracing", "gauge", "disable tracing kernel framework", r#"[data-toggle="prefDisableTracing"]"#),
     setting("preferences", "Disable System Logging", "Preferences · Reduce background logging load", "file-lines", "disable system logging logd", r#"[data-toggle="prefDisableSystemLogging"]"#),
     setting("preferences", "GPU Mali Scheduling", "Preferences · Process GPU tasks in series for stability", "gpu", "gpu mali scheduling", r#"[data-toggle="prefGpuScheduling"]"#),
-    setting("preferences", "GPU Power Cap", "Preferences · Pick a clock from the GPU OPP table", "cpu", "gpu power cap opp clock", r#"[data-choice="gpuPowerCap"]"#),
+    setting("preferences", "CPU big-core cap", "Preferences · Kernel frequency ceiling for the fastest CPU cluster", "cpu", "cpu big core cap ceiling frequency cluster a76", r#"[data-choice="cpuBigCap"]"#),
+    setting("preferences", "CPU little-core cap", "Preferences · Kernel frequency ceiling for the efficiency CPU cluster", "cpu", "cpu little core cap ceiling frequency cluster a55", r#"[data-choice="cpuLittleCap"]"#),
+    setting("preferences", "GPU Power Cap", "Preferences · Pick a clock from the GPU OPP table with its real voltage", "cpu", "gpu power cap opp clock voltage millivolt", r#"[data-choice="gpuPowerCap"]"#),
     setting("preferences", "Dynamic GPU Cap", "Preferences · Let ThermalCore lower the GPU OPP from temperature", "gauge", "dynamic gpu cap thermal opp", r#"[data-toggle="prefDynamicGpuCap"]"#),
     setting("preferences", "UE4 Thread Affinity", "Preferences · Pin UE4 game threads to the big cluster", "gamepad", "ue4 thread affinity experimental", r#"[data-toggle="prefUe4ThreadAffinity"]"#),
     setting("preferences", "Disable Anisotropic Filtering", "Preferences · Raise GPU fill rate at the cost of texture sharpness", "image", "anisotropic filtering texture sharpness", r#"[data-toggle="prefDisableAnisotropic"]"#),

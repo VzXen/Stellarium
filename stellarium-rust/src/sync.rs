@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use crate::data;
 use crate::dom;
 use crate::host;
-use crate::state::{App, AppProfile};
+use crate::state::{App, AppProfile, CpuCluster, GpuOppInfo};
 
 /// How old an in-memory bridge cache may be and still count as live on the
 /// first read. These include a small grace window over the Java TTLs.
@@ -289,6 +289,7 @@ impl App {
 
         if full {
             self.apply_prefs(snapshot.get("prefs"));
+            self.apply_hardware_snapshot(snapshot.get("hardware"));
             self.sanitize_hardware_choices();
             self.icon_attempted.clear();
             self.load_host_applist(snapshot);
@@ -298,6 +299,10 @@ impl App {
             self.host.service = false;
             self.host.features.clear();
             self.host.walt = false;
+            self.host.gpu_opps.clear();
+            self.host.cpu_clusters.clear();
+            self.host.gpu_freq_mhz = 0.0;
+            self.host.gpu_temp = 0.0;
             // Status reads are unavailable without root. Clear any transient
             // values (possibly hydrated from the cache) instead of letting
             // stale battery, CPU or PID numbers look live next to the gate.
@@ -501,6 +506,78 @@ impl App {
         }
     }
 
+    /// Real kernel frequency tables from the bridge (`hardware` in the full
+    /// snapshot). Missing or unreadable tables leave the UI fields empty so the
+    /// menus can say "Status unknown" instead of inventing clocks.
+    fn apply_hardware_snapshot(&mut self, hardware: Option<&Value>) {
+        let Some(hardware) = hardware.and_then(Value::as_object) else {
+            self.host.gpu_opps.clear();
+            self.host.cpu_clusters.clear();
+            return;
+        };
+        let mut opps: Vec<GpuOppInfo> = Vec::new();
+        if let Some(rows) = hardware.get("gpuOpp").and_then(Value::as_array) {
+            for row in rows {
+                let Some(freq) = number(row.get("freqMhz")) else {
+                    continue;
+                };
+                if !(100.0..=3000.0).contains(&freq) {
+                    continue;
+                }
+                opps.push(GpuOppInfo {
+                    index: number(row.get("index")).map(|value| value as i32).unwrap_or(0),
+                    freq_mhz: freq as u32,
+                    volt_mv: number(row.get("voltMv"))
+                        .filter(|value| *value > 0.0 && value.is_finite())
+                        .unwrap_or(0.0),
+                    power_mw: number(row.get("powerMw"))
+                        .filter(|value| *value > 0.0)
+                        .map(|value| value as u32)
+                        .unwrap_or(0),
+                });
+            }
+        }
+        opps.sort_by(|a, b| b.freq_mhz.cmp(&a.freq_mhz).then(a.index.cmp(&b.index)));
+        self.host.gpu_opps = opps;
+
+        let mut clusters: Vec<CpuCluster> = Vec::new();
+        if let Some(rows) = hardware.get("cpuClusters").and_then(Value::as_array) {
+            for row in rows {
+                let policy = text(row.get("policy")).unwrap_or_default();
+                let mut freqs: Vec<u64> = row
+                    .get("freqsKhz")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter_map(|item| number(Some(item)))
+                            .filter(|value| *value > 0.0 && value.is_finite())
+                            .map(|value| value as u64)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                freqs.sort_unstable();
+                freqs.dedup();
+                let mut max_khz = number(row.get("maxKhz"))
+                    .filter(|value| *value > 0.0 && value.is_finite())
+                    .map(|value| value as u64)
+                    .unwrap_or(0);
+                if max_khz == 0 {
+                    max_khz = freqs.last().copied().unwrap_or(0);
+                }
+                if policy.is_empty() && max_khz == 0 && freqs.is_empty() {
+                    continue;
+                }
+                clusters.push(CpuCluster {
+                    policy,
+                    max_khz,
+                    freqs_khz: freqs,
+                });
+            }
+        }
+        self.host.cpu_clusters = clusters;
+    }
+
     fn apply_status_snapshot(&mut self, status: &Value) {
         if let Some(profile) = number(status.get("profile")) {
             let profile = profile as i64;
@@ -526,6 +603,12 @@ impl App {
         self.host.fpsgo_node = number(status.get("fpsgoNode"))
             .map(|value| value as i32)
             .unwrap_or(-1);
+        self.host.gpu_freq_mhz = number(status.get("gpuFreq"))
+            .filter(|value| *value > 0.0 && value.is_finite())
+            .unwrap_or(0.0);
+        self.host.gpu_temp = number(status.get("gpuTemp"))
+            .filter(|value| *value > 0.0 && value.is_finite())
+            .unwrap_or(0.0);
         if let Some(refresh) = number(status.get("refresh")) {
             let refresh = refresh as u32;
             if refresh > 0 {
@@ -580,6 +663,12 @@ impl App {
 
         if let Some(raw) = text(config.get("gpu_cap")) {
             self.parity.gpu_power_cap = host::gpu_cap_from_config(&raw);
+        }
+        if let Some(raw) = text(config.get("cpu_big_cap")) {
+            self.parity.cpu_big_cap = host::cpu_cap_from_config(&raw);
+        }
+        if let Some(raw) = text(config.get("cpu_little_cap")) {
+            self.parity.cpu_little_cap = host::cpu_cap_from_config(&raw);
         }
         if let Some(value) = number(config.get("thermal_guard_temp")) {
             self.parity.guard_temp = value;

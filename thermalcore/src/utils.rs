@@ -71,6 +71,38 @@ pub fn config_bool(key: &str) -> bool {
     value.starts_with("true") || value.starts_with("1")
 }
 
+/// Per-session override file written by archdaemon while a game with
+/// non-default per-game tweaks is active. Lines are `key=on|off`.
+pub const SESSION_OVERRIDES_PATH: &str = "/data/adb/.config/AZenith/session_overrides";
+
+/// One boolean entry from the active game's session override file.
+pub fn session_override_bool(key: &str) -> Option<bool> {
+    let raw = fs::read_to_string(SESSION_OVERRIDES_PATH).ok()?;
+    for line in raw.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        if name.trim() != key {
+            continue;
+        }
+        return match value.trim().to_ascii_lowercase().as_str() {
+            "on" | "1" | "true" | "yes" => Some(true),
+            "off" | "0" | "false" | "no" => Some(false),
+            _ => None,
+        };
+    }
+    None
+}
+
+/// Session override wins over the global config value.
+pub fn effective_config_bool(key: &str) -> bool {
+    session_override_bool(key).unwrap_or_else(|| config_bool(key))
+}
+
 /// True when another module (LickingT, vendor thermal daemon, ...) owns the
 /// thermal policy. ThermalCore may still read temperatures, but must not write
 /// any cooling device, so the two controllers cannot fight each other.

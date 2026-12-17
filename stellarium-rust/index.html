@@ -639,7 +639,7 @@
                   <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
                   <div class="row-main">
                     <div class="row-title">App overrides</div>
-                    <p class="row-sub" id="overrideCounts" aria-live="polite">0 overrides · 12 inherit</p>
+                    <p class="row-sub" id="overrideCounts" aria-live="polite">0 overrides · 15 inherit</p>
                   </div>
                 </div>
                 <button class="reset-btn" id="resetOverridesBtn" data-action="reset-overrides" disabled aria-label="Reset overrides" title="Reset overrides"><svg class="i"><use href="#i-rotate"/></svg><span>Reset overrides</span></button>
@@ -825,6 +825,36 @@
                       <span class="row-hint" data-global-hint="gpuCap"></span>
                     </span>
                     <span class="row-value" data-override-value="gpuCap">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_sustainedGaming">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Sustained Gaming</span>
+                      <span class="row-sub">Cap CPU and GPU clocks for this app only</span>
+                      <span class="row-hint" data-global-hint="sustainedGaming"></span>
+                    </span>
+                    <span class="row-value" data-override-value="sustainedGaming">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_dynamicGpuCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Dynamic GPU Cap</span>
+                      <span class="row-sub">Override the global dynamic GPU OPP cap for this app</span>
+                      <span class="row-hint" data-global-hint="dynamicGpuCap"></span>
+                    </span>
+                    <span class="row-value" data-override-value="dynamicGpuCap">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_disableAniso">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Disable Anisotropic Filtering</span>
+                      <span class="row-sub">Raise GPU fill rate at the cost of texture sharpness</span>
+                      <span class="row-hint" data-global-hint="disableAniso"></span>
+                    </span>
+                    <span class="row-value" data-override-value="disableAniso">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
                   <button class="row" data-choice="app_fpsgo">
@@ -1981,6 +2011,40 @@
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
+                  <button class="row" data-choice="cpuBigCap" data-pref-key="cpuBigCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title-line">
+                        <span class="row-title">CPU big-core cap</span>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </span>
+                      <span class="row-sub">Maximum clock for the highest-frequency cluster, read from the kernel.</span>
+                      <span class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </span>
+                      <span class="row-hint" id="cpuBigCapLive"></span>
+                    </span>
+                    <span class="row-value" id="cpuBigCapValue">Disabled</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="cpuLittleCap" data-pref-key="cpuLittleCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title-line">
+                        <span class="row-title">CPU little-core cap</span>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </span>
+                      <span class="row-sub">Optional ceiling for the efficiency cluster; Disabled follows the kernel maximum.</span>
+                      <span class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </span>
+                      <span class="row-hint" id="cpuLittleCapLive"></span>
+                    </span>
+                    <span class="row-value" id="cpuLittleCapValue">Disabled</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
                 </div>
               </section>
 
@@ -2074,10 +2138,15 @@
                         <span class="row-title">GPU Power Cap</span>
                         <span class="risk-chip is-safe" data-risk-chip>Safe</span>
                       </span>
-                      <span class="row-sub">Pick an exact clock from the device GPU OPP table.</span>
+                      <span class="row-sub">Pick an exact clock from the device GPU OPP table, with the real voltage per step.</span>
                       <span class="row-chips">
                         <span class="support-chip is-unknown" data-support-chip hidden></span>
                         <span class="apply-badge" data-apply-badge hidden></span>
+                      </span>
+                      <span class="row-hints" aria-live="polite">
+                        <span class="row-hint" id="gpuOppLive"></span>
+                        <span class="row-hint" id="gpuLiveClock"></span>
+                        <span class="row-hint" id="gpuLiveTemp"></span>
                       </span>
                     </span>
                     <span class="row-value" id="gpuPowerCapValue">Disabled</span>

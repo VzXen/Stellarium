@@ -177,6 +177,9 @@ pub fn reload_gamelist_cache_at(ctx: &mut crate::core::DaemonContext, path: &str
         set!(launch_boost, "launch_boost");
         set!(launch_boost_duration, "launch_boost_duration");
         set!(launch_mem_io, "launch_mem_io");
+        set!(sustained_gaming, "sustained_gaming");
+        set!(dynamic_gpu_cap, "dynamic_gpu_cap");
+        set!(ged_aniso, "ged_aniso");
         new_cache.push(entry);
     }
 
@@ -229,7 +232,7 @@ mod tests {
 
     const APP_STATUS_NONGAME: &str = "focused_app bin.mt.plus.canary 5555 10002\nscreen_awake 1\nbattery_saver 0\nzen_mode 0\nbattery_level 80\nis_charging 1\napp_name MT Manager\nrefresh_rate 120\nmax_refresh_rate 120\n";
 
-    const GAMELIST_JSON: &str = r#"{ "com.test.game": { "perf_lite_mode": "true", "dnd_on_gaming": "true", "app_priority": "true", "game_preload": "false", "refresh_rate": "120", "renderer": "default", "resolution_downscale": "default", "resolution_fps": "default", "bypass_charging": "false" }, "com.other.game": { "perf_lite_mode": "false", "dnd_on_gaming": "false", "app_priority": "false", "game_preload": "false", "refresh_rate": "default", "renderer": "default", "resolution_downscale": "default", "resolution_fps": "default", "bypass_charging": "true" } }"#;
+    const GAMELIST_JSON: &str = r#"{ "com.test.game": { "perf_lite_mode": "true", "dnd_on_gaming": "true", "app_priority": "true", "game_preload": "false", "refresh_rate": "120", "renderer": "default", "resolution_downscale": "default", "resolution_fps": "default", "bypass_charging": "false", "sustained_gaming": "true", "dynamic_gpu_cap": "false", "ged_aniso": "default" }, "com.other.game": { "perf_lite_mode": "false", "dnd_on_gaming": "false", "app_priority": "false", "game_preload": "false", "refresh_rate": "default", "renderer": "default", "resolution_downscale": "default", "resolution_fps": "default", "bypass_charging": "true" } }"#;
 
     // Full chain: app_status file -> SystemStateCache -> visible package ->
     // gamelist match -> options copied. Repeated 3x like a real session of
@@ -263,6 +266,27 @@ mod tests {
             assert_eq!(gs.as_deref(), Some("com.test.game"), "round {round}");
             assert_eq!(opts.field_as_str(&opts.refresh_rate), "120");
             assert_eq!(opts.field_as_str(&opts.dnd_on_gaming), "true");
+            assert_eq!(opts.field_as_str(&opts.sustained_gaming), "true");
+            assert_eq!(opts.field_as_str(&opts.dynamic_gpu_cap), "false");
+            // Missing key in an older applist keeps the "default" sentinel.
+            assert_eq!(opts.field_as_str(&opts.ged_aniso), "default");
+
+            // The second game has no MTK override keys: all default.
+            let mut opts_other = GameConfig::default();
+            read_app_status_at(
+                tmp_file(
+                    "appstatus_other",
+                    "focused_app com.other.game 7777 10003\nscreen_awake 1\nbattery_saver 0\nzen_mode 0\n",
+                )
+                .to_str()
+                .unwrap(),
+                &mut ctx.current_system_cache,
+            );
+            let gs_other = get_gamestart(&mut opts_other, &ctx.current_system_cache);
+            assert_eq!(gs_other.as_deref(), Some("com.other.game"));
+            assert_eq!(opts_other.field_as_str(&opts_other.sustained_gaming), "default");
+            assert_eq!(opts_other.field_as_str(&opts_other.dynamic_gpu_cap), "default");
+            assert_eq!(opts_other.field_as_str(&opts_other.ged_aniso), "default");
 
             // Non-game in foreground -> not detected.
             let nongame_path = tmp_file("appstatus", APP_STATUS_NONGAME);

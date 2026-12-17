@@ -5,10 +5,10 @@ use crate::data;
 use crate::dom;
 use crate::host;
 use crate::modals::ModalOptions;
-use crate::state::{App, HostStatus, ModalAction, Parity, Tweaks};
+use crate::state::{App, GpuOppInfo, HostStatus, ModalAction, Parity, Tweaks};
 
-/// The twelve per-app override keys shown in App settings.
-pub const OVERRIDE_KEYS: [&str; 12] = [
+/// The fifteen per-app override keys shown in App settings.
+pub const OVERRIDE_KEYS: [&str; 15] = [
     "performanceLite",
     "preload",
     "priority",
@@ -21,6 +21,9 @@ pub const OVERRIDE_KEYS: [&str; 12] = [
     "launchBoost",
     "boostDuration",
     "memBoost",
+    "sustainedGaming",
+    "dynamicGpuCap",
+    "disableAniso",
 ];
 
 #[derive(Clone, Debug)]
@@ -140,8 +143,36 @@ fn override_key(choice: &str) -> Option<&'static str> {
         "app_launchBoost" => Some("launchBoost"),
         "app_boostDuration" => Some("boostDuration"),
         "app_memBoost" => Some("memBoost"),
+        "app_sustainedGaming" => Some("sustainedGaming"),
+        "app_dynamicGpuCap" => Some("dynamicGpuCap"),
+        "app_disableAniso" => Some("disableAniso"),
         _ => None,
     }
+}
+
+/// Voltage/power detail for one real GPU OPP row. Nothing is invented when
+/// the kernel row did not report a voltage or power value.
+fn opp_sub(opp: &GpuOppInfo, suffix: &str) -> String {
+    let mut bits: Vec<String> = Vec::new();
+    if opp.volt_mv > 0.0 && opp.volt_mv.is_finite() {
+        bits.push(format!("{:.1} mV", opp.volt_mv));
+    }
+    if opp.power_mw > 0 {
+        bits.push(format!("{} mW", opp.power_mw));
+    }
+    if bits.is_empty() {
+        bits.push("Read from this device GPU OPP table".to_string());
+    }
+    if !suffix.is_empty() {
+        bits.push(suffix.to_string());
+    }
+    bits.join(" · ")
+}
+
+fn sorted_opps(opps: &[GpuOppInfo]) -> Vec<&GpuOppInfo> {
+    let mut list: Vec<&GpuOppInfo> = opps.iter().collect();
+    list.sort_by(|a, b| b.freq_mhz.cmp(&a.freq_mhz).then(a.index.cmp(&b.index)));
+    list
 }
 
 /// Human-readable value of the global setting an app row inherits when its
@@ -202,6 +233,9 @@ pub fn override_hint_text(
         "launchBoost" => toggle("gameLaunchBoost", true).to_string(),
         "boostDuration" => format!("{}s", parity.boost_duration.round() as i64),
         "memBoost" => toggle("launchMemoryBoost", true).to_string(),
+        "sustainedGaming" => toggle("prefSustainedGaming", false).to_string(),
+        "dynamicGpuCap" => toggle("prefDynamicGpuCap", true).to_string(),
+        "disableAniso" => toggle("prefDisableAnisotropic", true).to_string(),
         _ => return String::new(),
     };
     format!("Global: {value}")
@@ -262,6 +296,8 @@ impl App {
                 .unwrap_or_else(|| "High".into()),
             "displayColor" => data::display_color_label(&self.parity.color.preset).to_string(),
             "gpuPowerCap" => self.parity.gpu_power_cap.clone(),
+            "cpuBigCap" => host::cpu_cap_from_config(&self.parity.cpu_big_cap),
+            "cpuLittleCap" => host::cpu_cap_from_config(&self.parity.cpu_little_cap),
             "preloadBudget" => self.parity.preload_budget.clone(),
             "renderEngine" => self.parity.render_engine.clone(),
             "scheduler" => self.advanced.scheduler.clone(),
@@ -453,10 +489,45 @@ impl App {
                 )
             }
             "app_gpuCap" => {
-                let mut values: Vec<&str> = vec!["Default"];
-                values.extend(data::DEVICE_GPU_OPP.iter());
-                override_spec("Per-game GPU Cap", "Limit Mali GPU clock for this app.", &values)
+                let mut options = vec![
+                    ChoiceOption::new("Default", "Default", "Use the global GPU Power Cap"),
+                    ChoiceOption::new("Disabled", "Disabled", "No GPU clock cap for this app"),
+                ];
+                for opp in sorted_opps(&self.host.gpu_opps) {
+                    let title = format!("{} MHz", opp.freq_mhz);
+                    options.push(ChoiceOption::new(
+                        &title,
+                        &title,
+                        &opp_sub(opp, "Only while this app is active"),
+                    ));
+                }
+                let foot = if self.host.gpu_opps.is_empty() {
+                    "The GPU OPP table could not be read on this device, so only Default and Disabled are offered (Status unknown).".to_string()
+                } else {
+                    "Clocks, voltages and power come from this device's kernel OPP table. Per-app values apply only while this app is active; Default inherits the global GPU Power Cap.".to_string()
+                };
+                ChoiceSpec {
+                    title: "Per-game GPU Cap".into(),
+                    subtitle: "Limit the GPU clock for this app only.".into(),
+                    foot,
+                    options,
+                }
             }
+            "app_sustainedGaming" => override_spec(
+                "Sustained Gaming",
+                "Cap CPU and GPU clocks for this app only.",
+                &["Default", "On", "Off"],
+            ),
+            "app_dynamicGpuCap" => override_spec(
+                "Dynamic GPU Cap",
+                "Override the global dynamic GPU OPP cap for this app.",
+                &["Default", "On", "Off"],
+            ),
+            "app_disableAniso" => override_spec(
+                "Disable Anisotropic Filtering",
+                "Raise GPU fill rate at the cost of texture sharpness for this app.",
+                &["Default", "On", "Off"],
+            ),
             "app_fpsgo" => override_spec(
                 "Per-game FPSGO",
                 "Override the global MediaTek frame-rate governor.",
@@ -495,24 +566,111 @@ impl App {
                 ]),
             },
             "gpuPowerCap" => {
-                let options = data::DEVICE_GPU_OPP
-                    .iter()
-                    .map(|value| {
-                        ChoiceOption::new(
-                            value,
-                            value,
-                            if *value == "Disabled" {
-                                "Use the kernel default clock ceiling"
-                            } else {
-                                "Read from this device GPU OPP table"
-                            },
-                        )
-                    })
-                    .collect();
+                let mut options = vec![ChoiceOption::new(
+                    "Disabled",
+                    "Disabled",
+                    "Use the kernel default GPU clock ceiling",
+                )];
+                for opp in sorted_opps(&self.host.gpu_opps) {
+                    let title = format!("{} MHz", opp.freq_mhz);
+                    options.push(ChoiceOption::new(&title, &title, &opp_sub(opp, "")));
+                }
+                let (subtitle, foot) = if self.host.gpu_opps.is_empty() {
+                    (
+                        "The GPU OPP table could not be read from this device (Status unknown)."
+                            .to_string(),
+                        "Only Disabled is offered until the kernel exposes a real OPP table. No hardcoded clock list is used.".to_string(),
+                    )
+                } else {
+                    (
+                        "Pick the exact GPU clock from the kernel OPP table, with the voltage and power reported for each step.".to_string(),
+                        "Options come from your device's OPP table and show the real voltage and power per step. Live clock and GPU temperature are shown when the kernel exposes them. Applied immediately when Performance is active.".to_string(),
+                    )
+                };
                 ChoiceSpec {
                     title: "GPU Power Cap".into(),
-                    subtitle: "Pick the exact Mali GPU clock in the Performance profile to cut heat and power draw.".into(),
-                    foot: "The list is read from your device OPP table, so it only offers clocks this GPU actually supports. MediaTek only; applied immediately when Performance is active.".into(),
+                    subtitle,
+                    foot,
+                    options,
+                }
+            }
+            "cpuBigCap" | "cpuLittleCap" => {
+                let is_big = key == "cpuBigCap";
+                let cluster = if is_big {
+                    self.host.big_cpu_cluster()
+                } else {
+                    self.host.little_cpu_cluster()
+                };
+                let saved = if is_big {
+                    &self.parity.cpu_big_cap
+                } else {
+                    &self.parity.cpu_little_cap
+                };
+                let saved_clean = host::cpu_cap_from_config(saved);
+                let mut options = vec![ChoiceOption::new(
+                    "Disabled",
+                    "Disabled",
+                    if is_big {
+                        "Let the big cluster scale to its kernel maximum"
+                    } else {
+                        "Let the little cluster scale to its kernel maximum"
+                    },
+                )];
+                let foot;
+                match cluster {
+                    None => {
+                        foot = "CPU cluster frequencies could not be read from this kernel (Status unknown). Only Disabled is offered; no clock is invented.".to_string();
+                    }
+                    Some(cluster) if cluster.freqs_khz.is_empty() => {
+                        foot = format!(
+                            "The kernel did not expose scaling_available_frequencies for {} (Status unknown). Only Disabled is offered.",
+                            if cluster.policy.is_empty() {
+                                "this cluster"
+                            } else {
+                                cluster.policy.as_str()
+                            }
+                        );
+                    }
+                    Some(cluster) => {
+                        let mut freqs = cluster.freqs_khz.clone();
+                        freqs.sort_unstable();
+                        freqs.dedup();
+                        freqs.reverse();
+                        for khz in &freqs {
+                            let title = host::cpu_khz_label(*khz);
+                            let sub = if *khz == cluster.max_khz {
+                                "Kernel maximum · effectively no extra ceiling"
+                            } else {
+                                "Applied to this cluster immediately"
+                            };
+                            options.push(ChoiceOption::new(&khz.to_string(), &title, sub));
+                        }
+                        let mut text = "Options are the real scaling_available_frequencies reported by this kernel cluster. Disabled removes the ceiling; ceilings also apply while gaming profiles are active.".to_string();
+                        if saved_clean != "Disabled"
+                            && !options.iter().any(|option| option.value == saved_clean)
+                        {
+                            text.push_str(&format!(
+                                " Saved ceiling {} is not listed by this cluster.",
+                                host::cpu_cap_label(&saved_clean)
+                            ));
+                        }
+                        foot = text;
+                    }
+                }
+                ChoiceSpec {
+                    title: if is_big {
+                        "CPU big-core cap".into()
+                    } else {
+                        "CPU little-core cap".into()
+                    },
+                    subtitle: if is_big {
+                        "Maximum clock for the highest-frequency CPU cluster (big cores)."
+                            .into()
+                    } else {
+                        "Optional maximum clock for the efficiency CPU cluster (little cores)."
+                            .into()
+                    },
+                    foot,
                     options,
                 }
             }
@@ -733,7 +891,7 @@ impl App {
     }
 
     /// Counts active overrides on the app currently open in App settings
-    /// against the twelve known override rows.
+    /// against the fifteen known override rows.
     pub fn current_app_overrides(&self) -> (usize, usize) {
         let total = OVERRIDE_KEYS.len();
         let overridden = self
@@ -863,10 +1021,14 @@ impl App {
     }
 
     pub fn open_choice(&mut self, key: &str) {
-        if key == "gpuPowerCap"
+        if matches!(key, "gpuPowerCap" | "cpuBigCap" | "cpuLittleCap")
             && crate::prefs::pref_support(self, key) == crate::prefs::Support::Unsupported
         {
-            self.toast("GPU Power Cap is not supported on this device", "alert");
+            let message = format!(
+                "{} is not supported on this device",
+                crate::prefs::label(key)
+            );
+            self.toast(&message, "alert");
             return;
         }
         let Some(spec) = self.choice_spec(key) else {
@@ -929,7 +1091,7 @@ impl App {
         };
         self.apply_choice_value(&key, value);
         self.close_sheet();
-        if key == "gpuPowerCap" {
+        if matches!(key.as_str(), "gpuPowerCap" | "cpuBigCap" | "cpuLittleCap") {
             // The Preferences commit already reported the outcome (with Undo).
             return;
         }
@@ -1105,6 +1267,26 @@ impl App {
                     self.toast_action(&message, icon, "Undo", "prefs-undo", 6_000);
                 }
             }
+            "cpuBigCap" | "cpuLittleCap" => {
+                let before = crate::prefs::pref_values(self);
+                let mut after = before.clone();
+                if key == "cpuBigCap" {
+                    after.cpu_big_cap = value.into();
+                } else {
+                    after.cpu_little_cap = value.into();
+                }
+                let action = format!(
+                    "{} · {}",
+                    crate::prefs::label(key),
+                    host::cpu_cap_label(value)
+                );
+                let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
+                if outcome.changed.is_empty() {
+                    self.toast(&action, "check");
+                } else {
+                    self.toast_action(&action, "check", "Undo", "prefs-undo", 6_000);
+                }
+            }
             "preloadBudget" => {
                 self.parity.preload_budget = value.into();
                 if self.host.connected {
@@ -1146,7 +1328,7 @@ mod tests {
 
     #[test]
     fn override_keys_cover_every_choice_row_once() {
-        assert_eq!(OVERRIDE_KEYS.len(), 12);
+        assert_eq!(OVERRIDE_KEYS.len(), 15);
         let mut seen = std::collections::HashSet::new();
         for key in OVERRIDE_KEYS {
             assert!(seen.insert(key), "duplicate override key {key}");
@@ -1188,6 +1370,9 @@ mod tests {
             ("launchBoost", "Global: On"),
             ("boostDuration", "Global: 25s"),
             ("memBoost", "Global: On"),
+            ("sustainedGaming", "Global: Off"),
+            ("dynamicGpuCap", "Global: On"),
+            ("disableAniso", "Global: On"),
         ] {
             assert_eq!(override_hint_text(&parity, &host, &tweaks, key), expected, "{key}");
         }
@@ -1196,6 +1381,21 @@ mod tests {
         parity.gpu_power_cap = "1750 MHz".into();
         parity.boost_duration = 12.6;
         parity.toggles.insert("dndGaming".into(), true);
+        parity.toggles.insert("prefSustainedGaming".into(), true);
+        parity.toggles.insert("prefDynamicGpuCap".into(), false);
+        parity.toggles.insert("prefDisableAnisotropic".into(), false);
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "sustainedGaming"),
+            "Global: On"
+        );
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "dynamicGpuCap"),
+            "Global: Off"
+        );
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "disableAniso"),
+            "Global: Off"
+        );
         assert_eq!(
             override_hint_text(&parity, &host, &tweaks, "renderer"),
             "Global: Vulkan"
@@ -1214,10 +1414,10 @@ mod tests {
 
     #[test]
     fn override_summary_and_profile_count_ignore_default_values() {
-        assert_eq!(override_summary_label(0, 12), "0 overrides · 12 inherit");
-        assert_eq!(override_summary_label(1, 12), "1 override · 11 inherit");
-        assert_eq!(override_summary_label(3, 12), "3 overrides · 9 inherit");
-        assert_eq!(override_summary_label(20, 12), "20 overrides · 0 inherit");
+        assert_eq!(override_summary_label(0, 15), "0 overrides · 15 inherit");
+        assert_eq!(override_summary_label(1, 15), "1 override · 14 inherit");
+        assert_eq!(override_summary_label(3, 15), "3 overrides · 12 inherit");
+        assert_eq!(override_summary_label(20, 15), "20 overrides · 0 inherit");
 
         let mut apps = data::seed_apps();
         let app = &mut apps[0];
@@ -1231,5 +1431,30 @@ mod tests {
         app.overrides.clear();
         assert_eq!(app.override_count(), 0);
         assert!(!app.has_active_overrides());
+    }
+
+    #[test]
+    fn opp_sub_reports_real_voltage_and_power_only() {
+        let full = GpuOppInfo {
+            index: 0,
+            freq_mhz: 1750,
+            volt_mv: 1087.5,
+            power_mw: 2505,
+        };
+        assert_eq!(opp_sub(&full, ""), "1087.5 mV · 2505 mW");
+        assert_eq!(
+            opp_sub(&full, "Only while this app is active"),
+            "1087.5 mV · 2505 mW · Only while this app is active"
+        );
+        let bare = GpuOppInfo {
+            index: 3,
+            freq_mhz: 1500,
+            volt_mv: 0.0,
+            power_mw: 0,
+        };
+        assert_eq!(
+            opp_sub(&bare, ""),
+            "Read from this device GPU OPP table"
+        );
     }
 }

@@ -30,10 +30,10 @@ use crate::module::{check_module_version, is_kanged, runthermalcore, update_modu
 use crate::monitor::{read_app_status, reload_gamelist_cache};
 use crate::config::state::{restore_daemon_state, save_daemon_state};
 use crate::profile::{
-    apply_balanced_profile, apply_eco_profile, apply_guard_profile,
+    apply_balanced_profile, apply_eco_profile, apply_guard_profile, apply_per_app_hardware,
     apply_performance_profile_inner, apply_per_app_overrides, apply_ue4_affinity,
-    get_low_power_state, get_screenstate, profile_mode_name, restore_per_app_overrides,
-    run_profiler, show_sidepanel, update_game_info,
+    get_low_power_state, get_screenstate, load_game_config_for_pkg, profile_mode_name,
+    restore_per_app_overrides, run_profiler, show_sidepanel, update_game_info,
 };
 use crate::proc::{get_pids_of, set_priority, setspid};
 use crate::shell::systemv;
@@ -457,6 +457,11 @@ pub fn main_daemon() -> c_int {
             }
         }
 
+        // No active game: a pending hardware re-apply has nothing to target.
+        if ctx.need_hardware_reapply && ctx.game.gamestart.is_none() {
+            ctx.need_hardware_reapply = false;
+        }
+
         let mut effective_screen_state: i32 = if real_screen_state { 1 } else { 0 };
         // Handle initial -1 (unknown) as different from any state
         let prev_is_on = ctx.display.prev_screen_state == 1;
@@ -579,6 +584,15 @@ pub fn main_daemon() -> c_int {
                 && ctx.render.has_applied_renderer
                 && ctx.game.game_pid_count > 0
             {
+                // Mid-game override/config edits: reload the per-game config
+                // from the refreshed applist cache and re-apply hardware
+                // overrides before returning to the steady-state fast path.
+                if ctx.need_hardware_reapply {
+                    ctx.need_hardware_reapply = false;
+                    load_game_config_for_pkg(&gs, &mut ctx.opts);
+                    apply_per_app_hardware(&ctx);
+                    log_info!("override", "hardware overrides re-applied mid-game pkg={}", gs);
+                }
                 // Keep re-pinning while the game runs: UE4 creates some
                 // threads after startup and the vendor scheduler may reset
                 // affinity. Throttled inside apply_ue4_affinity.
@@ -699,6 +713,13 @@ pub fn main_daemon() -> c_int {
                     // profile application, no profile notification.
                     show_sidepanel(ctx.game.active_app_name.as_deref().unwrap_or(gs.as_str()));
                     ctx.render.manual_sidepanel_shown = true;
+                } else if ctx.need_hardware_reapply {
+                    // Manual mode without a Performance profile: still honor
+                    // per-game tweak edits for the running session.
+                    ctx.need_hardware_reapply = false;
+                    load_game_config_for_pkg(&gs, &mut ctx.opts);
+                    apply_per_app_hardware(&ctx);
+                    log_info!("override", "hardware overrides re-applied mid-game pkg={}", gs);
                 }
             }
         } else if !is_manual_mode && ctx.is_initialize_complete && ctx.low_power_active {

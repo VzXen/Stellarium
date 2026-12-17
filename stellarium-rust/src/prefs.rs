@@ -77,12 +77,14 @@ pub const PREF_TOGGLES: [&str; 22] = [
     "prefDisableSystemLogging",
 ];
 
-/// All 26 Preference controls (22 toggles, the GPU cap choice and 3 sliders).
-pub const PREF_KEYS: [&str; 26] = [
+/// All 28 Preference controls (22 toggles, the GPU and CPU cap choices and 3 sliders).
+pub const PREF_KEYS: [&str; 28] = [
     "prefSchedulerTuning",
     "walttunes",
     "prefJitCompilation",
     "prefUe4ThreadAffinity",
+    "cpuBigCap",
+    "cpuLittleCap",
     "prefSurfaceFlingerLatency",
     "prefSurfaceFlingerImage",
     "prefHighTouchPolling",
@@ -166,13 +168,15 @@ impl Support {
     }
 }
 
-/// The full Preferences value set: 22 toggles, GPU cap, guard limits and the
-/// boost duration. Stored in presets and compared for change tracking.
+/// The full Preferences value set: 22 toggles, GPU and CPU caps, guard limits
+/// and the boost duration. Stored in presets and compared for change tracking.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PrefValues {
     pub toggles: BTreeMap<String, bool>,
     pub gpu_power_cap: String,
+    pub cpu_big_cap: String,
+    pub cpu_little_cap: String,
     pub guard_temp: f64,
     pub guard_battery: f64,
     pub boost_duration: f64,
@@ -196,6 +200,8 @@ pub fn default_pref_values() -> PrefValues {
     PrefValues {
         toggles,
         gpu_power_cap: "Disabled".to_string(),
+        cpu_big_cap: "Disabled".to_string(),
+        cpu_little_cap: "Disabled".to_string(),
         guard_temp: GUARD_TEMP_DEFAULT,
         guard_battery: GUARD_BATTERY_DEFAULT,
         boost_duration: BOOST_DURATION_DEFAULT,
@@ -257,9 +263,12 @@ pub fn group_info(key: &str) -> Option<&'static PrefGroup> {
 
 pub fn group_of(key: &str) -> &'static str {
     match key {
-        "prefSchedulerTuning" | "walttunes" | "prefJitCompilation" | "prefUe4ThreadAffinity" => {
-            "cpu"
-        }
+        "prefSchedulerTuning"
+        | "walttunes"
+        | "prefJitCompilation"
+        | "prefUe4ThreadAffinity"
+        | "cpuBigCap"
+        | "cpuLittleCap" => "cpu",
         "prefSurfaceFlingerLatency" | "prefSurfaceFlingerImage" | "prefHighTouchPolling" => {
             "display"
         }
@@ -280,6 +289,8 @@ pub fn group_of(key: &str) -> &'static str {
 pub fn label(key: &str) -> String {
     match key {
         "gpuPowerCap" => "GPU Power Cap".to_string(),
+        "cpuBigCap" => "CPU big-core cap".to_string(),
+        "cpuLittleCap" => "CPU little-core cap".to_string(),
         "guardTemp" => "Guard temperature".to_string(),
         "guardBattery" => "Guard battery level".to_string(),
         "boostDuration" => "Boost duration".to_string(),
@@ -296,7 +307,9 @@ pub fn risk(key: &str) -> Risk {
         "prefExternalThermal"
         | "prefDisableAnisotropic"
         | "prefDisableSystemLogging"
-        | "prefDisableTracing" => Risk::Advanced,
+        | "prefDisableTracing"
+        | "cpuBigCap"
+        | "cpuLittleCap" => Risk::Advanced,
         _ => Risk::Safe,
     }
 }
@@ -309,7 +322,10 @@ pub fn feature_for(key: &str) -> Option<&'static str> {
         "prefKsm" => "ksm",
         "prefGpuScheduling" => "mali",
         "prefSurfaceFlingerLatency" | "prefSurfaceFlingerImage" => "surfaceFlinger",
+        "prefHighTouchPolling" => "touchRate",
+        "prefDisableAnisotropic" => "gedAniso",
         "gpuPowerCap" | "prefDynamicGpuCap" => "gpuOpp",
+        "cpuBigCap" | "cpuLittleCap" => "cpuFreqs",
         _ => return None,
     })
 }
@@ -324,6 +340,26 @@ pub fn host_is_live(app: &App) -> bool {
 /// read (browser demo, root denied, cached snapshot) gated keys stay Unknown
 /// and remain toggleable so the demo is never blocked on a missing bridge.
 pub fn pref_support(app: &App, key: &str) -> Support {
+    // CPU caps never lock: a kernel that does not expose the cluster frequency
+    // list stays "Status unknown" so the sheet can explain what is missing.
+    if matches!(key, "cpuBigCap" | "cpuLittleCap") {
+        if !host_is_live(app) {
+            return Support::Unknown;
+        }
+        let cluster = if key == "cpuBigCap" {
+            app.host.big_cpu_cluster()
+        } else {
+            app.host.little_cpu_cluster()
+        };
+        let has_freqs = cluster
+            .map(|cluster| !cluster.freqs_khz.is_empty())
+            .unwrap_or(false);
+        return if has_freqs {
+            Support::Supported
+        } else {
+            Support::Unknown
+        };
+    }
     let Some(feature) = feature_for(key) else {
         return Support::Supported;
     };
@@ -335,6 +371,12 @@ pub fn pref_support(app: &App, key: &str) -> Support {
         Some(false) => Support::Unsupported,
         None => Support::Unknown,
     }
+}
+
+/// Normalizes a CPU frequency ceiling into `"Disabled"` or a positive kHz
+/// string, matching what the daemon config accepts.
+pub fn sanitize_cpu_cap(raw: &str) -> String {
+    host::cpu_cap_from_config(raw)
 }
 
 /// Normalizes a GPU clock cap into `"Disabled"` or `"{MHz} MHz"`.
@@ -374,6 +416,8 @@ pub fn normalize_values(mut values: PrefValues) -> PrefValues {
     }
     values.toggles = toggles;
     values.gpu_power_cap = sanitize_gpu_cap(&values.gpu_power_cap);
+    values.cpu_big_cap = sanitize_cpu_cap(&values.cpu_big_cap);
+    values.cpu_little_cap = sanitize_cpu_cap(&values.cpu_little_cap);
     values.guard_temp = if values.guard_temp.is_finite() {
         values.guard_temp.clamp(GUARD_TEMP_MIN, GUARD_TEMP_MAX)
     } else {
@@ -425,6 +469,12 @@ fn value_differs(key: &str, before: &PrefValues, after: &PrefValues) -> bool {
     match key {
         "gpuPowerCap" => {
             sanitize_gpu_cap(&before.gpu_power_cap) != sanitize_gpu_cap(&after.gpu_power_cap)
+        }
+        "cpuBigCap" => {
+            sanitize_cpu_cap(&before.cpu_big_cap) != sanitize_cpu_cap(&after.cpu_big_cap)
+        }
+        "cpuLittleCap" => {
+            sanitize_cpu_cap(&before.cpu_little_cap) != sanitize_cpu_cap(&after.cpu_little_cap)
         }
         _ => match (numbers_for(before, key), numbers_for(after, key)) {
             (Some(a), Some(b)) => (a - b).abs() > 0.001 || a.is_nan() != b.is_nan(),
@@ -554,6 +604,8 @@ pub fn reset_group_values(before: &PrefValues, group: &str) -> PrefValues {
         } else {
             match key {
                 "gpuPowerCap" => after.gpu_power_cap = defaults.gpu_power_cap.clone(),
+                "cpuBigCap" => after.cpu_big_cap = defaults.cpu_big_cap.clone(),
+                "cpuLittleCap" => after.cpu_little_cap = defaults.cpu_little_cap.clone(),
                 "guardTemp" => after.guard_temp = defaults.guard_temp,
                 "guardBattery" => after.guard_battery = defaults.guard_battery,
                 "boostDuration" => after.boost_duration = defaults.boost_duration,
@@ -576,6 +628,8 @@ pub fn pref_values(app: &App) -> PrefValues {
     normalize_values(PrefValues {
         toggles,
         gpu_power_cap: app.parity.gpu_power_cap.clone(),
+        cpu_big_cap: app.parity.cpu_big_cap.clone(),
+        cpu_little_cap: app.parity.cpu_little_cap.clone(),
         guard_temp: app.parity.guard_temp,
         guard_battery: app.parity.guard_battery,
         boost_duration: app.parity.boost_duration,
@@ -591,6 +645,8 @@ pub fn apply_pref_values(app: &mut App, values: &PrefValues) {
         }
     }
     app.parity.gpu_power_cap = sanitize_gpu_cap(&values.gpu_power_cap);
+    app.parity.cpu_big_cap = sanitize_cpu_cap(&values.cpu_big_cap);
+    app.parity.cpu_little_cap = sanitize_cpu_cap(&values.cpu_little_cap);
     if values.guard_temp.is_finite() {
         app.parity.guard_temp = values.guard_temp;
     }
@@ -605,10 +661,13 @@ pub fn apply_pref_values(app: &mut App, values: &PrefValues) {
 fn expected_for(key: &str, values: &PrefValues) -> Expected {
     if is_pref_toggle(key) {
         Expected::Bool(toggle_on(values, key))
-    } else if key == "gpuPowerCap" {
-        Expected::Text(sanitize_gpu_cap(&values.gpu_power_cap))
     } else {
-        Expected::Num(numbers_for(values, key).unwrap_or(0.0))
+        match key {
+            "gpuPowerCap" => Expected::Text(sanitize_gpu_cap(&values.gpu_power_cap)),
+            "cpuBigCap" => Expected::Text(sanitize_cpu_cap(&values.cpu_big_cap)),
+            "cpuLittleCap" => Expected::Text(sanitize_cpu_cap(&values.cpu_little_cap)),
+            _ => Expected::Num(numbers_for(values, key).unwrap_or(0.0)),
+        }
     }
 }
 
@@ -622,6 +681,16 @@ fn push_pref_key(app: &mut App, key: &str, values: &PrefValues) {
             let config = host::gpu_cap_to_config(&cap);
             host::set_config("gpu_cap", &config);
             host::profilesettings("SetGpuCap", &config);
+        }
+        "cpuBigCap" => {
+            let cap = sanitize_cpu_cap(&values.cpu_big_cap);
+            host::set_config("cpu_big_cap", &cap);
+            host::profilesettings("SetCpuCap", "apply");
+        }
+        "cpuLittleCap" => {
+            let cap = sanitize_cpu_cap(&values.cpu_little_cap);
+            host::set_config("cpu_little_cap", &cap);
+            host::profilesettings("SetCpuCap", "apply");
         }
         "guardTemp" => {
             host::set_config("thermal_guard_temp", &format!("{:.0}", values.guard_temp));
@@ -811,15 +880,27 @@ pub fn expected_matches(key: &str, expected: &Expected, config: &Map<String, Val
             };
             (actual - want).abs() <= 0.5
         }
-        Expected::Text(want) => {
-            if key != "gpuPowerCap" {
-                return false;
+        Expected::Text(want) => match key {
+            "gpuPowerCap" => {
+                let Some(raw) = config_text(config.get("gpu_cap")) else {
+                    return false;
+                };
+                sanitize_gpu_cap(&raw) == sanitize_gpu_cap(want)
             }
-            let Some(raw) = config_text(config.get("gpu_cap")) else {
-                return false;
-            };
-            sanitize_gpu_cap(&raw) == sanitize_gpu_cap(want)
-        }
+            "cpuBigCap" => {
+                let Some(raw) = config_text(config.get("cpu_big_cap")) else {
+                    return false;
+                };
+                sanitize_cpu_cap(&raw) == sanitize_cpu_cap(want)
+            }
+            "cpuLittleCap" => {
+                let Some(raw) = config_text(config.get("cpu_little_cap")) else {
+                    return false;
+                };
+                sanitize_cpu_cap(&raw) == sanitize_cpu_cap(want)
+            }
+            _ => false,
+        },
     }
 }
 
@@ -1138,6 +1219,15 @@ impl App {
         let filter = self.prefs_filter.as_str();
         let only_changed = self.prefs_only_changed;
 
+        dom::set_text(
+            "#cpuBigCapValue",
+            &host::cpu_cap_label(&values.cpu_big_cap),
+        );
+        dom::set_text(
+            "#cpuLittleCapValue",
+            &host::cpu_cap_label(&values.cpu_little_cap),
+        );
+
         for row in dom::qsa("[data-pref-key]") {
             let key = dom::get_attr_el(&row, "data-pref-key").unwrap_or_default();
             if key.is_empty() {
@@ -1183,7 +1273,7 @@ impl App {
                     let _ = button.remove_attribute("disabled");
                 }
             }
-            if dom::get_attr_el(&row, "data-choice").as_deref() == Some("gpuPowerCap") {
+            if dom::get_attr_el(&row, "data-choice").is_some() {
                 dom::toggle_class(&row, "is-locked", blocked);
                 dom::set_attr_el(&row, "aria-disabled", if blocked { "true" } else { "false" });
             }
@@ -1355,6 +1445,91 @@ impl App {
             }
         };
         dom::set_text("#boostLive", &boost_text);
+
+        // GPU OPP table summary: every number comes from the kernel table read
+        // by the bridge. When it could not be read the row stays honest.
+        let opp_text = if !live {
+            needs_host.to_string()
+        } else if self.host.gpu_opps.is_empty() {
+            "OPP table unavailable · Status unknown".to_string()
+        } else {
+            let mut sorted: Vec<&crate::state::GpuOppInfo> = self.host.gpu_opps.iter().collect();
+            sorted.sort_by_key(|opp| opp.freq_mhz);
+            let low = sorted.first().map(|opp| opp.freq_mhz).unwrap_or(0);
+            let high = sorted.last().map(|opp| opp.freq_mhz).unwrap_or(0);
+            let mut text = format!(
+                "{} OPP rows · {}–{} MHz",
+                self.host.gpu_opps.len(),
+                low,
+                high
+            );
+            let mut min_v = f64::INFINITY;
+            let mut max_v = f64::NEG_INFINITY;
+            for opp in &self.host.gpu_opps {
+                if opp.volt_mv > 0.0 && opp.volt_mv.is_finite() {
+                    min_v = min_v.min(opp.volt_mv);
+                    max_v = max_v.max(opp.volt_mv);
+                }
+            }
+            if min_v.is_finite() && max_v.is_finite() {
+                if (max_v - min_v).abs() < 0.05 {
+                    text.push_str(&format!(" · {:.1} mV", max_v));
+                } else {
+                    text.push_str(&format!(" · {:.1}–{:.1} mV", min_v, max_v));
+                }
+            }
+            text
+        };
+        dom::set_text("#gpuOppLive", &opp_text);
+
+        let gpu_clock_text = if !live {
+            needs_host.to_string()
+        } else if self.host.gpu_freq_mhz > 0.0 && self.host.gpu_freq_mhz.is_finite() {
+            format!("Live GPU {:.0} MHz", self.host.gpu_freq_mhz)
+        } else {
+            "Live GPU clock unavailable".to_string()
+        };
+        dom::set_text("#gpuLiveClock", &gpu_clock_text);
+
+        let gpu_temp_text = if !live {
+            needs_host.to_string()
+        } else if self.host.gpu_temp > 0.0 && self.host.gpu_temp.is_finite() {
+            format!("GPU {:.0}°C", self.host.gpu_temp)
+        } else {
+            "GPU temperature unavailable".to_string()
+        };
+        dom::set_text("#gpuLiveTemp", &gpu_temp_text);
+
+        let cap_context = |cluster: Option<&crate::state::CpuCluster>, cap: &str| -> String {
+            if !live {
+                return needs_host.to_string();
+            }
+            let Some(cluster) = cluster else {
+                return "Cluster frequencies unavailable · Status unknown".to_string();
+            };
+            if cluster.freqs_khz.is_empty() || cluster.max_khz == 0 {
+                return "Cluster frequencies unavailable · Status unknown".to_string();
+            }
+            format!(
+                "Kernel max {} · cap {}",
+                host::cpu_khz_label(cluster.max_khz),
+                host::cpu_cap_label(cap)
+            )
+        };
+        dom::set_text(
+            "#cpuBigCapLive",
+            &cap_context(
+                self.host.big_cpu_cluster(),
+                &self.parity.cpu_big_cap,
+            ),
+        );
+        dom::set_text(
+            "#cpuLittleCapLive",
+            &cap_context(
+                self.host.little_cpu_cluster(),
+                &self.parity.cpu_little_cap,
+            ),
+        );
     }
 
     pub fn prompt_save_prefs_preset(&mut self) {
@@ -1600,7 +1775,7 @@ mod tests {
 
     #[test]
     fn keys_and_groups_are_consistent() {
-        assert_eq!(PREF_KEYS.len(), 26);
+        assert_eq!(PREF_KEYS.len(), 28);
         assert_eq!(PREF_TOGGLES.len(), 22);
         let mut seen = std::collections::HashSet::new();
         for key in PREF_KEYS {
@@ -1612,10 +1787,17 @@ mod tests {
             if !is_pref_toggle(key) {
                 assert!(matches!(
                     key,
-                    "gpuPowerCap" | "guardTemp" | "guardBattery" | "boostDuration"
+                    "gpuPowerCap"
+                        | "cpuBigCap"
+                        | "cpuLittleCap"
+                        | "guardTemp"
+                        | "guardBattery"
+                        | "boostDuration"
                 ));
             }
         }
+        assert_eq!(group_of("cpuBigCap"), "cpu");
+        assert_eq!(group_of("cpuLittleCap"), "cpu");
         for group in PREF_GROUPS {
             assert!(PREF_KEYS.iter().any(|key| group_of(key) == group.key));
             assert!(!group.label.is_empty() && !group.icon.is_empty());
@@ -1629,6 +1811,8 @@ mod tests {
     fn defaults_match_the_ui_contract() {
         let defaults = default_pref_values();
         assert_eq!(defaults.gpu_power_cap, "Disabled");
+        assert_eq!(defaults.cpu_big_cap, "Disabled");
+        assert_eq!(defaults.cpu_little_cap, "Disabled");
         assert_eq!(defaults.guard_temp, 45.0);
         assert_eq!(defaults.guard_battery, 15.0);
         assert_eq!(defaults.boost_duration, 25.0);
@@ -1643,7 +1827,7 @@ mod tests {
     #[test]
     fn normalize_fills_missing_toggles_and_clamps_ranges() {
         let partial: PrefValues = serde_json::from_str(
-            r#"{"toggles":{"walttunes":true},"gpu_power_cap":"900","guard_temp":99.0,"guard_battery":0.0,"boost_duration":999.0}"#,
+            r#"{"toggles":{"walttunes":true},"gpu_power_cap":"900","cpu_big_cap":"2000000","cpu_little_cap":"fast","guard_temp":99.0,"guard_battery":0.0,"boost_duration":999.0}"#,
         )
         .expect("partial values parse");
         let clean = normalize_values(partial);
@@ -1651,6 +1835,8 @@ mod tests {
         assert_eq!(clean.toggles.get("walttunes"), Some(&true));
         assert_eq!(clean.toggles.get("prefSchedulerTuning"), Some(&true));
         assert_eq!(clean.gpu_power_cap, "900 MHz");
+        assert_eq!(clean.cpu_big_cap, "2000000");
+        assert_eq!(clean.cpu_little_cap, "Disabled");
         assert_eq!(clean.guard_temp, 55.0);
         assert_eq!(clean.guard_battery, 5.0);
         assert_eq!(clean.boost_duration, 60.0);
@@ -1674,6 +1860,18 @@ mod tests {
         assert_eq!(sanitize_gpu_cap("10"), "50 MHz");
         assert_eq!(sanitize_gpu_cap("99999"), "5000 MHz");
         assert_eq!(sanitize_gpu_cap("fast"), "Disabled");
+    }
+
+    #[test]
+    fn cpu_cap_sanitizer_accepts_only_disabled_or_positive_khz() {
+        assert_eq!(sanitize_cpu_cap(""), "Disabled");
+        assert_eq!(sanitize_cpu_cap("default"), "Disabled");
+        assert_eq!(sanitize_cpu_cap("Disabled"), "Disabled");
+        assert_eq!(sanitize_cpu_cap(" 2000000 "), "2000000");
+        assert_eq!(sanitize_cpu_cap("0"), "Disabled");
+        assert_eq!(sanitize_cpu_cap("-1500000"), "Disabled");
+        assert_eq!(sanitize_cpu_cap("2000 MHz"), "Disabled");
+        assert_eq!(sanitize_cpu_cap("fast"), "Disabled");
     }
 
     #[test]
@@ -1810,6 +2008,17 @@ mod tests {
         let thermal = reset_group_values(&after, "thermal");
         assert_eq!(thermal.guard_temp, 45.0);
         assert_eq!(thermal.toggles.get("prefKsm"), Some(&true));
+
+        let mut with_caps = before.clone();
+        with_caps.cpu_big_cap = "2000000".into();
+        with_caps.cpu_little_cap = "1700000".into();
+        let changed = diff_keys(&before, &with_caps);
+        assert_eq!(changed, vec!["cpuBigCap", "cpuLittleCap"]);
+        let cpu_reset = reset_group_values(&with_caps, "cpu");
+        assert_eq!(cpu_reset.cpu_big_cap, "Disabled");
+        assert_eq!(cpu_reset.cpu_little_cap, "Disabled");
+        let gpu_reset = reset_group_values(&with_caps, "gpu");
+        assert_eq!(gpu_reset.cpu_big_cap, "2000000");
     }
 
     #[test]
@@ -1847,7 +2056,7 @@ mod tests {
     #[test]
     fn expected_matches_checks_toggles_numbers_and_gpu_cap() {
         let config: Map<String, Value> = serde_json::from_str(
-            r#"{"schedtunes":"true","walttunes":false,"thermal_guard_temp":"47","launch_boost_duration":30,"gpu_cap":"900"}"#,
+            r#"{"schedtunes":"true","walttunes":false,"thermal_guard_temp":"47","launch_boost_duration":30,"gpu_cap":"900","cpu_big_cap":"2000000","cpu_little_cap":"Disabled"}"#,
         )
         .expect("config json");
 
@@ -1884,6 +2093,26 @@ mod tests {
             &Expected::Num(15.0),
             &config
         ));
+        assert!(expected_matches(
+            "cpuBigCap",
+            &Expected::Text("2000000".into()),
+            &config
+        ));
+        assert!(!expected_matches(
+            "cpuBigCap",
+            &Expected::Text("1800000".into()),
+            &config
+        ));
+        assert!(expected_matches(
+            "cpuLittleCap",
+            &Expected::Text("Disabled".into()),
+            &config
+        ));
+        assert!(!expected_matches(
+            "cpuLittleCap",
+            &Expected::Text("1700000".into()),
+            &config
+        ));
     }
 
     #[test]
@@ -1896,6 +2125,10 @@ mod tests {
             Some("walt")
         );
         assert_eq!(feature_for("prefSchedulerTuning"), None);
+        assert_eq!(feature_for("prefDisableAnisotropic"), Some("gedAniso"));
+        assert_eq!(feature_for("prefHighTouchPolling"), Some("touchRate"));
+        assert_eq!(feature_for("cpuBigCap"), Some("cpuFreqs"));
+        assert_eq!(feature_for("cpuLittleCap"), Some("cpuFreqs"));
     }
 
     #[test]
@@ -1903,6 +2136,8 @@ mod tests {
         assert_eq!(risk("prefDisableThermal"), Risk::Experimental);
         assert_eq!(risk("prefUe4ThreadAffinity"), Risk::Experimental);
         assert_eq!(risk("prefDisableTracing"), Risk::Advanced);
+        assert_eq!(risk("cpuBigCap"), Risk::Advanced);
+        assert_eq!(risk("cpuLittleCap"), Risk::Advanced);
         assert_eq!(risk("prefKsm"), Risk::Safe);
         assert_eq!(risk("prefSchedulerTuning"), Risk::Safe);
     }

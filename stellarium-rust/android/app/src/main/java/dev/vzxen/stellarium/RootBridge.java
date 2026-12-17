@@ -79,7 +79,7 @@ public final class RootBridge {
     /** Only commands this UI can produce are forwarded to profilesettings. */
     private static final Set<String> PROFILE_COMMANDS = new HashSet<>(Arrays.asList(
             "setsgov", "setsIO", "setsMaliGov", "SetGpuCap", "SetFpsgo",
-            "applysfimage", "applytouchrate", "SetSustainedGaming",
+            "SetCpuCap", "applysfimage", "applytouchrate", "SetSustainedGaming",
             "SetDynamicGpuCap", "SetGedAniso", "SetKsm", "SetGamingMemory",
             "SetGamingIo", "setthermalcore", "setrender", "applyprefs",
             "applyfreqbalance", "FSTrimNow", "ClearBg"));
@@ -99,7 +99,8 @@ public final class RootBridge {
             "custom_performance_cpu_gov", "custom_default_io",
             "custom_performance_io", "custom_powersave_io",
             "custom_default_mali_gov", "custom_performance_mali_gov",
-            "custom_powersave_mali_gov"
+            "custom_powersave_mali_gov", "sustained_gaming", "dynamic_gpu_cap",
+            "cpu_big_cap", "cpu_little_cap"
     };
 
     private final Context context;
@@ -385,6 +386,7 @@ public final class RootBridge {
             root.put("engine", engine(hasRoot));
             root.put("available", hasRoot ? availableModes() : new JSONObject());
             root.put("features", featuresFrom(config, hasRoot));
+            root.put("hardware", hardware(hasRoot));
             root.put("prefs", prefsJson());
             JSONObject applist = root.optJSONObject("applist");
             root.put("labels", appLabels(applist));
@@ -1104,11 +1106,18 @@ public final class RootBridge {
                 // say "status unknown" instead of a false negative.
                 String probe = exec(
                         "( [ -e /sys/kernel/mm/ksm/run ] && echo ksm=1 || echo ksm=0 );"
-                                + " ( [ -e /proc/gpufreqv2/gpu_working_opp_table ] && echo gpuOpp=1 || echo gpuOpp=0 );"
+                                + " ( if [ -e /proc/gpufreqv2/gpu_working_opp_table ]"
+                                + " || [ -e /proc/gpufreqv2/gpu_signed_opp_table ]"
+                                + " || [ -e /proc/gpufreqv2/stack_working_opp_table ]"
+                                + " || [ -e /proc/gpufreq/gpufreq_opp_dump ]; then echo gpuOpp=1; else echo gpuOpp=0; fi );"
                                 + " ( ls -d /sys/devices/system/cpu/cpufreq/policy*/walt >/dev/null 2>&1 && echo walt=1 || echo walt=0 );"
                                 + " ( if ls -d /sys/devices/platform/soc/*mali*/scheduling >/dev/null 2>&1"
                                 + " || [ -d /sys/class/misc/mali0/scheduling ]"
-                                + " || [ -d /sys/class/misc/mali0/device/scheduling ]; then echo mali=1; else echo mali=0; fi )",
+                                + " || [ -d /sys/class/misc/mali0/device/scheduling ]; then echo mali=1; else echo mali=0; fi );"
+                                + " ( [ -e /sys/kernel/ged/gpu_tuner/custom_hint_set ] && echo gedAniso=1 || echo gedAniso=0 );"
+                                + " touch=$(settings get system high_touch_polling_rate_enable 2>/dev/null || /system/bin/settings get system high_touch_polling_rate_enable 2>/dev/null);"
+                                + " if [ -n \"$touch\" ] && [ \"$touch\" != \"null\" ]; then echo touchRate=1; else echo touchRate=0; fi;"
+                                + " ( cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_frequencies 2>/dev/null | grep -q '[0-9]' && echo cpuFreqs=1 || echo cpuFreqs=0 )",
                         12).out;
                 LinkedHashMap<String, String> probed = new LinkedHashMap<>();
                 for (String line : probe.split("\n")) {
@@ -1130,10 +1139,179 @@ public final class RootBridge {
                 if (probed.containsKey("mali")) {
                     features.put("mali", "1".equals(probed.get("mali")));
                 }
+                if (probed.containsKey("gedAniso")) {
+                    features.put("gedAniso", "1".equals(probed.get("gedAniso")));
+                }
+                if (probed.containsKey("touchRate")) {
+                    features.put("touchRate", "1".equals(probed.get("touchRate")));
+                }
+                if (probed.containsKey("cpuFreqs")) {
+                    features.put("cpuFreqs", "1".equals(probed.get("cpuFreqs")));
+                }
             }
         } catch (Exception ignored) {
         }
         return features;
+    }
+
+    /**
+     * Real CPU/GPU frequency tables read from the kernel. Empty arrays are
+     * returned when the nodes are unreadable so the UI can say "Status
+     * unknown" instead of inventing a frequency list.
+     */
+    private JSONObject hardware(boolean hasRoot) {
+        JSONObject hardware = new JSONObject();
+        JSONArray gpuOpp = new JSONArray();
+        JSONArray cpuClusters = new JSONArray();
+        if (!hasRoot) {
+            try {
+                hardware.put("gpuOpp", gpuOpp);
+                hardware.put("cpuClusters", cpuClusters);
+            } catch (Exception ignored) {
+            }
+            return hardware;
+        }
+        try {
+            String command =
+                    "echo @opp;"
+                            + " for t in /proc/gpufreqv2/gpu_working_opp_table"
+                            + " /proc/gpufreqv2/gpu_signed_opp_table"
+                            + " /proc/gpufreqv2/stack_working_opp_table"
+                            + " /proc/gpufreq/gpufreq_opp_dump; do"
+                            + " if [ -r \"$t\" ]; then echo \"#table=$t\"; cat \"$t\" 2>/dev/null; echo; fi;"
+                            + " done;"
+                            + " echo @cpu;"
+                            + " for d in /sys/devices/system/cpu/cpufreq/policy*; do"
+                            + " [ -d \"$d\" ] || continue;"
+                            + " p=$(basename \"$d\");"
+                            + " m=$(cat \"$d/cpuinfo_max_freq\" 2>/dev/null);"
+                            + " f=$(cat \"$d/scaling_available_frequencies\" 2>/dev/null);"
+                            + " echo \"cluster|$p|$m|$f\";"
+                            + " done";
+            String raw = exec(command, 15).out;
+
+            // First OPP table with at least one valid row wins; the signed or
+            // legacy tables are only fallbacks when the working table is absent.
+            String currentTable = "";
+            List<JSONObject> currentRows = new ArrayList<>();
+            List<List<JSONObject>> tableRows = new ArrayList<>();
+            for (String line : field(raw, "@opp").split("\n")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("#table=")) {
+                    if (!currentTable.isEmpty()) {
+                        tableRows.add(currentRows);
+                    }
+                    currentTable = trimmed.substring("#table=".length());
+                    currentRows = new ArrayList<>();
+                    continue;
+                }
+                JSONObject row = parseOppRow(trimmed);
+                if (row != null) {
+                    currentRows.add(row);
+                }
+            }
+            if (!currentTable.isEmpty()) {
+                tableRows.add(currentRows);
+            }
+            for (List<JSONObject> rows : tableRows) {
+                if (!rows.isEmpty()) {
+                    for (JSONObject row : rows) {
+                        gpuOpp.put(row);
+                    }
+                    break;
+                }
+            }
+
+            for (String line : field(raw, "@cpu").split("\n")) {
+                String[] parts = line.split("\\|", 4);
+                if (parts.length < 3 || !"cluster".equals(parts[0].trim())) {
+                    continue;
+                }
+                String policy = parts[1].trim();
+                long maxKhz = (long) number(parts[2], 0);
+                JSONArray freqs = new JSONArray();
+                if (parts.length >= 4) {
+                    HashSet<Long> seen = new HashSet<>();
+                    List<Long> values = new ArrayList<>();
+                    for (String token : parts[3].trim().split("\\s+")) {
+                        long khz = (long) number(token, 0);
+                        if (khz > 0 && seen.add(khz)) {
+                            values.add(khz);
+                        }
+                    }
+                    Collections.sort(values);
+                    for (Long value : values) {
+                        freqs.put(value);
+                    }
+                    if (maxKhz <= 0 && !values.isEmpty()) {
+                        maxKhz = values.get(values.size() - 1);
+                    }
+                }
+                JSONObject cluster = new JSONObject();
+                cluster.put("policy", policy);
+                if (maxKhz > 0) {
+                    cluster.put("maxKhz", maxKhz);
+                }
+                cluster.put("freqsKhz", freqs);
+                cpuClusters.put(cluster);
+            }
+
+            hardware.put("gpuOpp", gpuOpp);
+            hardware.put("cpuClusters", cpuClusters);
+        } catch (Exception ignored) {
+        }
+        return hardware;
+    }
+
+    /** Parses one OPP table row such as {@code [00] freq: 1750000, volt: 108750, power: 2505}. */
+    private static JSONObject parseOppRow(String line) {
+        if (line == null || line.isEmpty()) {
+            return null;
+        }
+        String lower = line.toLowerCase(Locale.US);
+        Matcher freqMatch = Pattern.compile("freq\\s*[:=]\\s*(\\d+)").matcher(lower);
+        if (!freqMatch.find()) {
+            return null;
+        }
+        long rawFreq = (long) number(freqMatch.group(1), 0);
+        long freqMhz = rawFreq > 100_000L ? rawFreq / 1000L : rawFreq;
+        if (freqMhz < 100L || freqMhz > 3000L) {
+            return null;
+        }
+        try {
+            JSONObject row = new JSONObject();
+            int index = -1;
+            Matcher indexMatch = Pattern.compile("\\[\\s*(\\d+)\\s*\\]").matcher(lower);
+            if (indexMatch.find()) {
+                index = (int) number(indexMatch.group(1), -1);
+            }
+            if (index < 0) {
+                Matcher namedIndex = Pattern.compile("index\\s*[:=]\\s*(\\d+)").matcher(lower);
+                if (namedIndex.find()) {
+                    index = (int) number(namedIndex.group(1), -1);
+                }
+            }
+            row.put("index", Math.max(0, index));
+            row.put("freqMhz", freqMhz);
+            Matcher voltMatch = Pattern.compile("volt\\s*[:=]\\s*(-?\\d+)").matcher(lower);
+            if (voltMatch.find()) {
+                double rawVolt = number(voltMatch.group(1), 0);
+                if (rawVolt > 0) {
+                    // Kernel ABI reports voltage in 0.01 mV (108750 -> 1087.5 mV).
+                    row.put("voltMv", Math.round(rawVolt / 100.0 * 10.0) / 10.0);
+                }
+            }
+            Matcher powerMatch = Pattern.compile("power\\s*[:=]\\s*(\\d+)").matcher(lower);
+            if (powerMatch.find()) {
+                long power = (long) number(powerMatch.group(1), 0);
+                if (power > 0) {
+                    row.put("powerMw", power);
+                }
+            }
+            return row;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void startDiag(String mode) {
@@ -1204,6 +1382,8 @@ public final class RootBridge {
                 "echo @refresh; settings get system peak_refresh_rate 2>/dev/null; " +
                 "echo @running; /system/bin/toybox pidof sys.azenith-service 2>/dev/null; " +
                 "echo @fpsgo; for p in /sys/kernel/fpsgo/common/force_onoff /sys/kernel/debug/fpsgo/common/force_onoff /sys/module/mtk_fpsgo/parameters/force_onoff /proc/fpsgo/force_onoff /sys/kernel/fpsgo/fstb/force_onoff /sys/kernel/fpsgo/common/fpsgo_enable /sys/pnpmgr/fpsgo_boost/boost_enable; do [ -e \"$p\" ] && echo \"$p=$(cat \"$p\" 2>/dev/null)\"; done; " +
+                "echo @gpufreq; if [ -r /sys/kernel/ged/hal/current_freqency ]; then echo \"ged $(cat /sys/kernel/ged/hal/current_freqency 2>/dev/null)\"; else for p in /sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*gpu*/cur_freq /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq; do if [ -r \"$p\" ]; then echo \"hz $(cat \"$p\" 2>/dev/null)\"; break; fi; done; fi; " +
+                "echo @gputemp; for z in /sys/class/thermal/thermal_zone*; do t=$(cat \"$z/type\" 2>/dev/null | tr 'A-Z' 'a-z'); case \"$t\" in *gpu*) v=$(cat \"$z/temp\" 2>/dev/null); [ -n \"$v\" ] && echo \"z $v\";; esac; done; " +
                 "echo @state; getprop sys.azenith.state 2>/dev/null; " +
                 "echo @service; getprop sys.azenith.service 2>/dev/null; " +
                 "echo @meminfo; cat /proc/meminfo 2>/dev/null";
@@ -1293,6 +1473,14 @@ public final class RootBridge {
             }
             status.put("fpsgoNode", fpsgoNode);
             status.put("fpsgoPath", fpsgoPath);
+            double gpuFreq = parseGpuFreqMhz(field(raw, "@gpufreq"));
+            if (gpuFreq > 0) {
+                status.put("gpuFreq", gpuFreq);
+            }
+            double gpuTemp = parseGpuTempC(field(raw, "@gputemp"));
+            if (gpuTemp > 0) {
+                status.put("gpuTemp", gpuTemp);
+            }
             if (notBlank(running)) {
                 status.put("pid", running.trim().split("\\s+")[0]);
             }
@@ -1821,6 +2009,9 @@ public final class RootBridge {
             app.put("launch_boost", "default");
             app.put("launch_boost_duration", "default");
             app.put("launch_mem_io", "default");
+            app.put("sustained_gaming", "default");
+            app.put("dynamic_gpu_cap", "default");
+            app.put("ged_aniso", "default");
         } catch (Exception ignored) {
         }
         return app;
@@ -1989,6 +2180,59 @@ public final class RootBridge {
         } catch (Exception ignored) {
             return fallback;
         }
+    }
+
+    /**
+     * Live GPU clock in MHz from {@code @gpufreq}. MTK GED reports
+     * {@code "<opp index> <kHz>"} (wrapped as {@code ged ...}); devfreq/KGSL
+     * fallbacks report {@code cur_freq} in Hz (wrapped as {@code hz ...}).
+     */
+    private static double parseGpuFreqMhz(String raw) {
+        if (raw == null) {
+            return 0;
+        }
+        for (String line : raw.split("\n")) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length == 0) {
+                continue;
+            }
+            if ("ged".equals(parts[0]) && parts.length >= 3) {
+                double khz = number(parts[2], 0);
+                if (khz > 0) {
+                    return Math.round(khz / 100.0) / 10.0;
+                }
+            } else if ("hz".equals(parts[0]) && parts.length >= 2) {
+                double hz = number(parts[1], 0);
+                if (hz > 0) {
+                    return Math.round(hz / 100_000.0) / 10.0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /** Hottest thermal zone whose type contains "gpu", in Celsius. */
+    private static double parseGpuTempC(String raw) {
+        if (raw == null) {
+            return 0;
+        }
+        double hottest = 0;
+        for (String line : raw.split("\n")) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length < 2) {
+                continue;
+            }
+            double millic = number(parts[parts.length - 1], 0);
+            if (millic <= 0) {
+                continue;
+            }
+            double celsius = millic / 1000.0;
+            if (celsius < 1.0 || celsius > 200.0) {
+                continue;
+            }
+            hottest = Math.max(hottest, Math.round(celsius * 10.0) / 10.0);
+        }
+        return hottest;
     }
 
     private static boolean notBlank(String value) {

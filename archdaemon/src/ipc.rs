@@ -404,6 +404,9 @@ fn process_event(
         {
             LAST_APPLIST_RELOAD_MS.store(now, Ordering::Relaxed);
             ctx.need_profile_checkup = true;
+            // Per-game override edits for the running game must take effect
+            // without waiting for the next session.
+            ctx.need_hardware_reapply = true;
         }
     }
 
@@ -548,6 +551,23 @@ fn handle_config_json_event(ctx: &mut DaemonContext) {
     }
 
     let old_cfg = std::mem::replace(&mut ctx.config, new_cfg.clone());
+
+    // Hardware tweaks edited while a game is running must be re-applied to
+    // the active session (including the CPU cap via SetCpuCap).
+    if old_cfg.sustained_gaming != new_cfg.sustained_gaming
+        || old_cfg.dynamic_gpu_cap != new_cfg.dynamic_gpu_cap
+        || old_cfg.ged_aniso != new_cfg.ged_aniso
+        || old_cfg.gpu_cap != new_cfg.gpu_cap
+        || old_cfg.thermalcore != new_cfg.thermalcore
+        || old_cfg.cpu_big_cap != new_cfg.cpu_big_cap
+        || old_cfg.cpu_little_cap != new_cfg.cpu_little_cap
+        || old_cfg.use_fpsgo != new_cfg.use_fpsgo
+        || old_cfg.external_thermal != new_cfg.external_thermal
+        || old_cfg.disable_tweak != new_cfg.disable_tweak
+    {
+        ctx.need_hardware_reapply = true;
+        log_info!("inotify", "config.json hardware tweaks updated action=reapply_hardware");
+    }
 
     if old_cfg.debug_mode != new_cfg.debug_mode {
         crate::log::set_cached_debug_mode(new_cfg.debug_mode);

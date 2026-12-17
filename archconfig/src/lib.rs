@@ -79,6 +79,11 @@ pub struct AZenithConfig {
     /// MediaTek GPU clock ceiling for the Performance profile: "Disabled"
     /// or a percentage string such as "80".
     pub gpu_cap: String,
+    /// Absolute frequency ceiling (kHz) for the highest-frequency CPU cluster
+    /// (the big cores). "Disabled" or an empty string means no extra ceiling.
+    pub cpu_big_cap: String,
+    /// Optional absolute frequency ceiling (kHz) for the little CPU clusters.
+    pub cpu_little_cap: String,
     /// Another module (for example LickingT) owns the thermal nodes. When
     /// true, Stellarium never writes thermal-zone, EARA, battery-OC or GPU
     /// power-limit nodes; it only reads temperatures.
@@ -208,6 +213,8 @@ impl Default for AZenithConfig {
             sfl: false,
             mali_sched: false,
             gpu_cap: "Disabled".to_string(),
+            cpu_big_cap: "Disabled".to_string(),
+            cpu_little_cap: "Disabled".to_string(),
             external_thermal: false,
             sustained_gaming: false,
             dynamic_gpu_cap: false,
@@ -262,6 +269,23 @@ pub fn parse_bool_flexible(val: &str) -> Option<bool> {
         "1" | "true" | "yes" | "on" => Some(true),
         "0" | "false" | "no" | "off" => Some(false),
         _ => None,
+    }
+}
+
+/// Normalize a CPU frequency ceiling: empty/"Disabled"/"Default" mean no
+/// ceiling; otherwise the value must be a positive kHz integer, stored in its
+/// canonical decimal form.
+fn normalize_cpu_cap(key: &str, val: &str) -> Result<String, String> {
+    let trimmed = val.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("disabled")
+        || trimmed.eq_ignore_ascii_case("default")
+    {
+        return Ok("Disabled".to_string());
+    }
+    match trimmed.parse::<u64>() {
+        Ok(v) if v > 0 => Ok(v.to_string()),
+        _ => Err(format!("invalid kHz value for {key}: {val}")),
     }
 }
 
@@ -324,6 +348,8 @@ impl AZenithConfig {
             "sfl" => Ok(self.sfl.to_string()),
             "mali_sched" => Ok(self.mali_sched.to_string()),
             "gpu_cap" => Ok(self.gpu_cap.clone()),
+            "cpu_big_cap" => Ok(self.cpu_big_cap.clone()),
+            "cpu_little_cap" => Ok(self.cpu_little_cap.clone()),
             "external_thermal" => Ok(self.external_thermal.to_string()),
             "sustained_gaming" => Ok(self.sustained_gaming.to_string()),
             "dynamic_gpu_cap" => Ok(self.dynamic_gpu_cap.to_string()),
@@ -417,6 +443,8 @@ impl AZenithConfig {
             "sfl" => self.sfl = parse_b(key, val)?,
             "mali_sched" => self.mali_sched = parse_b(key, val)?,
             "gpu_cap" => self.gpu_cap = val.to_string(),
+            "cpu_big_cap" => self.cpu_big_cap = normalize_cpu_cap(key, val)?,
+            "cpu_little_cap" => self.cpu_little_cap = normalize_cpu_cap(key, val)?,
             "external_thermal" => self.external_thermal = parse_b(key, val)?,
             "sustained_gaming" => self.sustained_gaming = parse_b(key, val)?,
             "dynamic_gpu_cap" => self.dynamic_gpu_cap = parse_b(key, val)?,
@@ -638,6 +666,20 @@ impl AZenithConfig {
             "persist.sys.azenithconf.gpucap" => {
                 self.gpu_cap = val.to_string();
                 true
+            }
+            "persist.sys.azenithconf.cpubigcap" => {
+                if let Ok(v) = normalize_cpu_cap("cpu_big_cap", val) {
+                    self.cpu_big_cap = v;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.cpulittlecap" => {
+                if let Ok(v) = normalize_cpu_cap("cpu_little_cap", val) {
+                    self.cpu_little_cap = v;
+                    return true;
+                }
+                false
             }
             "persist.sys.azenithconf.externalthermal" => {
                 if let Some(b) = parse_bool_flexible(val) {
@@ -1167,6 +1209,54 @@ mod tests {
         assert!(idx_sched < idx_bypass);
         assert!(idx_bypass < idx_thresh);
         assert!(idx_thresh < idx_thresh_enabled);
+
+        let idx_gpu_cap = json.find("\"gpu_cap\"").unwrap();
+        let idx_big_cap = json.find("\"cpu_big_cap\"").unwrap();
+        let idx_little_cap = json.find("\"cpu_little_cap\"").unwrap();
+        let idx_ext_thermal = json.find("\"external_thermal\"").unwrap();
+        assert!(idx_gpu_cap < idx_big_cap);
+        assert!(idx_big_cap < idx_little_cap);
+        assert!(idx_little_cap < idx_ext_thermal);
+    }
+
+    #[test]
+    fn cpu_cap_keys_round_trip_and_normalize() {
+        let mut cfg = AZenithConfig::default();
+        assert_eq!(cfg.cpu_big_cap, "Disabled");
+        assert_eq!(cfg.cpu_little_cap, "Disabled");
+        assert_eq!(cfg.get_key("cpu_big_cap").unwrap(), "Disabled");
+        assert_eq!(cfg.get_key("cpu_little_cap").unwrap(), "Disabled");
+
+        cfg.set_key("cpu_big_cap", " 2000000 ").unwrap();
+        cfg.set_key("cpu_little_cap", "1700000").unwrap();
+        assert_eq!(cfg.get_key("cpu_big_cap").unwrap(), "2000000");
+        assert_eq!(cfg.get_key("cpu_little_cap").unwrap(), "1700000");
+
+        cfg.set_key("cpu_big_cap", "Disabled").unwrap();
+        cfg.set_key("cpu_little_cap", "default").unwrap();
+        assert_eq!(cfg.cpu_big_cap, "Disabled");
+        assert_eq!(cfg.cpu_little_cap, "Disabled");
+        assert!(cfg.set_key("cpu_big_cap", "fast").is_err());
+        assert!(cfg.set_key("cpu_little_cap", "0").is_err());
+
+        cfg.set_key("cpu_big_cap", "1800000").unwrap();
+        cfg.set_key("cpu_little_cap", "1500000").unwrap();
+        let json = serde_json::to_string(&cfg).unwrap();
+        let parsed: AZenithConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.cpu_big_cap, "1800000");
+        assert_eq!(parsed.cpu_little_cap, "1500000");
+
+        let mut prop_cfg = AZenithConfig::default();
+        assert!(prop_cfg.apply_legacy_prop("persist.sys.azenithconf.cpubigcap", "1900000"));
+        assert!(prop_cfg.apply_legacy_prop("persist.sys.azenithconf.cpulittlecap", "1600000"));
+        assert_eq!(prop_cfg.cpu_big_cap, "1900000");
+        assert_eq!(prop_cfg.cpu_little_cap, "1600000");
+        assert!(!prop_cfg.apply_legacy_prop("persist.sys.azenithconf.cpubigcap", "nope"));
+
+        // Older configs keep the cap disabled.
+        let legacy: AZenithConfig = serde_json::from_str(r#"{"gpu_cap": "80"}"#).unwrap();
+        assert_eq!(legacy.cpu_big_cap, "Disabled");
+        assert_eq!(legacy.cpu_little_cap, "Disabled");
     }
 
     #[test]

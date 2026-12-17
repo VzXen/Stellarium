@@ -181,6 +181,24 @@ fn sanitize_host(mut host: HostStatus) -> HostStatus {
     clean_list(&mut host.renderer_options, MAX_LIST_ITEMS, MAX_LIST_ITEM_CHARS);
     clean_list(&mut host.gpu_drivers, MAX_LIST_ITEMS, MAX_LIST_ITEM_CHARS);
 
+    host.gpu_opps.truncate(64);
+    host.gpu_opps.retain(|opp| {
+        (50..=5000).contains(&opp.freq_mhz)
+            && opp.volt_mv.is_finite()
+            && opp.volt_mv >= 0.0
+    });
+    host.cpu_clusters.truncate(16);
+    for cluster in &mut host.cpu_clusters {
+        clean_text(&mut cluster.policy, MAX_SHORT_CHARS);
+        cluster.freqs_khz.retain(|khz| *khz > 0 && *khz <= 10_000_000);
+        cluster.freqs_khz.truncate(128);
+        if cluster.max_khz == 0 {
+            cluster.max_khz = cluster.freqs_khz.iter().copied().max().unwrap_or(0);
+        }
+    }
+    host.gpu_freq_mhz = clamp_num(host.gpu_freq_mhz, 0.0, 5000.0, 0.0);
+    host.gpu_temp = clamp_num(host.gpu_temp, 0.0, 150.0, 0.0);
+
     if host.display.is_empty() && host.width > 0 && host.height > 0 {
         host.display = format!("{} \u{00d7} {}", host.width, host.height);
     }
@@ -263,6 +281,10 @@ mod tests {
             gpu_drivers: vec!["stock".into()],
             sessions: Vec::new(),
             features: HashMap::new(),
+            gpu_opps: Vec::new(),
+            cpu_clusters: Vec::new(),
+            gpu_freq_mhz: 0.0,
+            gpu_temp: 0.0,
         }
     }
 

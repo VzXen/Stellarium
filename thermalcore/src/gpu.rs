@@ -47,6 +47,8 @@ impl GpuCeiling {
 pub struct GpuOpp {
     pub index: i32,
     pub freq: u64,
+    /// Raw OPP voltage in 0.01 mV units (108750 = 1087.5 mV). `0` when absent.
+    pub volt: u64,
     /// Nominal power from the OPP table in mW. `0` when the kernel omits it.
     pub power: u64,
 }
@@ -80,6 +82,10 @@ pub fn parse_opp_line(line: &str) -> Option<GpuOpp> {
         .find("power")
         .and_then(|pos| first_int(&lower[pos + 5..]))
         .unwrap_or(0);
+    let volt = lower
+        .find("volt")
+        .and_then(|pos| first_int(&lower[pos + 4..]))
+        .unwrap_or(0);
 
     if !(0..=255).contains(&index) || freq <= 10_000 {
         return None;
@@ -87,6 +93,7 @@ pub fn parse_opp_line(line: &str) -> Option<GpuOpp> {
     Some(GpuOpp {
         index: index as i32,
         freq: freq as u64,
+        volt: volt.max(0) as u64,
         power: power.max(0) as u64,
     })
 }
@@ -271,7 +278,7 @@ impl DynamicGpuCap {
         }
         self.last_tick = now;
 
-        if !crate::utils::config_bool("dynamic_gpu_cap")
+        if !crate::utils::effective_config_bool("dynamic_gpu_cap")
             || !crate::utils::config_bool("thermalcore")
             || !performance_profile_active()
         {
@@ -402,7 +409,13 @@ mod tests {
         let opp = parse_opp_line(TABLE.lines().next().unwrap()).unwrap();
         assert_eq!(opp.index, 0);
         assert_eq!(opp.freq, 1_750_000);
+        // Raw kernel volt is in 0.01 mV; 108750 -> 1087.5 mV in the UI.
+        assert_eq!(opp.volt, 108_750);
         assert_eq!(opp.power, 2505);
+        // Rows without a volt field keep 0 instead of failing.
+        let no_volt = parse_opp_line("[03] freq: 1500000, power: 1818").unwrap();
+        assert_eq!(no_volt.volt, 0);
+        assert_eq!(no_volt.power, 1818);
         assert!(parse_opp_line("garbage").is_none());
     }
 

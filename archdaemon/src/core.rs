@@ -53,6 +53,9 @@ pub const APP_MONITOR_FILE: &str = "/data/adb/.config/AZenith/app_status";
 pub const DAEMON_STATE_FILE: &str = "/data/adb/.config/AZenith/daemon_state";
 pub const JAVA_LOCK_PATH: &str = "/data/adb/.config/AZenith/java.lock";
 pub const PRELAUNCH_FILE: &str = "/data/adb/.config/AZenith/prelaunch";
+/// Per-session MediaTek tweak overrides for the running game. Read by
+/// binprofiles and ThermalCore; lines are `key=on|off`.
+pub const SESSION_OVERRIDES_FILE: &str = "/data/adb/.config/AZenith/session_overrides";
 
 pub const AZENITH_PROPERTIES: &str = "persist.sys.azenith";
 
@@ -161,6 +164,9 @@ pub struct GameConfig {
     pub launch_boost: [u8; 16],
     pub launch_boost_duration: [u8; 8],
     pub launch_mem_io: [u8; 16],
+    pub sustained_gaming: [u8; 16],
+    pub dynamic_gpu_cap: [u8; 16],
+    pub ged_aniso: [u8; 16],
 }
 
 impl Default for GameConfig {
@@ -181,6 +187,9 @@ impl Default for GameConfig {
             launch_boost: [0; 16],
             launch_boost_duration: [0; 8],
             launch_mem_io: [0; 16],
+            sustained_gaming: [0; 16],
+            dynamic_gpu_cap: [0; 16],
+            ged_aniso: [0; 16],
         }
     }
 }
@@ -412,6 +421,9 @@ pub struct DaemonContext {
     pub is_initialize_complete: bool,
     pub dnd_enabled: bool,
     pub need_profile_checkup: bool,
+    /// Re-apply per-game hardware overrides for the running session (applist
+    /// override edits or hardware config changes mid-game).
+    pub need_hardware_reapply: bool,
     pub pid_retries: i32,
     pub java_lock_path: String,
     pub config: AZenithConfig,
@@ -447,6 +459,7 @@ impl DaemonContext {
             is_initialize_complete: false,
             dnd_enabled: false,
             need_profile_checkup: false,
+            need_hardware_reapply: false,
             pid_retries: 0,
             java_lock_path: JAVA_LOCK_PATH.to_string(),
             config: AZenithConfig::default(),
@@ -546,6 +559,15 @@ impl DaemonContext {
     }
     pub fn opts_launch_mem_io(&self) -> &str {
         self.opts.field_as_str(&self.opts.launch_mem_io)
+    }
+    pub fn opts_sustained_gaming(&self) -> &str {
+        self.opts.field_as_str(&self.opts.sustained_gaming)
+    }
+    pub fn opts_dynamic_gpu_cap(&self) -> &str {
+        self.opts.field_as_str(&self.opts.dynamic_gpu_cap)
+    }
+    pub fn opts_ged_aniso(&self) -> &str {
+        self.opts.field_as_str(&self.opts.ged_aniso)
     }
 
     pub fn set_opts_field(&mut self, field: &mut [u8], value: &str) {

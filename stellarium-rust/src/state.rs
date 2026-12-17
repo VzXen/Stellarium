@@ -279,6 +279,25 @@ impl Default for More {
     }
 }
 
+/// One GPU OPP row read from the kernel table (`gpufreqv2`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GpuOppInfo {
+    pub index: i32,
+    pub freq_mhz: u32,
+    pub volt_mv: f64,
+    pub power_mw: u32,
+}
+
+/// One CPU cpufreq cluster read from the kernel (`policy*`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct CpuCluster {
+    pub policy: String,
+    pub max_khz: u64,
+    pub freqs_khz: Vec<u64>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HostStatus {
@@ -324,6 +343,44 @@ pub struct HostStatus {
     pub sessions: Vec<SessionRecord>,
     /// Boolean kernel/device capability flags reported by the bridge.
     pub features: HashMap<String, bool>,
+    /// GPU OPP table read from the live kernel; empty when unavailable.
+    pub gpu_opps: Vec<GpuOppInfo>,
+    /// CPU cpufreq clusters read from the live kernel; empty when unavailable.
+    pub cpu_clusters: Vec<CpuCluster>,
+    /// Live GPU clock in MHz and GPU thermal-zone temperature in Celsius.
+    pub gpu_freq_mhz: f64,
+    pub gpu_temp: f64,
+}
+
+impl HostStatus {
+    /// Index of the cluster with the highest kernel max frequency.
+    pub fn big_cpu_index(&self) -> Option<usize> {
+        self.cpu_clusters
+            .iter()
+            .enumerate()
+            .filter(|(_, cluster)| cluster.max_khz > 0)
+            .max_by_key(|(_, cluster)| cluster.max_khz)
+            .map(|(index, _)| index)
+    }
+
+    /// Index of the slowest cluster that is not the big cluster, if any.
+    pub fn little_cpu_index(&self) -> Option<usize> {
+        let big = self.big_cpu_index()?;
+        self.cpu_clusters
+            .iter()
+            .enumerate()
+            .filter(|(index, cluster)| *index != big && cluster.max_khz > 0)
+            .min_by_key(|(_, cluster)| cluster.max_khz)
+            .map(|(index, _)| index)
+    }
+
+    pub fn big_cpu_cluster(&self) -> Option<&CpuCluster> {
+        self.big_cpu_index().and_then(|index| self.cpu_clusters.get(index))
+    }
+
+    pub fn little_cpu_cluster(&self) -> Option<&CpuCluster> {
+        self.little_cpu_index().and_then(|index| self.cpu_clusters.get(index))
+    }
 }
 
 impl Default for HostStatus {
@@ -370,6 +427,10 @@ impl Default for HostStatus {
             gpu_drivers: Vec::new(),
             sessions: Vec::new(),
             features: HashMap::new(),
+            gpu_opps: Vec::new(),
+            cpu_clusters: Vec::new(),
+            gpu_freq_mhz: 0.0,
+            gpu_temp: 0.0,
         }
     }
 }
@@ -393,6 +454,8 @@ pub struct ColorState {
 pub struct Parity {
     pub toggles: HashMap<String, bool>,
     pub gpu_power_cap: String,
+    pub cpu_big_cap: String,
+    pub cpu_little_cap: String,
     pub guard_temp: f64,
     pub guard_battery: f64,
     pub boost_duration: f64,
@@ -416,6 +479,8 @@ impl Default for Parity {
         Self {
             toggles: data::default_toggles(),
             gpu_power_cap: "Disabled".into(),
+            cpu_big_cap: "Disabled".into(),
+            cpu_little_cap: "Disabled".into(),
             guard_temp: 45.0,
             guard_battery: 15.0,
             boost_duration: 25.0,
