@@ -1017,6 +1017,9 @@ impl App {
         // A full host snapshot can merge mirrored `ui.hideCards.*` keys after
         // the boot render, so re-sync the per-page flat layout here too.
         self.apply_cards_visibility();
+        // Hidden Tweaks rows/sections follow the same mirrored preference
+        // store and must also survive a late host snapshot merge.
+        self.apply_tweak_layout();
     }
 
     fn load_host_color(&mut self, raw: &str) {

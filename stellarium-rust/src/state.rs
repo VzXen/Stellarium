@@ -840,6 +840,9 @@ pub struct App {
     pub host: HostStatus,
     pub apps: Vec<AppProfile>,
     pub active_screen: String,
+    /// True while Tweaks is in "customize layout" mode, where every row and
+    /// section can be hidden or shown without running its normal action.
+    pub layout_editing: bool,
     pub gs_view: String,
     pub gs_settings_section: String,
     pub onboard: OnboardState,
@@ -987,6 +990,7 @@ impl App {
             host: HostStatus::default(),
             apps,
             active_screen: "home".into(),
+            layout_editing: false,
             gs_view: "games".into(),
             gs_settings_section: "general".into(),
             onboard: OnboardState::default(),

@@ -42,6 +42,22 @@ const CARD_PAGES: [(&str, &str); 4] = [
     ("more", "Settings"),
 ];
 
+/// Layout-hiding keys become part of a preference key and a CSS attribute
+/// selector, so only short ASCII identifiers from the static markup pass.
+fn valid_layout_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 40
+        && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn count_label(count: usize, one: &str, many: &str) -> String {
+    if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{count} {many}")
+    }
+}
+
 pub fn with_app<R>(f: impl FnOnce(&App) -> R) -> R {
     APP.with(|cell| f(&cell.borrow()))
 }
@@ -246,6 +262,33 @@ impl App {
         let Some(target) = dom::target_element(event) else {
             return;
         };
+
+        if let Some(button) = dom::closest(&target, "[data-layout-edit]") {
+            let screen = dom::get_attr_el(&button, "data-layout-edit").unwrap_or_default();
+            self.toggle_layout_editing(&screen);
+            return;
+        }
+        if let Some(button) = dom::closest(&target, "[data-layout-show-all]") {
+            let screen = dom::get_attr_el(&button, "data-layout-show-all").unwrap_or_default();
+            self.show_all_layout_items(&screen);
+            return;
+        }
+        if self.active_screen == "tweaks" && self.layout_editing {
+            if let Some(wrapper) = dom::closest(&target, "[data-layout-section]") {
+                let on_section_head = dom::closest(&target, "[data-section-hide-toggle]").is_some()
+                    || dom::closest(&target, ".section-head").is_some();
+                if on_section_head {
+                    let key = dom::get_attr_el(&wrapper, "data-layout-section").unwrap_or_default();
+                    self.toggle_tweak_section(&key);
+                    return;
+                }
+            }
+            if let Some(row) = dom::closest(&target, "[data-hide-row]") {
+                let id = dom::get_attr_el(&row, "data-hide-row").unwrap_or_default();
+                self.toggle_tweak_row(&id);
+                return;
+            }
+        }
 
         if let Some(egg_target) = dom::closest(&target, "[data-egg]") {
             let id = dom::get_attr_el(&egg_target, "data-egg").unwrap_or_default();
@@ -1159,6 +1202,11 @@ impl App {
                 self.close_banner_menu();
                 return;
             }
+            if self.active_screen == "tweaks" && self.layout_editing {
+                event.prevent_default();
+                self.toggle_layout_editing("tweaks");
+                return;
+            }
             if self.active_screen == "apps" {
                 if let Some(search) = dom::by_id("appSearch") {
                     if let Some(input) = search.dyn_ref::<HtmlInputElement>() {
@@ -1313,6 +1361,10 @@ impl App {
         if dom::by_id(&format!("screen-{screen_id}")).is_none() {
             return;
         }
+        if self.layout_editing && screen_id != "tweaks" {
+            self.layout_editing = false;
+            self.apply_tweak_layout();
+        }
         if screen_id == "banner" && self.active_screen != "banner" {
             self.banner_return = self.active_screen.clone();
         }
@@ -1442,6 +1494,10 @@ impl App {
             if self.onboard.step > 0 {
                 self.onboard_back();
             }
+            return true;
+        }
+        if self.active_screen == "tweaks" && self.layout_editing {
+            self.toggle_layout_editing("tweaks");
             return true;
         }
         if self.active_screen == "apps" {
@@ -2244,11 +2300,192 @@ impl App {
         );
     }
 
-    pub fn cards_hidden(&self, screen: &str) -> bool {
+    fn pref_bool(&self, key: &str) -> bool {
         self.prefs
-            .get(&format!("ui.hideCards.{screen}"))
+            .get(key)
             .map(|value| matches!(value.as_str(), "true" | "1" | "on"))
             .unwrap_or(false)
+    }
+
+    pub fn cards_hidden(&self, screen: &str) -> bool {
+        self.pref_bool(&format!("ui.hideCards.{screen}"))
+    }
+
+    fn tweak_row_hidden(&self, id: &str) -> bool {
+        self.pref_bool(&format!("ui.hideRow.tweaks.{id}"))
+    }
+
+    fn tweak_section_hidden(&self, key: &str) -> bool {
+        self.pref_bool(&format!("ui.hideSection.tweaks.{key}"))
+    }
+
+    /// Mirrors the Tweaks visibility preferences onto the DOM. Hidden rows and
+    /// sections collapse only outside customize mode; while editing they stay
+    /// visible (dimmed) with a Show affordance so they can be restored.
+    pub fn apply_tweak_layout(&self) {
+        let editing = self.layout_editing;
+        let Some(screen) = dom::by_id("screen-tweaks") else {
+            return;
+        };
+        dom::toggle_class(&screen, "is-layout-editing", editing);
+        for button in dom::qsa("[data-layout-edit='tweaks']") {
+            if button.class_list().contains("layout-edit-btn") {
+                dom::set_attr_el(&button, "aria-pressed", if editing { "true" } else { "false" });
+                dom::set_attr_el(
+                    &button,
+                    "aria-label",
+                    if editing {
+                        "Done customizing Tweaks layout"
+                    } else {
+                        "Customize Tweaks layout"
+                    },
+                );
+                dom::set_attr_el(&button, "title", if editing { "Done" } else { "Customize layout" });
+            }
+        }
+        for row in dom::qsa_within(&screen, "[data-hide-row]") {
+            let id = dom::get_attr_el(&row, "data-hide-row").unwrap_or_default();
+            let hidden = !id.is_empty() && self.tweak_row_hidden(&id);
+            dom::toggle_class(&row, "is-layout-hidden", hidden);
+        }
+        for wrapper in dom::qsa_within(&screen, "[data-layout-section]") {
+            let key = dom::get_attr_el(&wrapper, "data-layout-section").unwrap_or_default();
+            let hidden = !key.is_empty() && self.tweak_section_hidden(&key);
+            dom::toggle_class(&wrapper, "is-layout-hidden", hidden);
+            let label = dom::qs_within(&wrapper, "h2")
+                .and_then(|heading| heading.text_content())
+                .map(|text| text.trim().to_string())
+                .filter(|text| !text.is_empty())
+                .unwrap_or_else(|| key.clone());
+            for button in dom::qsa_within(&wrapper, "[data-section-hide-toggle]") {
+                dom::set_attr_el(&button, "aria-pressed", if hidden { "true" } else { "false" });
+                let aria = format!("{} {} section", if hidden { "Show" } else { "Hide" }, label);
+                dom::set_attr_el(&button, "aria-label", &aria);
+                dom::set_attr_el(&button, "title", &aria);
+            }
+            let rows = dom::qsa_within(&wrapper, "[data-hide-row]");
+            let empty = !rows.is_empty()
+                && rows.iter().all(|row| dom::has_class(row, "is-layout-hidden"));
+            dom::toggle_class(&wrapper, "is-layout-empty", empty);
+        }
+        let hidden_rows = dom::qsa_within(&screen, "[data-hide-row].is-layout-hidden").len();
+        let hidden_sections =
+            dom::qsa_within(&screen, "[data-layout-section].is-layout-hidden").len();
+        let summary = match (hidden_rows, hidden_sections) {
+            (0, 0) => String::new(),
+            (rows, 0) => format!("{} hidden", count_label(rows, "row", "rows")),
+            (0, sections) => format!("{} hidden", count_label(sections, "section", "sections")),
+            (rows, sections) => format!(
+                "{} and {} hidden",
+                count_label(rows, "row", "rows"),
+                count_label(sections, "section", "sections")
+            ),
+        };
+        dom::set_text("#tweaksLayoutSummary", &summary);
+        if let Some(note) = dom::by_id("tweaksLayoutNote") {
+            dom::toggle_class(
+                &note,
+                "is-visible",
+                !editing && hidden_rows + hidden_sections > 0,
+            );
+        }
+        if let Some(button) = dom::qs("[data-layout-show-all='tweaks']") {
+            if hidden_rows + hidden_sections == 0 {
+                dom::set_attr_el(&button, "disabled", "");
+            } else {
+                let _ = button.remove_attribute("disabled");
+            }
+        }
+    }
+
+    fn toggle_layout_editing(&mut self, screen: &str) {
+        if screen != "tweaks" || self.active_screen != "tweaks" {
+            return;
+        }
+        self.layout_editing = !self.layout_editing;
+        self.apply_tweak_layout();
+        if self.layout_editing {
+            self.toast("Tap a row or section to hide it", "edit");
+        } else {
+            self.toast("Layout saved", "check");
+        }
+    }
+
+    fn toggle_tweak_row(&mut self, id: &str) {
+        if !valid_layout_key(id) {
+            return;
+        }
+        let Some(row) = dom::qs(&format!("#screen-tweaks [data-hide-row='{id}']")) else {
+            return;
+        };
+        let label = dom::qs_within(&row, ".row-title")
+            .or_else(|| dom::qs_within(&row, ".governor-copy strong"))
+            .and_then(|el| el.text_content())
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| id.to_string());
+        let hidden = !self.tweak_row_hidden(id);
+        self.prefs.insert(
+            format!("ui.hideRow.tweaks.{id}"),
+            if hidden { "true" } else { "false" }.to_string(),
+        );
+        self.save_ui_pref(&format!("hideRow.tweaks.{id}"), hidden);
+        self.apply_tweak_layout();
+        self.toast(
+            &format!("{} {}", label, if hidden { "hidden" } else { "shown" }),
+            if hidden { "eye-off" } else { "eye" },
+        );
+    }
+
+    fn toggle_tweak_section(&mut self, key: &str) {
+        if !valid_layout_key(key) {
+            return;
+        }
+        let Some(wrapper) = dom::qs(&format!("#screen-tweaks [data-layout-section='{key}']")) else {
+            return;
+        };
+        let label = dom::qs_within(&wrapper, "h2")
+            .and_then(|el| el.text_content())
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| key.to_string());
+        let hidden = !self.tweak_section_hidden(key);
+        self.prefs.insert(
+            format!("ui.hideSection.tweaks.{key}"),
+            if hidden { "true" } else { "false" }.to_string(),
+        );
+        self.save_ui_pref(&format!("hideSection.tweaks.{key}"), hidden);
+        self.apply_tweak_layout();
+        self.toast(
+            &format!("{} section {}", label, if hidden { "hidden" } else { "shown" }),
+            if hidden { "eye-off" } else { "eye" },
+        );
+    }
+
+    fn show_all_layout_items(&mut self, screen: &str) {
+        if screen != "tweaks" {
+            return;
+        }
+        let hidden_keys: Vec<String> = self
+            .prefs
+            .iter()
+            .filter(|(key, value)| {
+                (key.starts_with("ui.hideRow.tweaks.") || key.starts_with("ui.hideSection.tweaks."))
+                    && matches!(value.as_str(), "true" | "1" | "on")
+            })
+            .map(|(key, _)| key.clone())
+            .collect();
+        if hidden_keys.is_empty() {
+            return;
+        }
+        for key in hidden_keys {
+            self.prefs.insert(key.clone(), "false".into());
+            if let Some(suffix) = key.strip_prefix("ui.") {
+                self.save_ui_pref(suffix, false);
+            }
+        }
+        self.apply_tweak_layout();
+        self.toast("All tweaks shown", "check");
     }
 
     /// Mirrors the per-page "hide cards" preference onto the screen class and
