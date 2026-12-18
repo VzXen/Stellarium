@@ -69,7 +69,11 @@ fn main() {
             "enableDND" => utility::enable_dnd(),
             "disableDND" => utility::disable_dnd(),
             "setrefreshrates" => if args.len() > 2 { utility::setrefreshrates(&args[2]) },
-            "restartservice" => utility::restartservice(),
+            "restartservice" => {
+                if !utility::restartservice() {
+                    std::process::exit(1);
+                }
+            }
             "setrender" => if args.len() > 2 { utility::setrender(&args[2]) },
             "vulkanprobe" => {
                 let supported = utils::vulkan::refresh_probe();

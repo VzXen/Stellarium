@@ -18,7 +18,7 @@ use crate::utils::logging::{log_debug, log_error, log_info, log_warn};
 use crate::utils::{
     MY_PATH, apply_sustained_cpu_cap, applyfreqgame, cfg, chmod, cpu_capped_freq,
     cpu_global_max_freq, effective_flag, effective_ged_aniso, effective_sustained_gaming,
-    get_curprofile, get_litemode, hide_val, hide_write_multi, setprop, systemv,
+    get_curprofile, get_litemode, getprop, hide_val, hide_write_multi, setprop, systemv,
     unshield_cpu_freq_nodes, which_midfreq, write_unlock,
 };
 use glob::glob;
@@ -200,19 +200,118 @@ pub fn setrefreshrates(rate: &str) {
     }
 }
 
-pub fn restartservice() {
-    let _ = systemv("pkill -9 -f sys.azenith-rianixiathermalcore");
-    let _ = systemv("pkill -9 -f sys.azenith-service");
-    let _ = systemv("pkill -9 -f sys.azenith-appmonitoring");
-    let _ = systemv("pkill -9 -f sys.azenith-fpsclient");
+/// PIDs whose executable name (argv[0] basename) equals `name`.
+fn service_pids(name: &str) -> Vec<u32> {
+    let mut pids = Vec::new();
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return pids;
+    };
+    for entry in entries.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|value| value.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if pid <= 1 {
+            continue;
+        }
+        let Ok(cmdline) = fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let first = cmdline.split(|byte| *byte == 0).next().unwrap_or(&[]);
+        let argv0 = String::from_utf8_lossy(first);
+        let base = argv0.rsplit('/').next().unwrap_or("");
+        if base == name {
+            pids.push(pid);
+        }
+    }
+    pids.sort_unstable();
+    pids
+}
+
+/// Stop every AZenith daemon and start a fresh service instance.
+///
+/// The old implementation used `pkill -9 -f <name>` from a shell whose own
+/// argv contained `<name>`, so the killing shell matched itself and died
+/// before `service.sh` could run; a plain `service.sh &` could then also be
+/// reaped with the `su` session that launched it. The restart now:
+///   1. brackets the first pattern letter (`[s]ys...`) so `pkill -f` never
+///      matches the shell running it,
+///   2. waits for the old daemons to disappear,
+///   3. starts `service.sh` in its own session with stdio detached, and
+///   4. verifies a fresh PID reports `running` before claiming success.
+pub fn restartservice() -> bool {
+    let script = "/data/adb/modules/AZenith/service.sh";
+    if !Path::new(script).exists() {
+        log_error("daemon", &format!("service script missing path={script}"));
+        return false;
+    }
+    let old_pids = service_pids("sys.azenith-service");
+
+    for target in [
+        "sys.azenith-rianixiathermalcore",
+        "sys.azenith-service",
+        "sys.azenith-appmonitoring",
+        "sys.azenith-fpsclient",
+    ] {
+        let pattern = format!("[{}]{}", &target[..1], &target[1..]);
+        let _ = systemv(&format!("pkill -9 -f '{pattern}' 2>/dev/null"));
+    }
+
+    for _ in 0..30 {
+        if service_pids("sys.azenith-service").is_empty()
+            && service_pids("sys.azenith-appmonitoring").is_empty()
+        {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 
     setprop("sys.azenith.state", "stopped");
+    setprop("sys.azenith.service", "");
 
-    if systemv("sh /data/adb/modules/AZenith/service.sh &") != 0 {
-        log_error("daemon", "service restart failed");
-    } else {
-        log_info("daemon", "services restarted");
+    // `setsid` gives service.sh its own session and process group so it no
+    // longer dies when the caller's su/CLI session ends. If setsid is absent,
+    // ignore SIGHUP in the background subshell and detach stdio instead.
+    let launch = systemv(&format!(
+        "if command -v setsid >/dev/null 2>&1; then \
+         setsid sh '{script}' </dev/null >/dev/null 2>&1 & \
+         else \
+         (trap '' HUP; sh '{script}' </dev/null >/dev/null 2>&1 &) \
+         fi; exit 0"
+    ));
+    if launch != 0 {
+        log_error("daemon", &format!("service launch failed exit={launch}"));
+        return false;
     }
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(25);
+    let mut last = String::new();
+    loop {
+        let pids = service_pids("sys.azenith-service");
+        let fresh = !pids.is_empty() && !pids.iter().any(|pid| old_pids.contains(pid));
+        let state = getprop("sys.azenith.state");
+        let prop_pid = getprop("sys.azenith.service");
+        let prop_pid = prop_pid.trim();
+        let prop_match = prop_pid
+            .parse::<u32>()
+            .map(|pid| pids.contains(&pid))
+            .unwrap_or(false);
+        if fresh && state.trim() == "running" && prop_match {
+            log_info("daemon", &format!("services restarted pids={pids:?}"));
+            return true;
+        }
+        last = format!("pids={pids:?} state={state} service_prop={prop_pid}");
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+
+    log_error("daemon", &format!("service restart not verified ({last})"));
+    false
 }
 
 pub fn setrender(renderer: &str) {

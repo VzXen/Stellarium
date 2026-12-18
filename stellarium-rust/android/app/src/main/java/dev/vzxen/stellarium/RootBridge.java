@@ -138,6 +138,11 @@ public final class RootBridge {
     private volatile String diagNode = "";
     private volatile String diagMode = "";
     private volatile String diagNodes = "[]";
+    private final Object restartLock = new Object();
+    private volatile boolean restartRunning;
+    private volatile boolean restartDone;
+    private volatile boolean restartOk;
+    private volatile String restartMessage = "";
 
     /* Home snapshot and telemetry are built on a daemon worker thread so the
        WebView never blocks on root probes or sysfs reads while painting.
@@ -538,6 +543,104 @@ public final class RootBridge {
         return trimmed;
     }
 
+    /* ------------------------------------------------------------------ */
+    /* System tweak probes: Android settings + charge limit nodes           */
+    /* ------------------------------------------------------------------ */
+
+    /** Known percentage charge-limit nodes, including Pixel and LG paths. */
+    private static final String[] CHARGE_LIMIT_NODES = {
+            "/sys/class/power_supply/battery/charge_control_end_threshold",
+            "/sys/class/power_supply/battery/charge_stop_level",
+            "/sys/class/power_supply/battery/charge_limit",
+            "/sys/class/power_supply/battery/charging_limit",
+            "/sys/class/power_supply/battery/batt_charge_limit",
+            "/sys/class/power_supply/battery/limit_charge",
+            "/sys/class/power_supply/battery/stop_charge_level",
+            "/sys/devices/platform/google,charger/charge_stop_level",
+            "/sys/module/lge_battery/parameters/charge_stop_level",
+    };
+
+    /** Glob patterns for vendor charge-limit nodes exposed under another supply. */
+    private static final String CHARGE_LIMIT_GLOBS =
+            " /sys/class/power_supply/*/charge_control_end_threshold"
+                    + " /sys/class/power_supply/*/charge_stop_level"
+                    + " /sys/class/power_supply/*/charge_limit"
+                    + " /sys/class/power_supply/*/charging_limit"
+                    + " /sys/class/power_supply/*/batt_charge_limit"
+                    + " /sys/class/power_supply/*/*charge*limit*"
+                    + " /sys/class/power_supply/*/*charge*stop*"
+                    + " /sys/class/power_supply/*/*stop*charge*"
+                    + " /sys/class/power_supply/*/*charging*limit*";
+
+    private static String chargeLimitCandidates() {
+        StringBuilder out = new StringBuilder();
+        for (String path : CHARGE_LIMIT_NODES) {
+            out.append(' ').append(path);
+        }
+        return out.append(CHARGE_LIMIT_GLOBS).toString();
+    }
+
+    /**
+     * Effective animation scale. Android treats an unset scale as the
+     * platform default 1.0, which {@code settings get} prints as "null";
+     * reading through the resolver keeps the real default visible.
+     */
+    private double readAnimationScale(String key) {
+        try {
+            return Settings.Global.getFloat(context.getContentResolver(), key, 1.0f);
+        } catch (Exception ignored) {
+            return -1;
+        }
+    }
+
+    /** Stored integer global setting, or {@code fallback} when unset/unreadable. */
+    private int readGlobalInt(String key, int fallback) {
+        try {
+            return Settings.Global.getInt(context.getContentResolver(), key, fallback);
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    /**
+     * Wi-Fi scan throttling defaults to enabled on Android 10+ even when the
+     * global key was never written explicitly.
+     */
+    private int readWifiScanThrottle() {
+        return readGlobalInt("wifi_scan_throttle_enabled", Build.VERSION.SDK_INT >= 29 ? 1 : -1);
+    }
+
+    /** Strict resolver read for write verification: -1 when unreadable. */
+    private double readAnimationScaleStrict(String key) {
+        try {
+            return Settings.Global.getFloat(context.getContentResolver(), key, -1.0f);
+        } catch (Exception ignored) {
+            return -1;
+        }
+    }
+
+    /** Shell read-back when it reported a value, resolver with -1 otherwise. */
+    private double verifiedAnimationScale(String key, String shellLine) {
+        double parsed = number(cleanSetting(shellLine), -1);
+        if (parsed >= 0) {
+            return parsed;
+        }
+        return readAnimationScaleStrict(key);
+    }
+
+    /** First numeric PID token from a {@code pidof} output, or an empty string. */
+    private static String pidToken(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        for (String token : raw.trim().split("\\s+")) {
+            if (token.matches("[0-9]{1,7}")) {
+                return token;
+            }
+        }
+        return "";
+    }
+
     private static String firstToken(String raw) {
         if (raw == null) {
             return "";
@@ -656,10 +759,14 @@ public final class RootBridge {
                             + " settings get global animator_duration_scale 2>/dev/null;"
                             + " echo @dnsMode; settings get global private_dns_mode 2>/dev/null;"
                             + " echo @dnsSpec; settings get global private_dns_specifier 2>/dev/null;"
-                            + " echo @charge; for p in /sys/class/power_supply/battery/charge_control_end_threshold"
-                            + " /sys/class/power_supply/battery/charge_stop_level; do"
-                            + " if [ -e \"$p\" ]; then v=$(cat \"$p\" 2>/dev/null);"
-                            + " w=$([ -w \"$p\" ] && echo 1 || echo 0); echo \"$p $v w=$w\"; break; fi; done;"
+                            + " echo @charge; found=0; ro=''; for p in " + chargeLimitCandidates() + "; do"
+                            + " [ -f \"$p\" ] || continue;"
+                            + " v=$(cat \"$p\" 2>/dev/null);"
+                            + " case \"$v\" in ''|*[!0-9]*) continue;; esac;"
+                            + " [ \"$v\" -ge 0 ] && [ \"$v\" -le 100 ] || continue;"
+                            + " if [ -w \"$p\" ]; then echo \"$p $v w=1\"; found=1; break; fi;"
+                            + " if [ -z \"$ro\" ]; then ro=\"$p $v w=0\"; fi;"
+                            + " done; [ \"$found\" = 1 ] || [ -z \"$ro\" ] || echo \"$ro\";"
                             + " echo @tcp; cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null;"
                             + " echo @tcpCur; cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null;"
                             + " echo @cpuidle; cat /sys/devices/system/cpu/cpuidle/available_governors 2>/dev/null;"
@@ -682,10 +789,19 @@ public final class RootBridge {
             out.put("available", raw != null && !raw.trim().isEmpty());
 
             String[] anim = field(raw, "@anim").split("\n");
-            double animA = anim.length > 0 ? number(anim[0], -1) : -1;
-            double animB = anim.length > 1 ? number(anim[1], -1) : -1;
-            double animC = anim.length > 2 ? number(anim[2], -1) : -1;
-            if (anim.length >= 3 && animA >= 0 && animB >= 0 && animC >= 0) {
+            double animA = anim.length > 0 ? number(cleanSetting(anim[0]), -1) : -1;
+            double animB = anim.length > 1 ? number(cleanSetting(anim[1]), -1) : -1;
+            double animC = anim.length > 2 ? number(cleanSetting(anim[2]), -1) : -1;
+            if (animA < 0) {
+                animA = readAnimationScale("window_animation_scale");
+            }
+            if (animB < 0) {
+                animB = readAnimationScale("transition_animation_scale");
+            }
+            if (animC < 0) {
+                animC = readAnimationScale("animator_duration_scale");
+            }
+            if (animA >= 0 && animB >= 0 && animC >= 0) {
                 out.put("animAvailable", true);
                 String mode = "custom";
                 if (near(animA, 0) && near(animB, 0) && near(animC, 0)) {
@@ -718,6 +834,9 @@ public final class RootBridge {
                     out.put("chargePath", path);
                     out.put("chargeCurrent", current);
                     out.put("chargeSupported", writable);
+                    if (writable && !path.equals(prefs().getString("ui.chargeNode", ""))) {
+                        prefs().edit().putString("ui.chargeNode", path).commit();
+                    }
                 }
             }
 
@@ -756,6 +875,12 @@ public final class RootBridge {
             if ("0".equals(scan) || "1".equals(scan)) {
                 out.put("wifiScanSupported", true);
                 out.put("wifiScanThrottle", "1".equals(scan));
+            } else {
+                int scanDefault = readWifiScanThrottle();
+                if (scanDefault == 0 || scanDefault == 1) {
+                    out.put("wifiScanSupported", true);
+                    out.put("wifiScanThrottle", scanDefault == 1);
+                }
             }
 
             String powerStatus = firstToken(field(raw, "@power"));
@@ -800,13 +925,16 @@ public final class RootBridge {
         String raw = exec("settings get global window_animation_scale;"
                 + " settings get global transition_animation_scale;"
                 + " settings get global animator_duration_scale", 15).out;
-        String[] lines = raw.split("\n");
-        if (lines.length < 3) {
-            return false;
-        }
-        return near(number(cleanSetting(lines[0]), -1), value)
-                && near(number(cleanSetting(lines[1]), -1), value)
-                && near(number(cleanSetting(lines[2]), -1), value);
+        String[] lines = raw.split("\n", -1);
+        double afterWindow = verifiedAnimationScale(
+                "window_animation_scale", lines.length > 0 ? lines[0] : "");
+        double afterTransition = verifiedAnimationScale(
+                "transition_animation_scale", lines.length > 1 ? lines[1] : "");
+        double afterAnimator = verifiedAnimationScale(
+                "animator_duration_scale", lines.length > 2 ? lines[2] : "");
+        return near(afterWindow, value)
+                && near(afterTransition, value)
+                && near(afterAnimator, value);
     }
 
     @JavascriptInterface
@@ -849,13 +977,42 @@ public final class RootBridge {
         if (!root() || percent < 60 || percent > 100) {
             return false;
         }
-        String command = "for p in /sys/class/power_supply/battery/charge_control_end_threshold"
-                + " /sys/class/power_supply/battery/charge_stop_level; do"
-                + " if [ -e \"$p\" ]; then"
+        String saved = cleanSetting(prefs().getString("ui.chargeNode", ""));
+        if (!saved.startsWith("/sys/") || saved.contains(" ")
+                || saved.contains("'") || saved.contains("\"")) {
+            saved = "";
+        }
+        // Try every candidate (saved node first) and only accept a node whose
+        // read-back equals the requested percentage. A node that is writable
+        // by mode but rejects the value must not stop the next one from being
+        // tried.
+        String command = "for p in " + (saved.isEmpty() ? "" : q(saved) + " ")
+                + chargeLimitCandidates() + "; do"
+                + " [ -f \"$p\" ] || continue;"
+                + " before=$(cat \"$p\" 2>/dev/null);"
+                + " case \"$before\" in ''|*[!0-9]*) continue;; esac;"
+                + " [ \"$before\" -ge 0 ] && [ \"$before\" -le 100 ] || continue;"
+                + " [ -w \"$p\" ] || continue;"
                 + " echo " + percent + " > \"$p\" 2>/dev/null;"
                 + " v=$(cat \"$p\" 2>/dev/null);"
-                + " [ \"$v\" = \"" + percent + "\" ] && exit 0; exit 1; fi; done; exit 2";
-        return exec(command, 15).code == 0;
+                + " if [ \"$v\" = \"" + percent + "\" ]; then echo \"$p\"; exit 0; fi;"
+                + " done; exit 1";
+        Result result = exec(command, 20);
+        if (result.code != 0) {
+            return false;
+        }
+        String node = "";
+        for (String line : result.out.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("/sys/") && !trimmed.contains(" ")) {
+                node = trimmed;
+                break;
+            }
+        }
+        if (!node.isEmpty()) {
+            prefs().edit().putString("ui.chargeNode", node).commit();
+        }
+        return true;
     }
 
     @JavascriptInterface
@@ -984,7 +1141,16 @@ public final class RootBridge {
         exec("settings put global wifi_scan_throttle_enabled " + wanted, 15);
         String after = cleanSetting(
                 exec("settings get global wifi_scan_throttle_enabled 2>/dev/null", 15).out);
-        return wanted.equals(after);
+        if (wanted.equals(after)) {
+            return true;
+        }
+        if (!after.isEmpty()) {
+            return false;
+        }
+        // `settings get` prints nothing when the key has never been written
+        // explicitly. Verify through the resolver without a default so a
+        // failed write cannot be mistaken for success.
+        return readGlobalInt("wifi_scan_throttle_enabled", -1) == (enabled ? 1 : 0);
     }
 
     /* ------------------------------------------------------------------ */
@@ -1744,12 +1910,116 @@ public final class RootBridge {
         return profilesettings("ClearBg", "");
     }
 
+    /** Current service daemon PID, or an empty string when it is not running. */
+    private String servicePid() {
+        Result result = exec("/system/bin/toybox pidof sys.azenith-service 2>/dev/null"
+                + " || pidof sys.azenith-service 2>/dev/null", 10);
+        return pidToken(result.out);
+    }
+
+    /**
+     * Accepts a restart request and performs the stop/start/verify sequence on
+     * a background thread. Returns false only when root is unavailable or the
+     * request could not be queued; progress is reported through
+     * {@link #restartState()}.
+     */
     @JavascriptInterface
     public boolean restartService() {
         if (!root()) {
             return false;
         }
-        return exec(SERVICE_BIN + " --rerun", 90).code == 0;
+        synchronized (restartLock) {
+            if (restartRunning) {
+                return true;
+            }
+            restartRunning = true;
+            restartDone = false;
+            restartOk = false;
+            restartMessage = "";
+        }
+        final String oldPid = servicePid();
+        Thread worker = new Thread(() -> {
+            boolean ok = false;
+            String message = "";
+            try {
+                // profilesettings waits for a fresh PID with state=running and
+                // exits non-zero when the daemon does not come back.
+                Result result = exec(PROFILE_BIN + " restartservice", 75);
+                int probes = result.code == 0 ? 12 : 2;
+                String probeRaw = "";
+                String freshPid = "";
+                String state = "";
+                String propPid = "";
+                for (int attempt = 0; attempt < probes; attempt++) {
+                    probeRaw = exec("echo @pid; /system/bin/toybox pidof sys.azenith-service"
+                            + " 2>/dev/null || pidof sys.azenith-service 2>/dev/null;"
+                            + " echo @state; getprop sys.azenith.state 2>/dev/null;"
+                            + " echo @svc; getprop sys.azenith.service 2>/dev/null", 10).out;
+                    freshPid = pidToken(field(probeRaw, "@pid"));
+                    state = cleanSetting(field(probeRaw, "@state"));
+                    propPid = pidToken(field(probeRaw, "@svc"));
+                    boolean fresh = !freshPid.isEmpty()
+                            && (oldPid.isEmpty() || !freshPid.equals(oldPid));
+                    if (fresh && propPid.equals(freshPid) && "running".equalsIgnoreCase(state)) {
+                        break;
+                    }
+                    if (attempt + 1 < probes) {
+                        try {
+                            Thread.sleep(250);
+                        } catch (InterruptedException ignored) {
+                            break;
+                        }
+                    }
+                }
+                boolean fresh = !freshPid.isEmpty()
+                        && (oldPid.isEmpty() || !freshPid.equals(oldPid));
+                boolean propMatch = !propPid.isEmpty() && propPid.equals(freshPid);
+                boolean running = "running".equalsIgnoreCase(state);
+                if (fresh && propMatch && running) {
+                    ok = true;
+                } else if (result.code != 0) {
+                    message = "restart command failed (exit " + result.code + ")";
+                } else if (!fresh) {
+                    message = "daemon did not report running";
+                } else if (!propMatch) {
+                    message = "daemon PID mismatch";
+                } else if (!running) {
+                    message = state.isEmpty()
+                            ? "daemon did not report running"
+                            : "daemon state is " + state;
+                } else {
+                    message = "daemon did not report running";
+                }
+            } catch (Exception error) {
+                message = "restart failed";
+            } finally {
+                synchronized (restartLock) {
+                    restartOk = ok;
+                    restartMessage = message;
+                    restartRunning = false;
+                    restartDone = true;
+                }
+            }
+        }, "stellarium-restart");
+        worker.setDaemon(true);
+        worker.start();
+        return true;
+    }
+
+    /** Background restart progress for the WebView poll loop. */
+    @JavascriptInterface
+    public String restartState() {
+        JSONObject state = new JSONObject();
+        try {
+            synchronized (restartLock) {
+                state.put("running", restartRunning);
+                state.put("done", restartDone);
+                state.put("ok", restartOk);
+                state.put("message", restartMessage);
+            }
+        } catch (Exception ignored) {
+        }
+        return state.toString();
     }
 
     @JavascriptInterface

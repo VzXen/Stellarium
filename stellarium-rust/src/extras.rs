@@ -638,8 +638,15 @@ impl App {
         let charge_hint = if !connected {
             "Root access is required to read and write the charge limit node.".to_string()
         } else if !extras.charge_supported {
-            "No writable charge limit node was found on this device. Nothing is offered instead."
-                .to_string()
+            if extras.charge_path.is_empty() {
+                "No writable charge limit node was found on this device. Nothing is offered instead."
+                    .to_string()
+            } else {
+                format!(
+                    "{} is read-only or rejected writes, so the charge limit stays unavailable.",
+                    extras.charge_path
+                )
+            }
         } else if extras.charge_path.is_empty() {
             "Reads back the node after every write.".to_string()
         } else {
