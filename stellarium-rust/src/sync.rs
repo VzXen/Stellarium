@@ -290,6 +290,14 @@ impl App {
         if full {
             self.apply_prefs(snapshot.get("prefs"));
             self.apply_hardware_snapshot(snapshot.get("hardware"));
+            match snapshot.get("extras") {
+                Some(extras) => self.apply_extras_snapshot(extras),
+                None => self.extras = Default::default(),
+            }
+            match snapshot.get("recorder") {
+                Some(recorder) => self.apply_recorder_snapshot(recorder),
+                None => self.recorder = Default::default(),
+            }
             self.sanitize_hardware_choices();
             self.icon_attempted.clear();
             self.load_host_applist(snapshot);
@@ -313,6 +321,9 @@ impl App {
             self.host.logcat_ring.clear();
             self.host.azenith_log_bytes = 0.0;
             self.host.azenith_log_exists = false;
+            self.host.refresh_rates.clear();
+            self.extras = Default::default();
+            self.recorder = Default::default();
             // Status reads are unavailable without root. Clear any transient
             // values (possibly hydrated from the cache) instead of letting
             // stale battery, CPU or PID numbers look live next to the gate.
@@ -346,6 +357,9 @@ impl App {
                 self.render_advanced();
                 self.render_apps();
                 self.render_prefs_ui();
+                self.render_extras();
+                self.render_recorder();
+                self.render_automation();
             }
             if full || was_cached || !was_live {
                 self.tweaks.thermal = "balanced".to_string();
@@ -438,6 +452,9 @@ impl App {
             self.render_apps();
             self.render_game_space();
             self.populate_app();
+            self.render_extras();
+            self.render_recorder();
+            self.render_automation();
         }
         self.sync_status_notification();
         self.render_host_telemetry_view(true);
@@ -494,6 +511,9 @@ impl App {
             if refresh > 0 {
                 self.host.refresh = refresh;
             }
+        }
+        if device.get("refreshRates").is_some() {
+            self.host.refresh_rates = crate::extras::parse_refresh_rates(device.get("refreshRates"));
         }
         if let Some(gpu) = device.get("gpu") {
             if let Some(value) = text(gpu.get("vendor")) {

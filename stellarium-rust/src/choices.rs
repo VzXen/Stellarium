@@ -7,8 +7,8 @@ use crate::host;
 use crate::modals::ModalOptions;
 use crate::state::{App, GpuOppInfo, HostStatus, ModalAction, Parity, Tweaks};
 
-/// The fifteen per-app override keys shown in App settings.
-pub const OVERRIDE_KEYS: [&str; 15] = [
+/// The seventeen per-app override keys shown in App settings.
+pub const OVERRIDE_KEYS: [&str; 17] = [
     "performanceLite",
     "preload",
     "priority",
@@ -16,6 +16,8 @@ pub const OVERRIDE_KEYS: [&str; 15] = [
     "refresh",
     "renderer",
     "gpuCap",
+    "cpuBigCap",
+    "cpuLittleCap",
     "fpsgo",
     "bypass",
     "launchBoost",
@@ -138,6 +140,8 @@ fn override_key(choice: &str) -> Option<&'static str> {
         "app_refresh" => Some("refresh"),
         "app_renderer" => Some("renderer"),
         "app_gpuCap" => Some("gpuCap"),
+        "app_cpuBigCap" => Some("cpuBigCap"),
+        "app_cpuLittleCap" => Some("cpuLittleCap"),
         "app_fpsgo" => Some("fpsgo"),
         "app_bypass" => Some("bypass"),
         "app_launchBoost" => Some("launchBoost"),
@@ -228,6 +232,8 @@ pub fn override_hint_text(
                 parity.gpu_power_cap.clone()
             }
         }
+        "cpuBigCap" => host::cpu_cap_label(&host::cpu_cap_from_config(&parity.cpu_big_cap)),
+        "cpuLittleCap" => host::cpu_cap_label(&host::cpu_cap_from_config(&parity.cpu_little_cap)),
         "fpsgo" => toggle("fpsgoEnabled", true).to_string(),
         "bypass" => toggle("bypassEnabled", true).to_string(),
         "launchBoost" => toggle("gameLaunchBoost", true).to_string(),
@@ -305,6 +311,72 @@ impl App {
             "scheduler" => self.advanced.scheduler.clone(),
             "gpuDriver" => self.advanced.gpu_driver.clone(),
             "sort" => self.sort_mode.clone(),
+            "dnsMode" => {
+                if !self.host.connected || !self.extras.dns_available {
+                    String::new()
+                } else {
+                    match crate::extras::dns_value_label(
+                        &self.extras.dns_mode,
+                        &self.extras.dns_specifier,
+                        true,
+                    )
+                    .as_str()
+                    {
+                        label @ ("Off" | "Automatic" | "AdGuard" | "Cloudflare") => {
+                            label.to_string()
+                        }
+                        _ => "Custom".to_string(),
+                    }
+                }
+            }
+            "chargeLimit" => {
+                if !self.host.connected || !self.extras.charge_supported {
+                    String::new()
+                } else {
+                    match self.extras.charge_current {
+                        value if value >= 100 => "Off".to_string(),
+                        80 => "80%".to_string(),
+                        85 => "85%".to_string(),
+                        90 => "90%".to_string(),
+                        value => format!("{value}%"),
+                    }
+                }
+            }
+            "tcpCongestion" => {
+                if self.extras.tcp_current.is_empty() {
+                    String::new()
+                } else if self.extras.tcp_current == self.extras.tcp_default {
+                    "Default".to_string()
+                } else {
+                    self.extras.tcp_current.clone()
+                }
+            }
+            "cpuIdleGovernor" => {
+                if self.extras.cpu_idle_current.is_empty() {
+                    String::new()
+                } else if self.extras.cpu_idle_current == self.extras.cpu_idle_default {
+                    "Default".to_string()
+                } else {
+                    self.extras.cpu_idle_current.clone()
+                }
+            }
+            "automation_charging" => self
+                .pending_automation
+                .as_ref()
+                .map(|draft| draft.value.clone())
+                .filter(|value| value == "unplugged")
+                .unwrap_or_else(|| "plugged".to_string()),
+            "automation_profile" => self
+                .pending_automation
+                .as_ref()
+                .map(|draft| draft.profile.to_string())
+                .unwrap_or_else(|| "2".to_string()),
+            key if key.starts_with("profileRefresh_") => key
+                .strip_prefix("profileRefresh_")
+                .and_then(|raw| raw.parse::<u8>().ok())
+                .filter(|profile| (1..=3).contains(profile))
+                .map(|profile| self.profile_refresh_label(profile))
+                .unwrap_or_default(),
             _ => String::new(),
         }
     }
@@ -511,6 +583,80 @@ impl App {
                 ChoiceSpec {
                     title: "Per-game GPU Cap".into(),
                     subtitle: "Limit the GPU clock for this app only.".into(),
+                    foot,
+                    options,
+                }
+            }
+            "app_cpuBigCap" | "app_cpuLittleCap" => {
+                let is_big = key == "app_cpuBigCap";
+                let cluster = if is_big {
+                    self.host.big_cpu_cluster()
+                } else {
+                    self.host.little_cpu_cluster()
+                };
+                let mut options = vec![ChoiceOption::new(
+                    "Default",
+                    "Default",
+                    if is_big {
+                        "Follow the global big-core cap"
+                    } else {
+                        "Follow the global little-core cap"
+                    },
+                )];
+                let foot;
+                match cluster {
+                    None => {
+                        foot = "CPU cluster frequencies could not be read from this kernel (Status unknown). Default and Disabled are still saved for this app; no clock is invented.".to_string();
+                    }
+                    Some(cluster) if cluster.freqs_khz.is_empty() => {
+                        foot = format!(
+                            "The kernel did not expose scaling_available_frequencies for {} (Status unknown). Default and Disabled are still saved for this app.",
+                            if cluster.policy.is_empty() {
+                                "this cluster"
+                            } else {
+                                cluster.policy.as_str()
+                            }
+                        );
+                    }
+                    Some(cluster) => {
+                        let mut freqs = cluster.freqs_khz.clone();
+                        freqs.sort_unstable();
+                        freqs.dedup();
+                        freqs.reverse();
+                        for khz in &freqs {
+                            let title = host::cpu_khz_label(*khz);
+                            let sub = if *khz == cluster.max_khz {
+                                "Kernel maximum · effectively no extra ceiling"
+                            } else {
+                                "Applied only while this app is active"
+                            };
+                            options.push(ChoiceOption::new(&khz.to_string(), &title, sub));
+                        }
+                        foot = "Options are the real scaling_available_frequencies reported by this kernel cluster. Default follows the global CPU cap; Disabled removes the ceiling while this app is active.".to_string();
+                    }
+                }
+                options.push(ChoiceOption::new(
+                    "Disabled",
+                    "Disabled",
+                    if is_big {
+                        "No big-core ceiling for this app"
+                    } else {
+                        "No little-core ceiling for this app"
+                    },
+                ));
+                ChoiceSpec {
+                    title: if is_big {
+                        "Per-game big-core cap".into()
+                    } else {
+                        "Per-game little-core cap".into()
+                    },
+                    subtitle: if is_big {
+                        "Maximum clock for the highest-frequency CPU cluster while this app is active."
+                            .into()
+                    } else {
+                        "Maximum clock for the efficiency CPU cluster while this app is active."
+                            .into()
+                    },
                     foot,
                     options,
                 }
@@ -855,6 +1001,165 @@ impl App {
                     ("category", "Category", "Games, media, then tools"),
                 ]),
             },
+            "dnsMode" => ChoiceSpec {
+                title: "Private DNS".into(),
+                subtitle: "Android's global Private DNS mode and TLS hostname.".into(),
+                foot: "Writes private_dns_mode and private_dns_specifier, then reads them back. Custom asks for a valid hostname before writing.".into(),
+                options: opts(&[
+                    ("Off", "Off", "Use the network-provided DNS only"),
+                    ("Automatic", "Automatic", "Opportunistic DNS-over-TLS · opportunistic"),
+                    ("AdGuard", "AdGuard", "dns.adguard-dns.com"),
+                    ("Cloudflare", "Cloudflare", "one.one.one.one"),
+                    ("Custom", "Custom…", "Enter your own DNS-over-TLS hostname"),
+                ]),
+            },
+            "chargeLimit" => {
+                let foot = if !self.extras.charge_supported {
+                    "No writable charge limit node was found on this device, so nothing is written. Off, 80%, 85% and 90% are only offered once the kernel exposes a real node.".to_string()
+                } else if self.extras.charge_path.is_empty() {
+                    "Writes the probed charge limit node and reads it back. Off releases the limit (100%).".to_string()
+                } else {
+                    format!(
+                        "Writes {} and reads it back. Off releases the limit (100%).",
+                        self.extras.charge_path
+                    )
+                };
+                ChoiceSpec {
+                    title: "Charge limit".into(),
+                    subtitle: "Stop charging at a fixed level to put less stress on the cell.".into(),
+                    foot,
+                    options: opts(&[
+                        ("Off", "Off (100%)", "Release the charge limit"),
+                        ("80%", "80%", "Longest cell life"),
+                        ("85%", "85%", "Recommended balance"),
+                        ("90%", "90%", "A little more headroom"),
+                    ]),
+                }
+            }
+            "tcpCongestion" => {
+                let default = if self.extras.tcp_default.is_empty() {
+                    "device default".to_string()
+                } else {
+                    self.extras.tcp_default.clone()
+                };
+                let mut options = vec![ChoiceOption::new(
+                    "Default",
+                    "Default",
+                    &format!("Restore the device default ({default})"),
+                )];
+                for value in &self.extras.tcp_available {
+                    if value.is_empty() {
+                        continue;
+                    }
+                    options.push(ChoiceOption::new(
+                        value,
+                        value,
+                        if value == "bbr" {
+                            "Bottleneck bandwidth and RTT · experimental"
+                        } else {
+                            "Listed by this kernel · experimental"
+                        },
+                    ));
+                }
+                ChoiceSpec {
+                    title: "TCP congestion control".into(),
+                    subtitle: "Experimental · kernel congestion control algorithm.".into(),
+                    foot: "Writes /proc/sys/net/ipv4/tcp_congestion_control and reads it back. Default restores the value saved before the first change; if the kernel rejects a value, the previous value stays.".into(),
+                    options,
+                }
+            }
+            "cpuIdleGovernor" => {
+                let default = if self.extras.cpu_idle_default.is_empty() {
+                    "device default".to_string()
+                } else {
+                    self.extras.cpu_idle_default.clone()
+                };
+                let mut options = vec![ChoiceOption::new(
+                    "Default",
+                    "Default",
+                    &format!("Restore the device default ({default})"),
+                )];
+                for value in &self.extras.cpu_idle_available {
+                    if value.is_empty() {
+                        continue;
+                    }
+                    options.push(ChoiceOption::new(
+                        value,
+                        value,
+                        if value == "teo" {
+                            "Timer events oriented · experimental"
+                        } else if value == "menu" {
+                            "Menu governor · experimental"
+                        } else {
+                            "Listed by this kernel · experimental"
+                        },
+                    ));
+                }
+                ChoiceSpec {
+                    title: "CPU idle governor".into(),
+                    subtitle: "Experimental · cpuidle governor for idle states.".into(),
+                    foot: "Writes /sys/devices/system/cpu/cpuidle/current_governor and reads it back. Default restores the value saved before the first change; if the kernel rejects a value, the previous value stays.".into(),
+                    options,
+                }
+            }
+            "automation_charging" => ChoiceSpec {
+                title: "Charger state".into(),
+                subtitle: "Pick when the rule should switch profiles.".into(),
+                foot: "Evaluated while Stellarium is open. Plug state comes from /sys/class/power_supply online nodes; rules do nothing when it is unknown.".into(),
+                options: opts(&[
+                    ("plugged", "Charger connected", "When a charger is plugged in"),
+                    ("unplugged", "Charger disconnected", "When the charger is unplugged"),
+                ]),
+            },
+            "automation_profile" => ChoiceSpec {
+                title: "Switch to profile".into(),
+                subtitle: "The profile this automation rule applies.".into(),
+                foot: "Uses the same profile switch as the profile sheet, including the saved per-profile refresh rate.".into(),
+                options: opts(&[
+                    ("1", "Performance", "1 · Peak clocks, maximum frames"),
+                    ("2", "Balanced", "2 · Adaptive, recommended daily"),
+                    ("3", "Eco", "3 · Battery first, lower ceilings"),
+                ]),
+            },
+            key if key.starts_with("profileRefresh_") => {
+                let profile = key
+                    .strip_prefix("profileRefresh_")
+                    .and_then(|raw| raw.parse::<u8>().ok())
+                    .filter(|profile| (1..=3).contains(profile))
+                    .unwrap_or(0);
+                if profile == 0 {
+                    return None;
+                }
+                let mut options = vec![ChoiceOption::new(
+                    "Auto",
+                    "Auto",
+                    "Follow the system refresh rate",
+                )];
+                for hz in &self.host.refresh_rates {
+                    let title = format!("{hz} Hz");
+                    options.push(ChoiceOption::new(
+                        &title,
+                        &title,
+                        "Applied when this profile is active",
+                    ));
+                }
+                let foot = if !self.host.connected {
+                    "Connect to the Android host to apply saved refresh rates.".to_string()
+                } else if self.host.refresh_rates.is_empty() {
+                    "The display did not report supported refresh rates (Status unknown), so only Auto is offered.".to_string()
+                } else {
+                    format!(
+                        "Selectable rates come from the display modes reported by this device. Saved per profile and applied when switching profiles, including the profile Quick Settings tile."
+                    )
+                };
+                let name = crate::extras::rule_profile_label(profile);
+                ChoiceSpec {
+                    title: format!("{name} refresh rate"),
+                    subtitle: format!("Panel refresh rate applied while {name} is active."),
+                    foot,
+                    options,
+                }
+            }
             _ => return None,
         };
         Some(spec)
@@ -916,7 +1221,19 @@ impl App {
     }
 
     /// Counts active overrides on the app currently open in App settings
-    /// against the fifteen known override rows.
+    /// against the seventeen known override rows.
+    /// Human-readable text for an App settings override row. Per-app CPU
+    /// caps are stored as kHz strings but shown in MHz like their sheet options.
+    pub fn app_override_label(&self, key: &str) -> String {
+        let value = self.app_override(key);
+        match key {
+            "cpuBigCap" | "cpuLittleCap" if value != "Default" && value != "Disabled" => {
+                host::cpu_cap_label(&value)
+            }
+            _ => value,
+        }
+    }
+
     pub fn current_app_overrides(&self) -> (usize, usize) {
         let total = OVERRIDE_KEYS.len();
         let overridden = self
@@ -1114,6 +1431,42 @@ impl App {
         let Some(option) = spec.options.iter().find(|option| option.value == value) else {
             return;
         };
+        if key == "automation_charging" {
+            // The choice reopens the profile sheet, so do not close it after.
+            self.close_sheet();
+            self.automation_set_charging(value);
+            return;
+        }
+        if key == "automation_profile" {
+            let profile = value.parse::<u8>().unwrap_or(0);
+            self.close_sheet();
+            self.automation_finish(profile);
+            return;
+        }
+        if matches!(
+            key.as_str(),
+            "dnsMode" | "chargeLimit" | "tcpCongestion" | "cpuIdleGovernor"
+        ) || key.starts_with("profileRefresh_")
+        {
+            // These rows report their own outcome and may open a follow-up
+            // modal (Custom DNS hostname), so close the sheet first.
+            self.close_sheet();
+            match key.as_str() {
+                "dnsMode" => self.apply_dns_choice(value),
+                "chargeLimit" => self.apply_charge_choice(value),
+                "tcpCongestion" => self.apply_tcp_congestion_choice(value),
+                "cpuIdleGovernor" => self.apply_cpu_idle_choice(value),
+                _ => {
+                    if let Some(profile) = key
+                        .strip_prefix("profileRefresh_")
+                        .and_then(|raw| raw.parse::<u8>().ok())
+                    {
+                        self.set_profile_refresh_value(profile, value);
+                    }
+                }
+            }
+            return;
+        }
         self.apply_choice_value(&key, value);
         self.close_sheet();
         if matches!(
@@ -1133,7 +1486,8 @@ impl App {
             if let Some(target) =
                 dom::qs(&format!("[data-override-value='{override_key}']"))
             {
-                dom::set_text_el(&target, value);
+                let label = self.app_override_label(override_key);
+                dom::set_text_el(&target, &label);
             }
             if self.host.connected {
                 if let Some(app) = self.current_app() {
@@ -1384,7 +1738,7 @@ mod tests {
 
     #[test]
     fn override_keys_cover_every_choice_row_once() {
-        assert_eq!(OVERRIDE_KEYS.len(), 15);
+        assert_eq!(OVERRIDE_KEYS.len(), 17);
         let mut seen = std::collections::HashSet::new();
         for key in OVERRIDE_KEYS {
             assert!(seen.insert(key), "duplicate override key {key}");
@@ -1421,6 +1775,8 @@ mod tests {
         for (key, expected) in [
             ("renderer", "Global: System default"),
             ("gpuCap", "Global: Disabled"),
+            ("cpuBigCap", "Global: Disabled"),
+            ("cpuLittleCap", "Global: Disabled"),
             ("fpsgo", "Global: On"),
             ("bypass", "Global: On"),
             ("launchBoost", "Global: On"),
@@ -1466,14 +1822,24 @@ mod tests {
         );
         assert_eq!(override_hint_text(&parity, &host, &tweaks, "dnd"), "Global: On");
         assert_eq!(override_hint_text(&parity, &host, &tweaks, "missing"), "");
+        parity.cpu_big_cap = "1800000".into();
+        parity.cpu_little_cap = "Disabled".into();
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "cpuBigCap"),
+            "Global: 1800 MHz"
+        );
+        assert_eq!(
+            override_hint_text(&parity, &host, &tweaks, "cpuLittleCap"),
+            "Global: Disabled"
+        );
     }
 
     #[test]
     fn override_summary_and_profile_count_ignore_default_values() {
-        assert_eq!(override_summary_label(0, 15), "0 overrides · 15 inherit");
-        assert_eq!(override_summary_label(1, 15), "1 override · 14 inherit");
-        assert_eq!(override_summary_label(3, 15), "3 overrides · 12 inherit");
-        assert_eq!(override_summary_label(20, 15), "20 overrides · 0 inherit");
+        assert_eq!(override_summary_label(0, 17), "0 overrides · 17 inherit");
+        assert_eq!(override_summary_label(1, 17), "1 override · 16 inherit");
+        assert_eq!(override_summary_label(3, 17), "3 overrides · 14 inherit");
+        assert_eq!(override_summary_label(20, 17), "20 overrides · 0 inherit");
 
         let mut apps = data::seed_apps();
         let app = &mut apps[0];

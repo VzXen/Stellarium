@@ -4,6 +4,7 @@ mod choices;
 mod data;
 mod dom;
 mod eggs;
+mod extras;
 mod home_cache;
 mod host;
 mod modals;
@@ -76,6 +77,8 @@ impl App {
         // snapshot before the first render so the screen opens with real
         // values instead of flashing defaults while the bridge warms up.
         self.load_local_prefs();
+        self.automation_rules =
+            crate::extras::sanitize_loaded_rules(host::load_automation_rules());
         self.search_history = crate::search::load_search_history();
         self.load_home_cache();
         self.render_everything();
@@ -125,6 +128,12 @@ impl App {
             });
         });
         host_poll.forget();
+        // Automation rules are app-side only: they tick every 30 seconds while
+        // Stellarium is open and do nothing once it is closed.
+        let automation = Interval::new(30_000, || {
+            with_app_mut(|app| app.run_automation_tick());
+        });
+        automation.forget();
         self.schedule_banner_whisper(8_000);
     }
 
@@ -373,9 +382,28 @@ impl App {
                 } else {
                     self.toast("Launching game…", "gamepad");
                 }
+                // A matching game automation rule applies its profile last so
+                // the user's own launch preset wins over the auto mode toast.
+                self.automation_on_game_launch(&pkg);
             } else {
                 self.toast("This app is not installed", "alert");
             }
+            return;
+        }
+        if let Some(anim) = dom::closest(&target, "[data-extras-anim]") {
+            if dom::has_class(&anim, "is-locked") {
+                return;
+            }
+            let mode = dom::get_attr_el(&anim, "data-extras-anim").unwrap_or_default();
+            self.extras_set_anim(&mode);
+            return;
+        }
+        if let Some(sw) = dom::closest(&target, "[data-extras-switch]") {
+            if dom::has_class(&sw, "is-locked") {
+                return;
+            }
+            let which = dom::get_attr_el(&sw, "data-extras-switch").unwrap_or_default();
+            self.toggle_extras_wifi(&which);
             return;
         }
         if dom::closest(&target, "[data-back]").is_some() {
@@ -690,6 +718,7 @@ impl App {
             "log-export" => self.export_log(),
             "logging-refresh" => self.refresh_logging_status(),
             "experimental" => self.go("experimental"),
+            "extras" => self.go("extras"),
             "search" => self.open_search(),
             "enter-game-space" => self.enter_game_space(),
             "exit-game-space" => self.exit_game_space(),
@@ -706,13 +735,38 @@ impl App {
                 self.render_gs_view();
             }
             "gs-settings-general" | "gs-settings-tweaks" | "gs-settings-appearance"
-            | "gs-settings-about" => {
+            | "gs-settings-about" | "gs-settings-recorder" | "gs-settings-automation" => {
                 self.gs_settings_section = action
                     .strip_prefix("gs-settings-")
                     .unwrap_or("general")
                     .to_string();
                 self.gs_view = "settings".into();
                 self.render_gs_view();
+                if self.gs_settings_section == "recorder" {
+                    self.refresh_recorder();
+                } else if self.gs_settings_section == "automation" {
+                    self.render_automation();
+                }
+            }
+            "recorder-start" => self.recorder_send("start"),
+            "recorder-stop" => self.recorder_send("stop"),
+            "recorder-refresh" => self.refresh_recorder(),
+            "recorder-export" => {
+                let csv = dom::get_attr_el(&action_el, "data-csv").unwrap_or_default();
+                self.export_recorder(&csv);
+            }
+            "automation-add" => {
+                let trigger = dom::get_attr_el(&action_el, "data-trigger").unwrap_or_default();
+                self.automation_begin(&trigger);
+            }
+            "automation-run" => self.run_automation_tick(),
+            "automation-toggle" => {
+                let id = dom::get_attr_el(&action_el, "data-rule-id").unwrap_or_default();
+                self.automation_toggle(&id);
+            }
+            "automation-delete" => {
+                let id = dom::get_attr_el(&action_el, "data-rule-id").unwrap_or_default();
+                self.automation_delete(&id);
             }
             "gs-open-apps" => {
                 self.filter = "all".into();
@@ -1305,6 +1359,9 @@ impl App {
             self.render_game_space();
             self.render_gs_view();
         }
+        if screen_id == "extras" {
+            self.refresh_extras_from_host();
+        }
         if screen_id == "appearance" || screen_id == "gamespace" {
             self.update_clock();
         }
@@ -1325,7 +1382,7 @@ impl App {
         let current = self.active_screen.clone();
         let parent: String = match current.as_str() {
             "app" => "apps".into(),
-            "advanced" | "appearance" | "experimental" | "history" => "more".into(),
+            "advanced" | "appearance" | "experimental" | "extras" | "history" => "more".into(),
             "about" => self.about_return.take().unwrap_or_else(|| "more".into()),
             "banner" => "appearance".into(),
             "archive" => "about".into(),

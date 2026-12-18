@@ -302,6 +302,12 @@ fn bool1(name: &str, a: &JsValue) -> bool {
         .unwrap_or(false)
 }
 
+fn bool2(name: &str, a: &JsValue, b: &JsValue) -> bool {
+    call2(name, a, b)
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
 fn string0(name: &str) -> Option<String> {
     call0(name)?.as_string().filter(|value| !value.is_empty())
 }
@@ -378,6 +384,77 @@ pub fn clear_logs() -> bool {
     bool0("clearLogs")
 }
 
+/// Live Android system-tweak readings (animation scale, Private DNS, charge
+/// limit node, TCP congestion, cpuidle governor, Wi-Fi power save / scan
+/// throttling). `None` when the bridge is missing or the read failed.
+pub fn extras_state() -> Option<Value> {
+    let raw = call0("extrasState")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Sets window, transition and animator scale together (0.0, 0.5 or 1.0).
+pub fn apply_animation_scale(scale: f64) -> bool {
+    bool1("applyAnimationScale", &JsValue::from_f64(scale))
+}
+
+/// Sets Android Private DNS (`off`, `opportunistic` or `hostname` + hostname).
+pub fn apply_private_dns(mode: &str, hostname: &str) -> bool {
+    bool2(
+        "applyPrivateDns",
+        &JsValue::from_str(mode),
+        &JsValue::from_str(hostname),
+    )
+}
+
+/// Writes the probed charge-limit node (100 turns the limit off).
+pub fn apply_charge_limit(percent: u8) -> bool {
+    bool1("applyChargeLimit", &JsValue::from_f64(percent as f64))
+}
+
+/// Writes `/proc/sys/net/ipv4/tcp_congestion_control`; `"off"` restores the
+/// saved device default.
+pub fn apply_tcp_congestion(value: &str) -> bool {
+    bool1("applyTcpCongestion", &JsValue::from_str(value))
+}
+
+/// Writes the cpuidle `current_governor`; `"off"` restores the saved default.
+pub fn apply_cpu_idle_governor(value: &str) -> bool {
+    bool1("applyCpuIdleGovernor", &JsValue::from_str(value))
+}
+
+/// Toggles Wi-Fi power save through `iw` when the driver exposes it.
+pub fn apply_wifi_power_save(enabled: bool) -> bool {
+    bool1("applyWifiPowerSave", &JsValue::from_bool(enabled))
+}
+
+/// Toggles Android's `wifi_scan_throttle_enabled` global setting.
+pub fn apply_wifi_scan_throttle(enabled: bool) -> bool {
+    bool1("applyWifiScanThrottle", &JsValue::from_bool(enabled))
+}
+
+/// Applies the panel refresh rate saved for a profile (1/2/3).
+pub fn apply_profile_refresh(profile: u8) -> bool {
+    bool1("applyProfileRefresh", &JsValue::from_f64(profile as f64))
+}
+
+/// Recorder status and saved session summaries from the AZenith daemon.
+pub fn recorder_state() -> Option<Value> {
+    let raw = call0("recorderState")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Sends `start` or `stop` to the daemon's `record_cmd` file.
+pub fn record_command(cmd: &str) -> bool {
+    bool1("recordCommand", &JsValue::from_str(cmd))
+}
+
+/// Copies a recorder CSV into Download and returns its path, or `None`.
+pub fn export_recording(csv_name: &str) -> Option<String> {
+    call1("exportRecording", &JsValue::from_str(csv_name))?
+        .as_string()
+        .filter(|path| !path.is_empty())
+}
+
 pub fn launch_app(pkg: &str) -> bool {
     bool1("launchApp", &JsValue::from_str(pkg))
 }
@@ -448,6 +525,36 @@ pub fn set_pref(key: &str, value: &str) -> bool {
     )
     .and_then(|value| value.as_bool())
     .unwrap_or(false)
+}
+
+/// localStorage key for the app-side automation rules. These rules are
+/// evaluated by the WebView while Stellarium is open; the daemon scheduler is
+/// not modified.
+pub const AUTOMATION_RULES_KEY: &str = "stellarium.automationRules";
+
+pub fn save_automation_rules(rules: &[crate::state::AutomationRule]) -> bool {
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return false;
+    };
+    match serde_json::to_string(rules) {
+        Ok(raw) => storage.set_item(AUTOMATION_RULES_KEY, &raw).map(|_| true).unwrap_or(false),
+        Err(_) => false,
+    }
+}
+
+pub fn load_automation_rules() -> Vec<crate::state::AutomationRule> {
+    let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    else {
+        return Vec::new();
+    };
+    let Some(raw) = storage.get_item(AUTOMATION_RULES_KEY).ok().flatten() else {
+        return Vec::new();
+    };
+    let mut rules: Vec<crate::state::AutomationRule> =
+        serde_json::from_str(&raw).unwrap_or_default();
+    rules.truncate(32);
+    rules
 }
 
 /// localStorage key holding the compact copy of the user's banner photo.
@@ -868,6 +975,10 @@ pub fn app_override_to_config(key: &str, value: &str) -> Option<(&'static str, S
         "sustainedGaming" => ("sustained_gaming", bool_value(value)),
         "dynamicGpuCap" => ("dynamic_gpu_cap", bool_value(value)),
         "disableAniso" => ("ged_aniso", bool_value(value)),
+        // Per-app caps keep the explicit "Disabled" value so it can override a
+        // global ceiling; "Default" is normalized to "default" below.
+        "cpuBigCap" => ("cpu_big_cap", cpu_cap_from_config(value)),
+        "cpuLittleCap" => ("cpu_little_cap", cpu_cap_from_config(value)),
         _ => return None,
     };
     Some((
@@ -900,6 +1011,8 @@ pub fn app_config_to_override(config_key: &str, value: &str) -> Option<(&'static
         "sustained_gaming" => ("sustainedGaming", bool_label(value)),
         "dynamic_gpu_cap" => ("dynamicGpuCap", bool_label(value)),
         "ged_aniso" => ("disableAniso", bool_label(value)),
+        "cpu_big_cap" => ("cpuBigCap", cpu_cap_from_config(value)),
+        "cpu_little_cap" => ("cpuLittleCap", cpu_cap_from_config(value)),
         _ => return None,
     })
 }

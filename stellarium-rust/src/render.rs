@@ -22,6 +22,9 @@ impl App {
         self.render_prefs_presets();
         self.render_prefs_ui();
         self.render_game_space();
+        self.render_extras();
+        self.render_recorder();
+        self.render_automation();
         self.apply_appearance();
     }
 
@@ -709,7 +712,7 @@ impl App {
         dom::set_text("#colorSchemeValue", &self.parity.color.preset);
         for target in dom::qsa("[data-override-value]") {
             let key = dom::get_attr_el(&target, "data-override-value").unwrap_or_default();
-            dom::set_text_el(&target, &self.app_override(&key));
+            dom::set_text_el(&target, &self.app_override_label(&key));
         }
         self.render_override_state();
         self.sync_app_boost_lock();

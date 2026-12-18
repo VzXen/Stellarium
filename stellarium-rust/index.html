@@ -639,7 +639,7 @@
                   <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
                   <div class="row-main">
                     <div class="row-title">App overrides</div>
-                    <p class="row-sub" id="overrideCounts" aria-live="polite">0 overrides · 15 inherit</p>
+                    <p class="row-sub" id="overrideCounts" aria-live="polite">0 overrides · 17 inherit</p>
                   </div>
                 </div>
                 <button class="reset-btn" id="resetOverridesBtn" data-action="reset-overrides" disabled aria-label="Reset overrides" title="Reset overrides"><svg class="i"><use href="#i-rotate"/></svg><span>Reset overrides</span></button>
@@ -865,6 +865,26 @@
                       <span class="row-hint" data-global-hint="fpsgo"></span>
                     </span>
                     <span class="row-value" data-override-value="fpsgo">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_cpuBigCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Per-game big-core cap</span>
+                      <span class="row-sub">Limit the big CPU cluster clock for this app only</span>
+                      <span class="row-hint" data-global-hint="cpuBigCap"></span>
+                    </span>
+                    <span class="row-value" data-override-value="cpuBigCap">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="app_cpuLittleCap">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Per-game little-core cap</span>
+                      <span class="row-sub">Limit the little CPU cluster clock for this app only</span>
+                      <span class="row-hint" data-global-hint="cpuLittleCap"></span>
+                    </span>
+                    <span class="row-value" data-override-value="cpuLittleCap">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
                   <button class="row" data-action="preset">
@@ -1284,6 +1304,14 @@
                   <span class="row-main">
                     <span class="row-title">Restart Service</span>
                     <span class="row-sub">Reinitialize the daemon</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-action="extras">
+                  <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">System tweaks</span>
+                    <span class="row-sub">Animations, Private DNS, charge limit, per-profile refresh and experimental kernel controls</span>
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
@@ -2800,6 +2828,8 @@
                     </div>
                     <button class="gs-set-tab is-active" data-action="gs-settings-general"><svg class="i"><use href="#i-sliders"/></svg>General</button>
                     <button class="gs-set-tab" data-action="gs-settings-tweaks"><svg class="i"><use href="#i-zap"/></svg>Tweaks</button>
+                    <button class="gs-set-tab" data-action="gs-settings-recorder"><svg class="i"><use href="#i-play"/></svg>Recorder</button>
+                    <button class="gs-set-tab" data-action="gs-settings-automation"><svg class="i"><use href="#i-sparkles"/></svg>Automation</button>
                     <button class="gs-set-tab" data-action="gs-settings-appearance"><svg class="i"><use href="#i-palette"/></svg>Appearance</button>
                     <button class="gs-set-tab" data-action="gs-settings-about"><svg class="i"><use href="#i-info"/></svg>About</button>
                     <div class="gs-set-rail-foot">
@@ -2885,6 +2915,67 @@
                           <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
                         </button>
                       </div>
+                    </div>
+
+                    <div class="gs-set-pane" data-gs-pane="recorder">
+                      <header><h2>FPS recorder</h2><p>Control the AZenith daemon frame-time recorder and export its saved summaries.</p></header>
+                      <div class="gs-set-grid">
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-play"/></svg></span>
+                          <span class="gs-set-main"><strong>Recorder state</strong><small id="recorderStatus">Checking the daemon…</small></span>
+                          <span class="chip chip-dim" id="recorderStatusChip">Checking</span>
+                        </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                          <span class="gs-set-main"><strong>Active recording</strong><small>CSV written by the daemon while a game session is active</small></span>
+                          <span class="gs-set-value" id="recorderActiveFile">None</span>
+                        </div>
+                      </div>
+                      <div class="gs-recorder-actions" role="group" aria-label="Recorder controls">
+                        <button class="reset-btn" data-action="recorder-start" aria-label="Start recording" title="Start recording"><svg class="i"><use href="#i-play"/></svg><span>Start</span></button>
+                        <button class="reset-btn" data-action="recorder-stop" aria-label="Stop recording" title="Stop recording"><svg class="i"><use href="#i-x"/></svg><span>Stop</span></button>
+                        <button class="reset-btn" data-action="recorder-refresh" aria-label="Refresh recorder state" title="Refresh recorder state"><svg class="i"><use href="#i-refresh"/></svg><span>Refresh</span></button>
+                      </div>
+                      <div class="gs-set-grid gs-recorder-list" id="recorderList"></div>
+                      <p class="gs-pane-note">Summaries are read from the daemon's framerate data folder. Missing statistics stay as dashes; session start requires an active game and the AZenith daemon.</p>
+                    </div>
+
+                    <div class="gs-set-pane" data-gs-pane="automation">
+                      <header><h2>Automation</h2><p>Switch profiles on a schedule, battery level, charger change or Game Space launch.</p></header>
+                      <div class="gs-set-grid">
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                          <span class="gs-set-main"><strong>Rule host</strong><small id="automationHostNote">Rules run only while Stellarium is open.</small></span>
+                          <span class="chip chip-dim" id="automationHostChip">Host offline</span>
+                        </div>
+                      </div>
+                      <div class="gs-set-grid gs-auto-add-grid" role="group" aria-label="Add automation rule">
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="time">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                          <span class="gs-set-main"><strong>Time of day</strong><small>At a 24-hour time</small></span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="battery">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                          <span class="gs-set-main"><strong>Battery level</strong><small>At or below a percentage</small></span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="charging">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                          <span class="gs-set-main"><strong>Charger</strong><small>When plugged or unplugged</small></span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="game">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                          <span class="gs-set-main"><strong>Game launch</strong><small>When launching from Game Space</small></span>
+                        </button>
+                      </div>
+                      <div class="gs-set-grid gs-recorder-list" id="automationRules"></div>
+                      <div class="gs-set-grid gs-recorder-list">
+                        <button class="gs-set-row" data-action="automation-run">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-play"/></svg></span>
+                          <span class="gs-set-main"><strong>Run rules now</strong><small>Evaluate time, battery and charger rules immediately</small></span>
+                          <span class="gs-set-value">Run</span>
+                        </button>
+                      </div>
+                      <p class="gs-pane-note">Rules are stored on this device only. They are checked every 30 seconds while Stellarium is open, write nothing to the daemon scheduler, and stop working when the app is closed.</p>
                     </div>
 
                     <div class="gs-set-pane" data-gs-pane="appearance">
@@ -3024,6 +3115,138 @@
               </div>
 
               <p class="unsupported-note">Game Space features require the Stellarium foreground service and may not appear on every launcher.</p>
+            </div>
+          </section>
+
+          <!-- ============================== EXTRAS ============================== -->
+          <section class="screen is-detail" id="screen-extras" data-screen="extras" aria-label="System tweaks">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Settings"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles">
+                <h1>System tweaks</h1>
+              </div>
+              <div class="detail-actions">
+                <span class="chip chip-dim" id="extrasStatusChip">Checking</span>
+              </div>
+            </div>
+
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>These tweaks write Android and kernel settings directly through root and read them back. Anything this device does not expose stays locked and reports <b>Status unknown</b>.</span>
+              </div>
+
+              <section class="control-section">
+                <div class="control-head"><h2>System</h2><span>Live read-back</span></div>
+                <div class="setting-block">
+                  <div class="setting-head"><span>Animation scale</span><span id="extrasAnimState">Unavailable</span></div>
+                  <div class="segmented" role="group" aria-label="Animation scale">
+                    <button class="seg-btn" type="button" data-extras-anim="normal" aria-pressed="false">Normal 1×</button>
+                    <button class="seg-btn" type="button" data-extras-anim="fast" aria-pressed="false">Fast 0.5×</button>
+                    <button class="seg-btn" type="button" data-extras-anim="off" aria-pressed="false">Off 0×</button>
+                  </div>
+                  <p class="control-note" id="extrasAnimHint"></p>
+                </div>
+                <div class="group">
+                  <button class="row" id="dnsModeRow" data-choice="dnsMode">
+                    <span class="row-icon"><svg class="i"><use href="#i-globe"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Private DNS</span>
+                      <span class="row-sub" id="dnsModeHint"></span>
+                    </span>
+                    <span class="row-value" id="dnsModeValue">Unavailable</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" id="chargeLimitRow" data-choice="chargeLimit">
+                    <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Charge limit</span>
+                      <span class="row-sub" id="chargeLimitHint"></span>
+                    </span>
+                    <span class="row-value" id="chargeLimitValue">Unavailable</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Per-profile refresh rate</h2><span>App-side</span></div>
+                <div class="group">
+                  <button class="row" data-profile-refresh-row="1" data-choice="profileRefresh_1">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Performance</span>
+                      <span class="row-sub">Panel rate applied while the Performance profile is active</span>
+                    </span>
+                    <span class="row-value" data-profile-refresh-value="1">Auto</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-profile-refresh-row="2" data-choice="profileRefresh_2">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Balanced</span>
+                      <span class="row-sub">Panel rate applied while the Balanced profile is active</span>
+                    </span>
+                    <span class="row-value" data-profile-refresh-value="2">Auto</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-profile-refresh-row="3" data-choice="profileRefresh_3">
+                    <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Eco</span>
+                      <span class="row-sub">Panel rate applied while the Eco profile is active</span>
+                    </span>
+                    <span class="row-value" data-profile-refresh-value="3">Auto</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+                <p class="control-note" id="profileRefreshHint"></p>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Experimental</h2><span>Probe-gated</span></div>
+                <div class="group">
+                  <button class="row" id="tcpCongestionRow" data-choice="tcpCongestion">
+                    <span class="row-icon"><svg class="i"><use href="#i-globe"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">TCP congestion control</span>
+                      <span class="row-sub" id="tcpCongestionHint"></span>
+                    </span>
+                    <span class="row-value" id="tcpCongestionValue">Unavailable</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" id="cpuIdleRow" data-choice="cpuIdleGovernor">
+                    <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">CPU idle governor</span>
+                      <span class="row-sub" id="cpuIdleHint"></span>
+                    </span>
+                    <span class="row-value" id="cpuIdleValue">Unavailable</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <div class="row" id="wifiPowerSaveRow">
+                    <span class="row-icon"><svg class="i"><use href="#i-wifi"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Wi-Fi power save</div>
+                      <p class="row-sub" id="wifiPowerSaveHint"></p>
+                    </div>
+                    <button class="switch" data-extras-switch="wifiPowerSave" role="switch" aria-checked="false" aria-label="Toggle Wi-Fi power save">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" id="wifiScanRow">
+                    <span class="row-icon"><svg class="i"><use href="#i-wifi"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Wi-Fi scan throttling</div>
+                      <p class="row-sub" id="wifiScanHint"></p>
+                    </div>
+                    <button class="switch" data-extras-switch="wifiScanThrottle" role="switch" aria-checked="false" aria-label="Toggle Wi-Fi scan throttling">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                </div>
+                <p class="unsupported-note">Experimental controls only appear usable when the kernel or Android actually exposes the target. Changing them can affect networking or battery life; Default restores the value saved before the first change.</p>
+              </section>
             </div>
           </section>
 

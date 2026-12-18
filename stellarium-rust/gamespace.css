@@ -1110,6 +1110,31 @@ button.gs-set-row:hover { background: rgba(31, 36, 50, 0.82); border-color: rgba
   background: #b1bef6;
   color: #171b33;
 }
+.gs-set-row > .reset-btn { padding: 0 7px; }
+.gs-set-row > .reset-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- FPS recorder & automation ---------- */
+
+.gs-recorder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.gs-recorder-list { margin-top: 8px; }
+.gs-recorder-list:empty { display: none; }
+.gs-pane-note {
+  margin: 12px 0 0;
+  font-size: 8.5px;
+  line-height: 1.45;
+  color: rgba(245, 246, 251, 0.42);
+}
+.gs-auto-add-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 10px;
+  margin-bottom: 8px;
+}
+.gs-auto-add-grid .gs-set-row { width: 100%; min-height: 56px; }
 
 /* ---------- responsive ---------- */
 
@@ -1151,6 +1176,7 @@ button.gs-set-row:hover { background: rgba(31, 36, 50, 0.82); border-color: rgba
   .gs-set-rail-foot { display: none; }
   .gs-set-tab { min-height: 34px; padding: 0 12px; }
   .gs-set-panes { overflow: visible; }
+  .gs-auto-add-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-height: 370px) {

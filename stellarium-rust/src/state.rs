@@ -369,6 +369,8 @@ pub struct HostStatus {
     /// Total on-disk size of AZenith daemon log files, in bytes.
     pub azenith_log_bytes: f64,
     pub azenith_log_exists: bool,
+    /// Refresh rates reported by the display's supported modes (Hz).
+    pub refresh_rates: Vec<u32>,
 }
 
 impl HostStatus {
@@ -463,8 +465,98 @@ impl Default for HostStatus {
             logcat_ring: String::new(),
             azenith_log_bytes: 0.0,
             azenith_log_exists: false,
+            refresh_rates: Vec::new(),
         }
     }
+}
+
+/// Live Android system-tweak readings reported by the bridge (`extras` in the
+/// full snapshot). Every capability flag stays false when the probe could not
+/// read the underlying setting or kernel node, so the UI can stay honest.
+#[derive(Clone, Debug, Default)]
+pub struct Extras {
+    pub available: bool,
+    pub anim_mode: String,
+    pub anim_available: bool,
+    pub dns_mode: String,
+    pub dns_specifier: String,
+    pub dns_available: bool,
+    pub charge_supported: bool,
+    pub charge_path: String,
+    pub charge_current: i32,
+    pub tcp_available: Vec<String>,
+    pub tcp_current: String,
+    pub tcp_default: String,
+    pub cpu_idle_available: Vec<String>,
+    pub cpu_idle_current: String,
+    pub cpu_idle_default: String,
+    pub wifi_power_save_supported: bool,
+    pub wifi_power_save_interface: String,
+    pub wifi_power_save: bool,
+    pub wifi_scan_supported: bool,
+    pub wifi_scan_throttle: bool,
+    /// Battery/charger probe for automation rules (`powerStatus` + `plugged`).
+    pub power_status: String,
+    pub plugged: Option<bool>,
+}
+
+/// One saved daemon recorder session summary.
+#[derive(Clone, Debug, Default)]
+pub struct RecorderRecording {
+    pub name: String,
+    pub pkg: String,
+    pub profile: String,
+    pub start: i64,
+    pub duration: i64,
+    pub fps_avg: f64,
+    pub fps_min: f64,
+    pub low1: Option<f64>,
+    pub low01: Option<f64>,
+    pub jank: Option<i64>,
+    pub incomplete: bool,
+    pub size: i64,
+    pub csv: bool,
+}
+
+/// Recorder status and saved summaries from the AZenith daemon.
+#[derive(Clone, Debug, Default)]
+pub struct Recorder {
+    pub available: bool,
+    pub state: String,
+    pub active_file: String,
+    pub recordings: Vec<RecorderRecording>,
+}
+
+/// App-side automation rule. Stored in WebView localStorage; it only acts
+/// while Stellarium is open and connected to the Android host.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AutomationRule {
+    pub id: String,
+    pub trigger: String,
+    pub value: String,
+    pub profile: u8,
+    pub enabled: bool,
+}
+
+impl Default for AutomationRule {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            trigger: "game".into(),
+            value: "any".into(),
+            profile: 2,
+            enabled: true,
+        }
+    }
+}
+
+/// Rule being composed through the sheet/modal flow.
+#[derive(Clone, Debug, Default)]
+pub struct AutomationDraft {
+    pub trigger: String,
+    pub value: String,
+    pub profile: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -693,6 +785,8 @@ pub enum ModalAction {
     SavePrefsPreset,
     EnableRiskyPref,
     ClearLogs,
+    DnsHostname,
+    AutomationValue,
 }
 
 pub struct EggPress {
@@ -860,6 +954,16 @@ pub struct App {
     pub log_tail_available: bool,
     pub log_tail_loading: bool,
     pub log_tail_error: String,
+    /// System tweak readings (animation scale, DNS, charge limit, experimental).
+    pub extras: Extras,
+    /// AZenith daemon FPS recorder status and summaries.
+    pub recorder: Recorder,
+    /// App-side automation rules and their last evaluation state.
+    pub automation_rules: Vec<AutomationRule>,
+    pub automation_active: HashMap<String, bool>,
+    pub automation_fired: HashMap<String, String>,
+    pub pending_automation: Option<AutomationDraft>,
+    pub automation_seq: u32,
 }
 
 impl App {
@@ -955,6 +1059,13 @@ impl App {
             log_tail_available: false,
             log_tail_loading: false,
             log_tail_error: String::new(),
+            extras: Extras::default(),
+            recorder: Recorder::default(),
+            automation_rules: Vec::new(),
+            automation_active: HashMap::new(),
+            automation_fired: HashMap::new(),
+            pending_automation: None,
+            automation_seq: 0,
         }
     }
 

@@ -397,6 +397,30 @@ impl App {
                     self.toast(&format!("Display name · {name}"), "check");
                 }
             }
+            Some(ModalAction::DnsHostname) => {
+                let value = input.unwrap_or_default();
+                if !self.apply_dns_hostname(&value) {
+                    if let Some(el) = dom::by_id("modalInput") {
+                        if let Some(field) = el.dyn_ref::<HtmlInputElement>() {
+                            let _ = field.focus();
+                            field.select();
+                        }
+                    }
+                    close = false;
+                }
+            }
+            Some(ModalAction::AutomationValue) => {
+                let value = input.unwrap_or_default();
+                if !self.automation_submit_value(&value) {
+                    if let Some(el) = dom::by_id("modalInput") {
+                        if let Some(field) = el.dyn_ref::<HtmlInputElement>() {
+                            let _ = field.focus();
+                            field.select();
+                        }
+                    }
+                    close = false;
+                }
+            }
             None => {}
         }
         if close {
