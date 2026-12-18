@@ -213,6 +213,19 @@ impl App {
                     self.toast("Could not clear the app cache", "alert");
                 }
             }
+            Some(ModalAction::ClearLogs) => {
+                if host::clear_logs() {
+                    self.log_tail_text.clear();
+                    self.log_tail_exists = false;
+                    self.log_tail_available = false;
+                    self.log_tail_error.clear();
+                    self.apply_logging_status(host::logging_status());
+                    self.render_logging_status();
+                    self.toast("AZenith logs cleared", "trash");
+                } else {
+                    self.toast("Could not clear AZenith logs", "alert");
+                }
+            }
             Some(ModalAction::ResetTweaks) => {
                 self.tweaks = Default::default();
                 self.save_tweak_defaults();
@@ -646,6 +659,20 @@ impl App {
         options.tone = "neutral".into();
         options.confirm_label = "Clear cache".into();
         options.action = Some(ModalAction::ClearCache);
+        self.open_modal(options);
+    }
+
+    pub fn confirm_clear_logs(&mut self) {
+        let mut options = ModalOptions::new("Clear AZenith logs?");
+        options.body = "Deletes the AZenith daemon log files under /data/adb/.config/AZenith. Daemon config, profiles and the Android logcat buffer are not touched.".into();
+        options.icon = "i-trash".into();
+        options.tone = "danger".into();
+        options.confirm_label = "Clear logs".into();
+        options.list = vec![
+            "AZenith daemon logs and rotated copies".into(),
+            "Daemon config and profiles are kept".into(),
+        ];
+        options.action = Some(ModalAction::ClearLogs);
         self.open_modal(options);
     }
 

@@ -82,7 +82,7 @@ public final class RootBridge {
             "SetCpuCap", "applysfimage", "applytouchrate", "SetSustainedGaming",
             "SetDynamicGpuCap", "SetGedAniso", "SetKsm", "SetGamingMemory",
             "SetGamingIo", "setthermalcore", "setrender", "applyprefs",
-            "applyfreqbalance", "FSTrimNow", "ClearBg"));
+            "applyfreqbalance", "FSTrimNow", "ClearBg", "ApplyLogTuning"));
 
     /** Keys the upstream manager writes into an AZenith backup file. */
     private static final String[] BACKUP_KEYS = {
@@ -100,7 +100,7 @@ public final class RootBridge {
             "custom_performance_io", "custom_powersave_io",
             "custom_default_mali_gov", "custom_performance_mali_gov",
             "custom_powersave_mali_gov", "sustained_gaming", "dynamic_gpu_cap",
-            "cpu_big_cap", "cpu_little_cap"
+            "cpu_big_cap", "cpu_little_cap", "logcat_buffer", "logcat_verbosity"
     };
 
     private final Context context;
@@ -473,6 +473,208 @@ public final class RootBridge {
             return false;
         }
         return exec(PROFILE_BIN + " " + command + (arg.isEmpty() ? "" : " " + q(arg)), 30).code == 0;
+    }
+
+    /**
+     * Live logging and debug readings for the Logging & Debug preferences
+     * card. Every value is read from the device in one root shell; when the
+     * probe fails {@code available} stays false so the UI says "Status
+     * unknown" instead of guessing.
+     */
+    @JavascriptInterface
+    public String loggingStatus() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("available", false);
+            out.put("logd", "");
+            out.put("traced", "");
+            out.put("statsd", "");
+            out.put("tracingOn", "");
+            out.put("persistLogdSize", "");
+            out.put("persistLogTag", "");
+            out.put("logcatG", "");
+            out.put("azenithLogBytes", 0L);
+            out.put("azenithLogExists", false);
+            if (!root()) {
+                return out.toString();
+            }
+            String script = "echo @logd; getprop init.svc.logd"
+                    + "; echo @traced; getprop init.svc.traced"
+                    + "; echo @statsd; getprop init.svc.statsd"
+                    + "; echo @tracing; cat /sys/kernel/tracing/tracing_on 2>/dev/null"
+                    + " || cat /sys/kernel/debug/tracing/tracing_on 2>/dev/null"
+                    + "; echo @size; getprop persist.logd.size"
+                    + "; echo @tag; getprop persist.log.tag"
+                    + "; echo @logcat; if [ \"$(getprop init.svc.logd)\" = \"running\" ]; then"
+                    + " logcat -g 2>/dev/null | head -n 12; fi"
+                    + "; echo @bytes; for f in /data/adb/.config/AZenith/debug/AZenith*; do"
+                    + " [ -f \"$f\" ] || continue;"
+                    + " case \"${f##*/}\" in *.*) ;; *) continue ;; esac;"
+                    + " s=$(stat -c %s \"$f\" 2>/dev/null || wc -c < \"$f\" 2>/dev/null | tr -d ' ');"
+                    + " case \"$s\" in ''|*[!0-9]*) s=0 ;; esac;"
+                    + " echo \"$s ${f##*/}\"; done"
+                    + "; echo @end";
+            Result result = exec(script, 20);
+            if (result.code != 0) {
+                return out.toString();
+            }
+            String logcatRaw = field(result.out, "@logcat");
+            StringBuilder ring = new StringBuilder();
+            Pattern ringPattern = Pattern.compile(
+                    "^([a-z0-9_-]+):\\s*ring buffer is\\s*([0-9.]+\\s*[KMG]?i?B)");
+            for (String line : logcatRaw.split("\n")) {
+                Matcher m = ringPattern.matcher(line.trim());
+                if (m.find()) {
+                    if (ring.length() > 0) {
+                        ring.append(" / ");
+                    }
+                    String size = m.group(2)
+                            .replace(" ", "")
+                            .replace("KiB", "K")
+                            .replace("MiB", "M")
+                            .replace("GiB", "G")
+                            .replace("iB", "B");
+                    ring.append(m.group(1)).append(' ').append(size);
+                }
+            }
+            if (ring.length() == 0 && !logcatRaw.trim().isEmpty()) {
+                String first = logcatRaw.trim().split("\n")[0].trim();
+                if (first.length() > 80) {
+                    first = first.substring(0, 80) + "...";
+                }
+                ring.append(first);
+            }
+            long totalBytes = 0L;
+            boolean logExists = false;
+            for (String line : field(result.out, "@bytes").split("\n")) {
+                String item = line.trim();
+                if (item.isEmpty()) {
+                    continue;
+                }
+                int space = item.indexOf(' ');
+                String sizeText = space < 0 ? item : item.substring(0, space);
+                long size = (long) number(sizeText, 0);
+                if (size > 0) {
+                    totalBytes += size;
+                }
+                logExists = true;
+            }
+            out.put("available", true);
+            out.put("logd", field(result.out, "@logd").trim());
+            out.put("traced", field(result.out, "@traced").trim());
+            out.put("statsd", field(result.out, "@statsd").trim());
+            out.put("tracingOn", field(result.out, "@tracing").trim());
+            out.put("persistLogdSize", field(result.out, "@size").trim());
+            out.put("persistLogTag", field(result.out, "@tag").trim());
+            out.put("logcatG", ring.toString());
+            out.put("azenithLogBytes", totalBytes);
+            out.put("azenithLogExists", logExists);
+            return out.toString();
+        } catch (Exception ignored) {
+            return out.toString();
+        }
+    }
+
+    /**
+     * Bounded tail of the AZenith daemon log files ({@code AZenith.log} and
+     * {@code AZenithVerbose.log}). Returns an honest JSON envelope even when
+     * root is missing or the files do not exist yet.
+     */
+    @JavascriptInterface
+    public String logTail() {
+        JSONObject out = new JSONObject();
+        JSONArray files = new JSONArray();
+        try {
+            out.put("available", false);
+            out.put("exists", false);
+            out.put("files", files);
+            out.put("text", "");
+            if (!root()) {
+                out.put("error", "Root access is required to read the daemon log");
+                return out.toString();
+            }
+            String script = "D=/data/adb/.config/AZenith/debug; "
+                    + "for n in AZenith.log AZenithVerbose.log; do "
+                    + "f=\"$D/$n\"; "
+                    + "if [ -f \"$f\" ]; then "
+                    + "echo \"@@BEGIN:$n\"; "
+                    + "tail -n 200 \"$f\" 2>/dev/null | tail -c 65536; "
+                    + "echo \"@@END:$n\"; "
+                    + "fi; done; echo \"@@DONE\"";
+            Result result = exec(script, 20);
+            if (result.code != 0) {
+                out.put("error", "Could not read the daemon log");
+                return out.toString();
+            }
+            String raw = result.out == null ? "" : result.out;
+            Map<String, String> sections = new LinkedHashMap<>();
+            int pos = 0;
+            while (true) {
+                int begin = raw.indexOf("@@BEGIN:", pos);
+                if (begin < 0) {
+                    break;
+                }
+                int nameStart = begin + "@@BEGIN:".length();
+                int nameEnd = raw.indexOf('\n', nameStart);
+                if (nameEnd < 0) {
+                    break;
+                }
+                String name = raw.substring(nameStart, nameEnd).trim();
+                String endMarker = "@@END:" + name;
+                int end = raw.indexOf(endMarker, nameEnd);
+                if (end < 0) {
+                    break;
+                }
+                String body = raw.substring(nameEnd + 1, end);
+                if (body.endsWith("\r\n")) {
+                    body = body.substring(0, body.length() - 2);
+                } else if (body.endsWith("\n")) {
+                    body = body.substring(0, body.length() - 1);
+                }
+                sections.put(name, body);
+                pos = end + endMarker.length();
+            }
+            boolean exists = !sections.isEmpty();
+            out.put("available", true);
+            out.put("exists", exists);
+            if (!exists) {
+                return out.toString();
+            }
+            StringBuilder combined = new StringBuilder();
+            boolean multiple = sections.size() > 1;
+            for (Map.Entry<String, String> entry : sections.entrySet()) {
+                files.put(entry.getKey());
+                if (multiple) {
+                    combined.append("==> ").append(entry.getKey()).append(" <==\n");
+                }
+                combined.append(entry.getValue());
+                if (combined.length() > 0
+                        && combined.charAt(combined.length() - 1) != '\n') {
+                    combined.append('\n');
+                }
+            }
+            String text = combined.toString();
+            if (text.length() > 80_000) {
+                int cut = text.length() - 80_000;
+                int newline = text.indexOf('\n', cut);
+                text = newline >= 0 && newline + 1 < text.length()
+                        ? text.substring(newline + 1)
+                        : text.substring(cut);
+            }
+            out.put("text", text);
+            return out.toString();
+        } catch (Exception ignored) {
+            return out.toString();
+        }
+    }
+
+    /** Deletes the AZenith daemon log files via the daemon's own CLI. */
+    @JavascriptInterface
+    public boolean clearLogs() {
+        if (!root()) {
+            return false;
+        }
+        return exec(SERVICE_BIN + " --clearlogs", 45).code == 0;
     }
 
     @JavascriptInterface
@@ -879,6 +1081,8 @@ public final class RootBridge {
                 + " && cp /data/adb/modules/AZenith/module.prop " + q(staging) + " 2>/dev/null"
                 + " && cp /data/adb/.config/AZenith/*.log " + q(staging) + " 2>/dev/null"
                 + " && cp /data/adb/modules/AZenith/*.log " + q(staging) + " 2>/dev/null"
+                + " ; mkdir -p " + q(staging + "/debug")
+                + " && cp /data/adb/.config/AZenith/debug/*.log* " + q(staging + "/debug") + " 2>/dev/null"
                 + " ; logcat -d -t 3000 > " + q(staging + "/logcat.txt") + " 2>/dev/null"
                 + " ; dmesg > " + q(staging + "/dmesg.txt") + " 2>/dev/null"
                 + " ; getprop > " + q(staging + "/props.txt") + " 2>/dev/null"

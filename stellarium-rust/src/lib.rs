@@ -461,6 +461,7 @@ impl App {
                 "banner-menu" => self.close_banner_menu(),
                 "egg-sheet" => self.close_egg_sheet(),
                 "session" => self.close_session_summary(),
+                "log-sheet" => self.close_log_sheet(),
                 _ => {}
             }
             return;
@@ -679,6 +680,11 @@ impl App {
             "trim-now" => self.fs_trim_now(),
             "restart-service" => self.restart_service(),
             "save-log" => self.export_log(),
+            "clear-logs" => self.confirm_clear_logs(),
+            "recent-log" => self.open_log_sheet(),
+            "log-refresh" => self.refresh_log_tail(),
+            "log-export" => self.export_log(),
+            "logging-refresh" => self.refresh_logging_status(),
             "experimental" => self.go("experimental"),
             "search" => self.open_search(),
             "enter-game-space" => self.enter_game_space(),
@@ -993,6 +999,7 @@ impl App {
         let banner_menu_open = self.layer_open("bannerMenuLayer");
         let egg_open = self.layer_open("eggSheetLayer");
         let session_open = self.layer_open("sessionLayer");
+        let log_open = self.layer_open("logSheetLayer");
 
         if (event.ctrl_key() || event.meta_key()) && key.eq_ignore_ascii_case("k")
             && !modal_open
@@ -1001,6 +1008,7 @@ impl App {
             && !banner_menu_open
             && !egg_open
             && !session_open
+            && !log_open
         {
             event.prevent_default();
             if search_open {
@@ -1046,6 +1054,11 @@ impl App {
             if session_open {
                 event.prevent_default();
                 self.close_session_summary();
+                return;
+            }
+            if log_open {
+                event.prevent_default();
+                self.close_log_sheet();
                 return;
             }
             if sheet_open {
@@ -1138,6 +1151,8 @@ impl App {
             "modalLayer"
         } else if session_open {
             "sessionLayer"
+        } else if log_open {
+            "logSheetLayer"
         } else if egg_open {
             "eggSheetLayer"
         } else if power_open {
@@ -1315,6 +1330,10 @@ impl App {
         }
         if self.layer_open("sessionLayer") {
             self.close_session_summary();
+            return true;
+        }
+        if self.layer_open("logSheetLayer") {
+            self.close_log_sheet();
             return true;
         }
         if self.layer_open("sheetLayer") {
@@ -1633,6 +1652,150 @@ impl App {
         self.pending_risky_preset = None;
         self.pending_prefs_group = None;
         self.close_layer("modalLayer");
+    }
+
+    pub fn open_log_sheet(&mut self) {
+        self.log_tail_loading = true;
+        self.log_tail_error.clear();
+        self.render_log_sheet();
+        if !self.layer_open("logSheetLayer") {
+            self.open_layer("logSheetLayer");
+        }
+        Timeout::new(20, || {
+            if let Some(target) = dom::qs("#logSheetLayer .log-actions .btn")
+                .or_else(|| dom::qs("#logSheetLayer .sheet button"))
+            {
+                dom::focus_el(&target);
+            }
+        })
+        .forget();
+        self.refresh_log_tail();
+    }
+
+    pub fn close_log_sheet(&mut self) {
+        self.close_layer("logSheetLayer");
+    }
+
+    /// Reads the bounded tail of the AZenith daemon log from the bridge. The
+    /// sheet never invents lines: when the bridge is absent or the log file
+    /// does not exist it says so.
+    pub fn refresh_log_tail(&mut self) {
+        self.log_tail_error.clear();
+        if !host::present() {
+            self.log_tail_available = false;
+            self.log_tail_exists = false;
+            self.log_tail_loading = false;
+            self.log_tail_text.clear();
+            self.log_tail_error = "Log tail is available in the Android app".into();
+            self.render_log_sheet();
+            return;
+        }
+        self.log_tail_loading = true;
+        self.render_log_sheet();
+        match host::log_tail() {
+            Some(value) => {
+                let available = value
+                    .get("available")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(true);
+                self.log_tail_available = available;
+                self.log_tail_loading = false;
+                let error = value
+                    .get("error")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                if available {
+                    self.log_tail_exists = value
+                        .get("exists")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false);
+                    self.log_tail_text = value
+                        .get("text")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    if !self.log_tail_exists {
+                        self.log_tail_error = error;
+                    }
+                } else {
+                    self.log_tail_exists = false;
+                    self.log_tail_text.clear();
+                    self.log_tail_error = if error.is_empty() {
+                        "Could not read the daemon log".into()
+                    } else {
+                        error
+                    };
+                }
+            }
+            None => {
+                self.log_tail_available = false;
+                self.log_tail_loading = false;
+                self.log_tail_exists = false;
+                self.log_tail_text.clear();
+                self.log_tail_error = if self.host.root {
+                    "Could not read the daemon log".into()
+                } else {
+                    "Root access is required to read the daemon log".into()
+                };
+            }
+        }
+        self.render_log_sheet();
+    }
+
+    /// Re-reads the live logging diagnostics after a manual Refresh tap.
+    pub fn refresh_logging_status(&mut self) {
+        self.apply_logging_status(host::logging_status());
+        self.render_logging_status();
+        if host::present() {
+            if self.host.logging_available {
+                self.toast("Logging status refreshed", "refresh");
+            } else {
+                self.toast("Logging status unavailable", "alert");
+            }
+        }
+    }
+
+    pub fn render_log_sheet(&self) {
+        let has_text = self.log_tail_available
+            && self.log_tail_exists
+            && !self.log_tail_text.trim().is_empty();
+        let status = if self.log_tail_loading {
+            "Reading daemon log…"
+        } else if !self.log_tail_available {
+            if self.log_tail_error.is_empty() {
+                "No logs yet"
+            } else {
+                self.log_tail_error.as_str()
+            }
+        } else if !self.log_tail_exists {
+            "No logs yet"
+        } else if !has_text {
+            "Log file is empty"
+        } else {
+            "Tail of the AZenith daemon log"
+        };
+        dom::set_text("#logSheetStatus", status);
+        dom::set_hidden("#logSheetText", !has_text);
+        if has_text {
+            dom::set_text("#logSheetText", &self.log_tail_text);
+        }
+        let show_empty = !has_text && !self.log_tail_loading;
+        let empty_message = if !self.log_tail_available {
+            if self.log_tail_error.is_empty() {
+                "Log tail is available in the Android app."
+            } else {
+                self.log_tail_error.as_str()
+            }
+        } else if self.log_tail_exists {
+            "The AZenith log file exists but has no lines yet."
+        } else {
+            "No logs yet. Lines appear here once the AZenith daemon writes a log file."
+        };
+        dom::set_hidden("#logSheetEmpty", !show_empty);
+        if show_empty {
+            dom::set_text("#logSheetEmpty", empty_message);
+        }
     }
 
     fn open_power_menu(&mut self) {

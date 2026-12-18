@@ -40,6 +40,7 @@ fn main() {
             "applyfreqgame" => applyfreqgame(),
             "applysfimage" => prefs::apply_sf_image(args.get(2).map(|s| s.as_str())),
             "applytouchrate" => prefs::apply_touch_rate(args.get(2).map(|s| s.as_str())),
+            "ApplyLogTuning" => prefs::apply_logcat_tuning(),
             // Merged from binpreferenced. Same caller verification applies.
             "apply" | "prefs" | "preferenced" => {
                 prefs::prefsettings();

@@ -980,7 +980,7 @@ mod tests {
             parsed.prefs_presets[0].values.toggles.get("walttunes"),
             Some(&true)
         );
-        assert_eq!(parsed.prefs_presets[0].values.toggles.len(), 22);
+        assert_eq!(parsed.prefs_presets[0].values.toggles.len(), 23);
         let snapshot = parsed.banner.expect("banner section present");
         assert_eq!(snapshot.layout.get("kernel").map(|c| c.x), Some(12.5));
         assert!(!snapshot.layout["kernel"].on);
@@ -1103,7 +1103,7 @@ mod tests {
             parsed.prefs_presets[0].values.toggles.get("walttunes"),
             Some(&true)
         );
-        assert_eq!(parsed.prefs_presets[0].values.toggles.len(), 22);
+        assert_eq!(parsed.prefs_presets[0].values.toggles.len(), 23);
         assert_eq!(parsed.prefs_presets[0].values.guard_temp, 55.0);
         assert_eq!(parsed.rejected_prefs_presets, 3);
 

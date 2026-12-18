@@ -1287,23 +1287,6 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <button class="row" data-action="save-log">
-                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Save Log</span>
-                    <span class="row-sub">Export debug logs to /sdcard</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Daemon verbose logging</div>
-                  </div>
-                  <button class="switch" data-toggle="verboseLogging" role="switch" aria-checked="false" aria-label="Toggle daemon verbose logging">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
                 <button class="row" data-action="experimental">
                   <span class="row-icon"><svg class="i"><use href="#i-star"/></svg></span>
                   <span class="row-main">
@@ -2436,6 +2419,43 @@
                   <h2><svg class="i"><use href="#i-file-lines"/></svg>Logging &amp; Debug</h2>
                   <button class="pref-group-reset" type="button" data-prefs-reset-group="logging" aria-label="Reset Logging and Debug preferences">Reset</button>
                 </div>
+                <div class="log-live" id="logLiveStatus" aria-live="polite">
+                  <div class="log-live-head">
+                    <div class="log-live-title">
+                      <svg class="i"><use href="#i-gauge"/></svg>
+                      <span>Live logging status</span>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" type="button" data-action="logging-refresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+                  </div>
+                  <div class="log-live-grid">
+                    <div class="log-live-item">
+                      <span class="log-live-label">Log services</span>
+                      <span class="log-live-value" id="logServicesLive">Needs live host</span>
+                      <span class="log-live-sub">init.svc · logd, traced, statsd</span>
+                    </div>
+                    <div class="log-live-item">
+                      <span class="log-live-label">Logcat buffers</span>
+                      <span class="log-live-value" id="logBufferLive">Needs live host</span>
+                      <span class="log-live-sub">logcat -g · persist.logd.size</span>
+                    </div>
+                    <div class="log-live-item">
+                      <span class="log-live-label">Logcat verbosity</span>
+                      <span class="log-live-value" id="logTagLive">Needs live host</span>
+                      <span class="log-live-sub">persist.log.tag</span>
+                    </div>
+                    <div class="log-live-item">
+                      <span class="log-live-label">Tracing</span>
+                      <span class="log-live-value" id="logTracingLive">Needs live host</span>
+                      <span class="log-live-sub">tracing_on</span>
+                    </div>
+                    <div class="log-live-item log-live-item-wide">
+                      <span class="log-live-label">AZenith daemon log</span>
+                      <span class="log-live-value" id="logAzenithLive">Needs live host</span>
+                      <span class="log-live-sub">/data/adb/.config/AZenith/debug · file logs survive logcat changes</span>
+                    </div>
+                  </div>
+                  <p class="log-live-note">Read live from this device. When a reading is missing this card says so instead of estimating.</p>
+                </div>
                 <div class="group">
                   <div class="row" data-pref-key="prefDisableTracing">
                     <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
@@ -2471,6 +2491,81 @@
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
+                  <button class="row" data-choice="logcatBuffer" data-pref-key="logcatBuffer">
+                    <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title-line">
+                        <span class="row-title">Logcat buffer size</span>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </span>
+                      <span class="row-sub">Ring buffer size for Android system logs via logd.</span>
+                      <span class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </span>
+                      <span class="row-hint">Skipped while Disable System Logging is on.</span>
+                    </span>
+                    <span class="row-value" id="logcatBufferValue">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="logcatVerbosity" data-pref-key="logcatVerbosity">
+                    <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title-line">
+                        <span class="row-title">Logcat verbosity</span>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </span>
+                      <span class="row-sub">Global minimum priority written to logcat via persist.log.tag.</span>
+                      <span class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </span>
+                      <span class="row-hint">File logs stay on even with Silent.</span>
+                    </span>
+                    <span class="row-value" id="logcatVerbosityValue">Default</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <div class="row" data-pref-key="verboseLogging">
+                    <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Daemon verbose logging</div>
+                        <span class="risk-chip is-safe" data-risk-chip>Safe</span>
+                      </div>
+                      <p class="row-sub">Write detailed AZenith daemon logs to disk.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="verboseLogging" role="switch" aria-checked="false" aria-label="Toggle daemon verbose logging">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <button class="row" data-action="recent-log">
+                    <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Recent daemon log</span>
+                      <span class="row-sub">View the tail of the AZenith daemon log</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-action="save-log">
+                    <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Save Log</span>
+                      <span class="row-sub">Export debug logs and AZenith logs to /sdcard</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-action="clear-logs">
+                    <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Clear AZenith logs</span>
+                      <span class="row-sub">Delete the AZenith daemon log files</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
                 </div>
               </section>
 
@@ -3633,6 +3728,28 @@
               <div class="session-actions">
                 <button class="btn btn-primary" type="button" data-action="session-tune"><svg class="i"><use href="#i-sliders"/></svg>Tune this game's profile</button>
                 <button class="btn btn-ghost" type="button" data-close="session">Done</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="logSheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="log-sheet"></div>
+            <div class="sheet log-sheet" id="logSheet" role="dialog" aria-modal="true" aria-labelledby="logSheetTitle" aria-describedby="logSheetStatus">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow">Logging &amp; Debug</p>
+                  <h2 class="sheet-title" id="logSheetTitle">Recent daemon log</h2>
+                  <p class="sheet-sub" id="logSheetStatus">Reading daemon log…</p>
+                </div>
+                <button class="icon-btn sm" data-close="log-sheet" aria-label="Close recent daemon log"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <pre class="log-sheet-text" id="logSheetText" tabindex="0" hidden></pre>
+              <p class="log-sheet-empty" id="logSheetEmpty" hidden>No logs yet. Lines appear here once the AZenith daemon writes a log file.</p>
+              <p class="log-sheet-note">Bounded tail of the AZenith daemon log files under /data/adb/.config/AZenith/debug. Older rotated copies are included by Save Log.</p>
+              <div class="log-actions">
+                <button class="btn btn-ghost" type="button" data-action="log-refresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+                <button class="btn btn-primary" type="button" data-action="log-export"><svg class="i"><use href="#i-download"/></svg>Export logs</button>
               </div>
             </div>
           </div>

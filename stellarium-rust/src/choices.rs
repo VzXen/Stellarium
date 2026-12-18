@@ -298,6 +298,8 @@ impl App {
             "gpuPowerCap" => self.parity.gpu_power_cap.clone(),
             "cpuBigCap" => host::cpu_cap_from_config(&self.parity.cpu_big_cap),
             "cpuLittleCap" => host::cpu_cap_from_config(&self.parity.cpu_little_cap),
+            "logcatBuffer" => self.parity.logcat_buffer.clone(),
+            "logcatVerbosity" => self.parity.logcat_verbosity.clone(),
             "preloadBudget" => self.parity.preload_budget.clone(),
             "renderEngine" => self.parity.render_engine.clone(),
             "scheduler" => self.advanced.scheduler.clone(),
@@ -674,6 +676,29 @@ impl App {
                     options,
                 }
             }
+            "logcatBuffer" => ChoiceSpec {
+                title: "Logcat buffer size".into(),
+                subtitle: "Size of the Android logcat ring buffers held by logd.".into(),
+                foot: "Sets persist.logd.size and runs logcat -G, then verifies with logcat -g. Skipped while Disable System Logging is on: nothing is restarted in that state and only the saved value changes.".into(),
+                options: opts(&[
+                    ("Default", "Default", "Keep the platform default buffer size"),
+                    ("64 KB", "64 KB", "Smallest ring · least RAM"),
+                    ("256 KB", "256 KB", "Modest ring buffer"),
+                    ("1 MB", "1 MB", "Larger ring · more history"),
+                    ("4 MB", "4 MB", "Largest ring · most RAM"),
+                ]),
+            },
+            "logcatVerbosity" => ChoiceSpec {
+                title: "Logcat verbosity".into(),
+                subtitle: "Global minimum priority written to logcat via persist.log.tag.".into(),
+                foot: "Sets persist.log.tag; Default resets it to the platform value. Apps and services may need a restart to pick up the new level, and file logs such as the AZenith log are unaffected.".into(),
+                options: opts(&[
+                    ("Default", "Default", "Platform default · reset persist.log.tag"),
+                    ("Warnings", "Warnings", "W and above · warnings and errors"),
+                    ("Errors", "Errors", "E and above · errors only"),
+                    ("Silent", "Silent", "Suppress logcat output · file logs still work"),
+                ]),
+            },
             "govCpuDefault" => ChoiceSpec {
                 title: "Default CPU Governor".into(),
                 subtitle: "Governor used by the Balanced profile.".into(),
@@ -1091,7 +1116,10 @@ impl App {
         };
         self.apply_choice_value(&key, value);
         self.close_sheet();
-        if matches!(key.as_str(), "gpuPowerCap" | "cpuBigCap" | "cpuLittleCap") {
+        if matches!(
+            key.as_str(),
+            "gpuPowerCap" | "cpuBigCap" | "cpuLittleCap" | "logcatBuffer" | "logcatVerbosity"
+        ) {
             // The Preferences commit already reported the outcome (with Undo).
             return;
         }
@@ -1279,6 +1307,34 @@ impl App {
                     "{} · {}",
                     crate::prefs::label(key),
                     host::cpu_cap_label(value)
+                );
+                let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
+                if outcome.changed.is_empty() {
+                    self.toast(&action, "check");
+                } else {
+                    self.toast_action(&action, "check", "Undo", "prefs-undo", 6_000);
+                }
+            }
+            "logcatBuffer" => {
+                let before = crate::prefs::pref_values(self);
+                let mut after = before.clone();
+                after.logcat_buffer = crate::prefs::sanitize_logcat_buffer(value);
+                let action = format!("{} · {}", crate::prefs::label(key), after.logcat_buffer);
+                let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
+                if outcome.changed.is_empty() {
+                    self.toast(&action, "check");
+                } else {
+                    self.toast_action(&action, "check", "Undo", "prefs-undo", 6_000);
+                }
+            }
+            "logcatVerbosity" => {
+                let before = crate::prefs::pref_values(self);
+                let mut after = before.clone();
+                after.logcat_verbosity = crate::prefs::sanitize_logcat_verbosity(value);
+                let action = format!(
+                    "{} · {}",
+                    crate::prefs::label(key),
+                    after.logcat_verbosity
                 );
                 let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
                 if outcome.changed.is_empty() {

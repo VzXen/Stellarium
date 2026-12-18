@@ -14,7 +14,7 @@
 // limitations under the License.
 //
 
-use crate::utils::{cfg, log_debug, log_info as bp_log_info, write_unlock_core};
+use crate::utils::{cfg, log_debug, log_info as bp_log_info, log_warn as bp_log_warn, write_unlock_core};
 use std::process::{Command, Stdio};
 use std::thread;
 
@@ -23,6 +23,7 @@ const LOG_COMPONENT: &str = "AZenith_Prefs";
 
 fn log_verbose(message: &str) { log_debug(LOG_COMPONENT, message); }
 fn log_info(message: &str) { bp_log_info(LOG_COMPONENT, message); }
+fn log_warn(message: &str) { bp_log_warn(LOG_COMPONENT, message); }
 
 /// Preserve the old `resetprop -n` behaviour (do not create missing props).
 fn resetprop(key: &str, val: &str) {
@@ -770,6 +771,158 @@ fn apply_logd(kill_logd: bool) {
     }
 }
 
+fn getprop_trim(key: &str) -> String {
+    Command::new("getprop")
+        .arg(key)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+fn prop_eq(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
+}
+
+/// `logcat -G` size argument for a canonical buffer label.
+fn logcat_buffer_size_arg(label: &str) -> Option<&'static str> {
+    match label {
+        "64 KB" => Some("64K"),
+        "256 KB" => Some("256K"),
+        "1 MB" => Some("1M"),
+        "4 MB" => Some("4M"),
+        _ => None,
+    }
+}
+
+/// Global `persist.log.tag` value for a canonical verbosity label. Empty
+/// means "unset / platform default".
+fn logcat_verbosity_tag(label: &str) -> &'static str {
+    match label {
+        "Warnings" => "W",
+        "Errors" => "E",
+        "Silent" => "S",
+        _ => "",
+    }
+}
+
+/// Rewrites one persistent property only when its value differs, using plain
+/// `resetprop` (or `resetprop --delete` for an empty target).
+fn sync_persist_prop(key: &str, desired: &str, current: &str) -> bool {
+    if prop_eq(current, desired) {
+        return false;
+    }
+    crate::utils::props::resetprop(key, desired);
+    true
+}
+
+fn reinit_logd() -> bool {
+    // `ctl.start` is handled by init; setting it through bionic is the same
+    // write `setprop ctl.start logd-reinit` performs.
+    crate::android_ffi::prop_set("ctl.start", "logd-reinit")
+}
+
+/// Applies the Logcat ring-buffer size and global verbosity choices.
+///
+/// Safety: `kill_logd` means logging is intentionally disabled, so only the
+/// persistent properties are written and no `logcat`/init runtime command is
+/// run. When logd is not running, runtime commands are skipped as well.
+/// Tracing, auditd, printk, dmesg and thermal nodes are never touched here.
+pub fn apply_logcat_tuning() {
+    let c = cfg();
+
+    let buffer_arg = logcat_buffer_size_arg(&c.logcat_buffer);
+    let desired_size = buffer_arg.unwrap_or("");
+    let current_size = getprop_trim("persist.logd.size");
+    let size_changed = sync_persist_prop("persist.logd.size", desired_size, &current_size);
+
+    let desired_tag = logcat_verbosity_tag(&c.logcat_verbosity);
+    let current_tag = getprop_trim("persist.log.tag");
+    let verbosity_changed = sync_persist_prop("persist.log.tag", desired_tag, &current_tag);
+
+    // Verify what actually stuck on the property service before touching the
+    // running logd.
+    let applied_size = getprop_trim("persist.logd.size");
+    let applied_tag = getprop_trim("persist.log.tag");
+    let size_ok = prop_eq(&applied_size, desired_size);
+    let verbosity_ok = prop_eq(&applied_tag, desired_tag);
+    if !size_ok {
+        log_warn(&format!(
+            "Logcat buffer property not applied: wanted '{}' got '{}'",
+            if desired_size.is_empty() { "<unset>" } else { desired_size },
+            if applied_size.is_empty() { "<unset>" } else { applied_size.as_str() }
+        ));
+    }
+    if !verbosity_ok {
+        log_warn(&format!(
+            "Logcat verbosity property not applied: wanted '{}' got '{}'",
+            if desired_tag.is_empty() { "<unset>" } else { desired_tag },
+            if applied_tag.is_empty() { "<unset>" } else { applied_tag.as_str() }
+        ));
+    }
+
+    if c.kill_logd {
+        if size_changed || verbosity_changed {
+            log_info(&format!(
+                "Logcat tuning saved (buffer='{}' verbosity='{}'); runtime skipped because system logging is disabled",
+                c.logcat_buffer, c.logcat_verbosity
+            ));
+        }
+        return;
+    }
+
+    if getprop_trim("init.svc.logd") != "running" {
+        if size_changed || verbosity_changed {
+            log_info(&format!(
+                "Logcat tuning saved (buffer='{}' verbosity='{}'); logd is not running",
+                c.logcat_buffer, c.logcat_verbosity
+            ));
+        }
+        return;
+    }
+
+    // Only touch the running logd when the persisted buffer choice actually
+    // changed and was verified. Removing an override ("Default") restores the
+    // platform default on reinit; an explicit size is also pushed through
+    // logcat -G so it takes effect immediately.
+    if size_changed && size_ok {
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(arg) = buffer_arg {
+            let status = Command::new("logcat")
+                .args(["-b", "all", "-G", arg])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            match status {
+                Ok(s) if s.success() => parts.push(format!("logcat -G {}", arg)),
+                Ok(s) => log_warn(&format!(
+                    "logcat -b all -G {} failed exit={}",
+                    arg,
+                    s.code().unwrap_or(-1)
+                )),
+                Err(e) => log_warn(&format!("logcat -b all -G {} unavailable: {}", arg, e)),
+            }
+        }
+        if reinit_logd() {
+            parts.push("logd-reinit triggered".to_string());
+        } else {
+            log_warn("logd-reinit trigger failed");
+        }
+        log_info(&format!(
+            "Logcat buffer applied: '{}' ({})",
+            c.logcat_buffer,
+            if parts.is_empty() { "persist property only".to_string() } else { parts.join(", ") }
+        ));
+    }
+
+    if verbosity_changed && verbosity_ok {
+        log_info(&format!(
+            "Logcat verbosity applied: '{}' (persist.log.tag='{}')",
+            c.logcat_verbosity,
+            if desired_tag.is_empty() { "<unset>" } else { desired_tag }
+        ));
+    }
+}
+
 fn parse_pref_flag(raw: &str) -> Option<bool> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "on" | "yes" => Some(true),
@@ -904,6 +1057,7 @@ pub fn prefsettings() -> bool {
     crate::utility::set_ged_aniso(if crate::utils::effective_ged_aniso() { "1" } else { "0" });
 
     apply_logd(c.kill_logd);
+    apply_logcat_tuning();
 
     true
 }

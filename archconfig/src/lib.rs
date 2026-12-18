@@ -136,6 +136,12 @@ pub struct AZenithConfig {
     pub justintime: bool,
     pub disable_trace: bool,
     pub kill_logd: bool,
+    /// Logcat ring-buffer size choice: "Default", "64 KB", "256 KB", "1 MB",
+    /// "4 MB". "Default" leaves the platform value alone.
+    pub logcat_buffer: String,
+    /// Global logcat verbosity choice: "Default", "Warnings", "Errors",
+    /// "Silent". "Default" leaves `persist.log.tag` unset.
+    pub logcat_verbosity: String,
     pub disable_thermal: bool,
     pub use_fpsgo: bool,
     pub fpsged: bool,
@@ -245,6 +251,8 @@ impl Default for AZenithConfig {
             justintime: false,
             disable_trace: false,
             kill_logd: false,
+            logcat_buffer: "Default".to_string(),
+            logcat_verbosity: "Default".to_string(),
             disable_thermal: false,
             use_fpsgo: false,
             fpsged: false,
@@ -269,6 +277,35 @@ pub fn parse_bool_flexible(val: &str) -> Option<bool> {
         "1" | "true" | "yes" | "on" => Some(true),
         "0" | "false" | "no" | "off" => Some(false),
         _ => None,
+    }
+}
+
+/// Normalize a logcat ring-buffer choice to its canonical label. Unknown
+/// values fall back to "Default" so a bad config never applies an unexpected
+/// buffer size.
+pub fn normalize_logcat_buffer(val: &str) -> String {
+    let compact: String = val
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '_' && *c != '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match compact.as_str() {
+        "64kb" | "64k" | "64" => "64 KB".to_string(),
+        "256kb" | "256k" | "256" => "256 KB".to_string(),
+        "1mb" | "1024kb" | "1024k" | "1m" => "1 MB".to_string(),
+        "4mb" | "4096kb" | "4096k" | "4m" => "4 MB".to_string(),
+        _ => "Default".to_string(),
+    }
+}
+
+/// Normalize a logcat verbosity choice to its canonical label. Unknown values
+/// fall back to "Default" (no global filter).
+pub fn normalize_logcat_verbosity(val: &str) -> String {
+    match val.trim().to_ascii_lowercase().as_str() {
+        "w" | "warn" | "warning" | "warnings" => "Warnings".to_string(),
+        "e" | "err" | "error" | "errors" => "Errors".to_string(),
+        "s" | "silent" | "none" | "off" => "Silent".to_string(),
+        _ => "Default".to_string(),
     }
 }
 
@@ -376,6 +413,8 @@ impl AZenithConfig {
             "justintime" => Ok(self.justintime.to_string()),
             "disable_trace" => Ok(self.disable_trace.to_string()),
             "kill_logd" => Ok(self.kill_logd.to_string()),
+            "logcat_buffer" => Ok(self.logcat_buffer.clone()),
+            "logcat_verbosity" => Ok(self.logcat_verbosity.clone()),
             "disable_thermal" => Ok(self.disable_thermal.to_string()),
             "use_fpsgo" => Ok(self.use_fpsgo.to_string()),
             "fpsged" => Ok(self.fpsged.to_string()),
@@ -489,6 +528,8 @@ impl AZenithConfig {
             "justintime" => self.justintime = parse_b(key, val)?,
             "disable_trace" => self.disable_trace = parse_b(key, val)?,
             "kill_logd" => self.kill_logd = parse_b(key, val)?,
+            "logcat_buffer" => self.logcat_buffer = normalize_logcat_buffer(val),
+            "logcat_verbosity" => self.logcat_verbosity = normalize_logcat_verbosity(val),
             "disable_thermal" => self.disable_thermal = parse_b(key, val)?,
             "use_fpsgo" => self.use_fpsgo = parse_b(key, val)?,
             "fpsged" => self.fpsged = parse_b(key, val)?,
@@ -1450,6 +1491,48 @@ mod tests {
         assert_eq!(legacy.auto_cutoff_threshold, 80);
         assert!(!legacy.sf_image);
         assert!(!legacy.touch_rate);
+    }
+
+    #[test]
+    fn logcat_tuning_keys_round_trip_and_normalize() {
+        let mut cfg = AZenithConfig::default();
+        assert_eq!(cfg.logcat_buffer, "Default");
+        assert_eq!(cfg.logcat_verbosity, "Default");
+        assert_eq!(cfg.get_key("logcat_buffer").unwrap(), "Default");
+        assert_eq!(cfg.get_key("logcat_verbosity").unwrap(), "Default");
+
+        cfg.set_key("logcat_buffer", "4 MB").unwrap();
+        cfg.set_key("logcat_verbosity", "Warnings").unwrap();
+        assert_eq!(cfg.logcat_buffer, "4 MB");
+        assert_eq!(cfg.logcat_verbosity, "Warnings");
+
+        // Friendly spellings normalize to the canonical labels.
+        cfg.set_key("logcat_buffer", "64kb").unwrap();
+        assert_eq!(cfg.logcat_buffer, "64 KB");
+        cfg.set_key("logcat_buffer", "1m").unwrap();
+        assert_eq!(cfg.logcat_buffer, "1 MB");
+        cfg.set_key("logcat_verbosity", "e").unwrap();
+        assert_eq!(cfg.logcat_verbosity, "Errors");
+        cfg.set_key("logcat_verbosity", "silent").unwrap();
+        assert_eq!(cfg.logcat_verbosity, "Silent");
+
+        // Unknown values fall back to Default instead of storing garbage.
+        cfg.set_key("logcat_buffer", "lots").unwrap();
+        assert_eq!(cfg.logcat_buffer, "Default");
+        cfg.set_key("logcat_verbosity", "loud").unwrap();
+        assert_eq!(cfg.logcat_verbosity, "Default");
+
+        cfg.set_key("logcat_buffer", "256 KB").unwrap();
+        cfg.set_key("logcat_verbosity", "Errors").unwrap();
+        let json = serde_json::to_string(&cfg).unwrap();
+        let parsed: AZenithConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.logcat_buffer, "256 KB");
+        assert_eq!(parsed.logcat_verbosity, "Errors");
+
+        // Older configs keep logcat untouched.
+        let legacy: AZenithConfig = serde_json::from_str(r#"{"kill_logd": true}"#).unwrap();
+        assert_eq!(legacy.logcat_buffer, "Default");
+        assert_eq!(legacy.logcat_verbosity, "Default");
     }
 
     #[test]

@@ -350,6 +350,21 @@ pub struct HostStatus {
     /// Live GPU clock in MHz and GPU thermal-zone temperature in Celsius.
     pub gpu_freq_mhz: f64,
     pub gpu_temp: f64,
+    /// Live logging diagnostics reported by the bridge. `logging_available`
+    /// is false when logging state could not be probed; the UI then says
+    /// "Unavailable" instead of guessing.
+    pub logging_available: bool,
+    pub logd_state: String,
+    pub traced_state: String,
+    pub statsd_state: String,
+    pub tracing_on: String,
+    pub persist_logd_size: String,
+    pub persist_log_tag: String,
+    /// Compact `logcat -g` ring-buffer reading for the logd formatters.
+    pub logcat_ring: String,
+    /// Total on-disk size of AZenith daemon log files, in bytes.
+    pub azenith_log_bytes: f64,
+    pub azenith_log_exists: bool,
 }
 
 impl HostStatus {
@@ -431,6 +446,16 @@ impl Default for HostStatus {
             cpu_clusters: Vec::new(),
             gpu_freq_mhz: 0.0,
             gpu_temp: 0.0,
+            logging_available: false,
+            logd_state: String::new(),
+            traced_state: String::new(),
+            statsd_state: String::new(),
+            tracing_on: String::new(),
+            persist_logd_size: String::new(),
+            persist_log_tag: String::new(),
+            logcat_ring: String::new(),
+            azenith_log_bytes: 0.0,
+            azenith_log_exists: false,
         }
     }
 }
@@ -459,6 +484,8 @@ pub struct Parity {
     pub guard_temp: f64,
     pub guard_battery: f64,
     pub boost_duration: f64,
+    pub logcat_buffer: String,
+    pub logcat_verbosity: String,
     pub governor: HashMap<String, String>,
     pub render_engine: String,
     pub bypass: Bypass,
@@ -484,6 +511,8 @@ impl Default for Parity {
             guard_temp: 45.0,
             guard_battery: 15.0,
             boost_duration: 25.0,
+            logcat_buffer: "Default".into(),
+            logcat_verbosity: "Default".into(),
             governor: data::default_governor(),
             render_engine: "Default".into(),
             bypass: Bypass {
@@ -656,6 +685,7 @@ pub enum ModalAction {
     ResetPrefsGroup,
     SavePrefsPreset,
     EnableRiskyPref,
+    ClearLogs,
 }
 
 pub struct EggPress {
@@ -815,6 +845,13 @@ pub struct App {
     pub pending_choice_note: Option<String>,
     /// Action id attached to the visible toast (`Undo` button).
     pub toast_action_id: Option<String>,
+    /// Recent daemon log sheet state. `log_tail_available` is false until the
+    /// bridge answers; `log_tail_exists` is whether a log file was found.
+    pub log_tail_text: String,
+    pub log_tail_exists: bool,
+    pub log_tail_available: bool,
+    pub log_tail_loading: bool,
+    pub log_tail_error: String,
 }
 
 impl App {
@@ -905,6 +942,11 @@ impl App {
             pending_prefs_group: None,
             pending_choice_note: None,
             toast_action_id: None,
+            log_tail_text: String::new(),
+            log_tail_exists: false,
+            log_tail_available: false,
+            log_tail_loading: false,
+            log_tail_error: String::new(),
         }
     }
 

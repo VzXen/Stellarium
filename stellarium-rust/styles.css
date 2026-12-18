@@ -5897,6 +5897,136 @@ html[data-app-mode] .tabbar {
 .session-actions .btn { width: 100%; min-height: 44px; }
 .session-actions .btn-primary { min-height: 46px; }
 
+/* Logging & Debug: live logging readings + recent daemon log sheet. */
+.log-live {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, var(--accent-soft), transparent 62%),
+    var(--surface-2);
+  border: 1px solid var(--line);
+}
+.log-live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.log-live-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.log-live-title .i { width: 15px; height: 15px; color: var(--accent-text); flex: none; }
+.log-live-head .btn {
+  min-height: 44px;
+  padding: 0 13px;
+  font-size: 11.5px;
+  border-radius: 12px;
+  flex: none;
+}
+.log-live-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.log-live-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.log-live-item-wide { grid-column: 1 / -1; }
+.log-live-label {
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.log-live-value {
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.log-live-sub {
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.log-live-note {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.log-sheet { max-height: 88%; }
+.log-sheet .sheet-head .eyebrow { margin-bottom: 5px; color: var(--accent-text); }
+.log-sheet-text {
+  margin: 0;
+  flex: 1 1 auto;
+  min-height: 96px;
+  max-height: 46vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.log-sheet-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.log-sheet-note {
+  margin: 9px 2px 0;
+  flex: none;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.log-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.log-actions .btn { flex: 1; min-height: 44px; font-size: 11.5px; }
+@media (max-width: 340px) {
+  .log-live-grid { grid-template-columns: 1fr; }
+  .log-live-item-wide { grid-column: auto; }
+}
+
 /* Session history screen: per-game trends and recent sessions. */
 .history-overview {
   display: grid;

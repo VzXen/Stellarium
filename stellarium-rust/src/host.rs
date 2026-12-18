@@ -359,6 +359,25 @@ pub fn export_backup() -> Option<String> {
     string0("exportBackup")
 }
 
+/// Live logging diagnostics from the bridge (logd state, `logcat -g`, props,
+/// AZenith log size). `None` when the bridge is missing or the read failed.
+pub fn logging_status() -> Option<Value> {
+    let raw = call0("loggingStatus")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Bounded tail of the AZenith daemon log. JSON shape:
+/// `{"exists": bool, "text": "...", "files": [...]}`.
+pub fn log_tail() -> Option<Value> {
+    let raw = call0("logTail")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Deletes the AZenith daemon log files through `--clearlogs`.
+pub fn clear_logs() -> bool {
+    bool0("clearLogs")
+}
+
 pub fn launch_app(pkg: &str) -> bool {
     bool1("launchApp", &JsValue::from_str(pkg))
 }

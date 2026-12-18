@@ -303,6 +303,16 @@ impl App {
             self.host.cpu_clusters.clear();
             self.host.gpu_freq_mhz = 0.0;
             self.host.gpu_temp = 0.0;
+            self.host.logging_available = false;
+            self.host.logd_state.clear();
+            self.host.traced_state.clear();
+            self.host.statsd_state.clear();
+            self.host.tracing_on.clear();
+            self.host.persist_logd_size.clear();
+            self.host.persist_log_tag.clear();
+            self.host.logcat_ring.clear();
+            self.host.azenith_log_bytes = 0.0;
+            self.host.azenith_log_exists = false;
             // Status reads are unavailable without root. Clear any transient
             // values (possibly hydrated from the cache) instead of letting
             // stale battery, CPU or PID numbers look live next to the gate.
@@ -360,6 +370,7 @@ impl App {
         }
 
         if full {
+            self.apply_logging_status(host::logging_status());
             self.load_host_config(snapshot.get("config"));
             if host::present() {
                 self.parity
@@ -578,6 +589,56 @@ impl App {
         self.host.cpu_clusters = clusters;
     }
 
+    /// Applies the bridge's logging diagnostics. A missing or failed read
+    /// clears every field and marks logging unavailable so the UI shows
+    /// "Unavailable" instead of stale numbers.
+    pub fn apply_logging_status(&mut self, value: Option<Value>) {
+        let Some(value) = value else {
+            self.host.logging_available = false;
+            self.host.logd_state.clear();
+            self.host.traced_state.clear();
+            self.host.statsd_state.clear();
+            self.host.tracing_on.clear();
+            self.host.persist_logd_size.clear();
+            self.host.persist_log_tag.clear();
+            self.host.logcat_ring.clear();
+            self.host.azenith_log_bytes = 0.0;
+            self.host.azenith_log_exists = false;
+            return;
+        };
+        let available = value
+            .get("available")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.host.logging_available = available;
+        if !available {
+            self.host.logd_state.clear();
+            self.host.traced_state.clear();
+            self.host.statsd_state.clear();
+            self.host.tracing_on.clear();
+            self.host.persist_logd_size.clear();
+            self.host.persist_log_tag.clear();
+            self.host.logcat_ring.clear();
+            self.host.azenith_log_bytes = 0.0;
+            self.host.azenith_log_exists = false;
+            return;
+        }
+        self.host.logd_state = text(value.get("logd")).unwrap_or_default();
+        self.host.traced_state = text(value.get("traced")).unwrap_or_default();
+        self.host.statsd_state = text(value.get("statsd")).unwrap_or_default();
+        self.host.tracing_on = text(value.get("tracingOn")).unwrap_or_default();
+        self.host.persist_logd_size = text(value.get("persistLogdSize")).unwrap_or_default();
+        self.host.persist_log_tag = text(value.get("persistLogTag")).unwrap_or_default();
+        self.host.logcat_ring = text(value.get("logcatG")).unwrap_or_default();
+        self.host.azenith_log_bytes = number(value.get("azenithLogBytes"))
+            .filter(|bytes| *bytes > 0.0 && bytes.is_finite())
+            .unwrap_or(0.0);
+        self.host.azenith_log_exists = value
+            .get("azenithLogExists")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+    }
+
     fn apply_status_snapshot(&mut self, status: &Value) {
         if let Some(profile) = number(status.get("profile")) {
             let profile = profile as i64;
@@ -678,6 +739,12 @@ impl App {
         }
         if let Some(value) = number(config.get("launch_boost_duration")) {
             self.parity.boost_duration = value;
+        }
+        if let Some(raw) = text(config.get("logcat_buffer")) {
+            self.parity.logcat_buffer = crate::prefs::sanitize_logcat_buffer(&raw);
+        }
+        if let Some(raw) = text(config.get("logcat_verbosity")) {
+            self.parity.logcat_verbosity = crate::prefs::sanitize_logcat_verbosity(&raw);
         }
         if let Some(value) = number(config.get("bypass_chg_threshold")) {
             self.parity.bypass.threshold = value;

@@ -1766,6 +1766,7 @@ impl App {
             "bannerMenuLayer",
             "eggSheetLayer",
             "sessionLayer",
+            "logSheetLayer",
         ] {
             if self.layer_open(layer) {
                 return true;

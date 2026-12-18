@@ -285,6 +285,7 @@ mod tests {
             cpu_clusters: Vec::new(),
             gpu_freq_mhz: 0.0,
             gpu_temp: 0.0,
+            ..Default::default()
         }
     }
 

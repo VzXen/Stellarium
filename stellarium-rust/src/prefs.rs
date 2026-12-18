@@ -52,7 +52,7 @@ pub const PREF_GROUPS: [PrefGroup; 7] = [
 ];
 
 /// Every toggle shown on the Preferences screen, in group order.
-pub const PREF_TOGGLES: [&str; 22] = [
+pub const PREF_TOGGLES: [&str; 23] = [
     "prefSchedulerTuning",
     "walttunes",
     "prefJitCompilation",
@@ -75,10 +75,12 @@ pub const PREF_TOGGLES: [&str; 22] = [
     "gameSessionSummary",
     "prefDisableTracing",
     "prefDisableSystemLogging",
+    "verboseLogging",
 ];
 
-/// All 28 Preference controls (22 toggles, the GPU and CPU cap choices and 3 sliders).
-pub const PREF_KEYS: [&str; 28] = [
+/// All 31 Preference controls (23 toggles, the GPU/CPU cap and logcat choices
+/// and 3 sliders).
+pub const PREF_KEYS: [&str; 31] = [
     "prefSchedulerTuning",
     "walttunes",
     "prefJitCompilation",
@@ -107,6 +109,9 @@ pub const PREF_KEYS: [&str; 28] = [
     "boostDuration",
     "prefDisableTracing",
     "prefDisableSystemLogging",
+    "logcatBuffer",
+    "logcatVerbosity",
+    "verboseLogging",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,6 +185,8 @@ pub struct PrefValues {
     pub guard_temp: f64,
     pub guard_battery: f64,
     pub boost_duration: f64,
+    pub logcat_buffer: String,
+    pub logcat_verbosity: String,
 }
 
 impl Default for PrefValues {
@@ -205,6 +212,8 @@ pub fn default_pref_values() -> PrefValues {
         guard_temp: GUARD_TEMP_DEFAULT,
         guard_battery: GUARD_BATTERY_DEFAULT,
         boost_duration: BOOST_DURATION_DEFAULT,
+        logcat_buffer: "Default".to_string(),
+        logcat_verbosity: "Default".to_string(),
     }
 }
 
@@ -281,7 +290,11 @@ pub fn group_of(key: &str) -> &'static str {
         "gameLaunchBoost" | "launchMemoryBoost" | "gameSessionSummary" | "boostDuration" => {
             "launch"
         }
-        "prefDisableTracing" | "prefDisableSystemLogging" => "logging",
+        "prefDisableTracing"
+        | "prefDisableSystemLogging"
+        | "logcatBuffer"
+        | "logcatVerbosity"
+        | "verboseLogging" => "logging",
         _ => "cpu",
     }
 }
@@ -294,6 +307,9 @@ pub fn label(key: &str) -> String {
         "guardTemp" => "Guard temperature".to_string(),
         "guardBattery" => "Guard battery level".to_string(),
         "boostDuration" => "Boost duration".to_string(),
+        "logcatBuffer" => "Logcat buffer size".to_string(),
+        "logcatVerbosity" => "Logcat verbosity".to_string(),
+        "verboseLogging" => "Daemon verbose logging".to_string(),
         _ => data::toggle_label(key),
     }
 }
@@ -309,7 +325,9 @@ pub fn risk(key: &str) -> Risk {
         | "prefDisableSystemLogging"
         | "prefDisableTracing"
         | "cpuBigCap"
-        | "cpuLittleCap" => Risk::Advanced,
+        | "cpuLittleCap"
+        | "logcatBuffer"
+        | "logcatVerbosity" => Risk::Advanced,
         _ => Risk::Safe,
     }
 }
@@ -401,6 +419,48 @@ pub fn sanitize_gpu_cap(raw: &str) -> String {
     }
 }
 
+/// Normalizes a logcat ring-buffer choice into one of the five UI labels.
+/// Anything else falls back to `"Default"` (no override).
+pub fn sanitize_logcat_buffer(raw: &str) -> String {
+    let compact: String = raw
+        .chars()
+        .filter(|ch| !ch.is_whitespace() && *ch != '_' && *ch != '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    match compact.as_str() {
+        "64kb" | "64k" | "64" => "64 KB".to_string(),
+        "256kb" | "256k" | "256" => "256 KB".to_string(),
+        "1mb" | "1024kb" | "1024k" | "1m" => "1 MB".to_string(),
+        "4mb" | "4096kb" | "4096k" | "4m" => "4 MB".to_string(),
+        _ => "Default".to_string(),
+    }
+}
+
+/// Normalizes a logcat verbosity choice into one of the four UI labels.
+pub fn sanitize_logcat_verbosity(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "w" | "warn" | "warning" | "warnings" => "Warnings".to_string(),
+        "e" | "err" | "error" | "errors" => "Errors".to_string(),
+        "s" | "silent" | "none" | "off" => "Silent".to_string(),
+        _ => "Default".to_string(),
+    }
+}
+
+/// Human-readable byte count for the on-disk AZenith logs.
+pub fn human_bytes(bytes: f64) -> String {
+    if !bytes.is_finite() || bytes <= 0.0 {
+        return "0 B".to_string();
+    }
+    if bytes < 1024.0 {
+        return format!("{:.0} B", bytes);
+    }
+    let kb = bytes / 1024.0;
+    if kb < 1024.0 {
+        return format!("{:.1} KB", kb);
+    }
+    format!("{:.1} MB", kb / 1024.0)
+}
+
 /// Fills missing toggle keys from defaults and clamps sliders and the GPU cap
 /// into the ranges the UI controls accept.
 pub fn normalize_values(mut values: PrefValues) -> PrefValues {
@@ -418,6 +478,8 @@ pub fn normalize_values(mut values: PrefValues) -> PrefValues {
     values.gpu_power_cap = sanitize_gpu_cap(&values.gpu_power_cap);
     values.cpu_big_cap = sanitize_cpu_cap(&values.cpu_big_cap);
     values.cpu_little_cap = sanitize_cpu_cap(&values.cpu_little_cap);
+    values.logcat_buffer = sanitize_logcat_buffer(&values.logcat_buffer);
+    values.logcat_verbosity = sanitize_logcat_verbosity(&values.logcat_verbosity);
     values.guard_temp = if values.guard_temp.is_finite() {
         values.guard_temp.clamp(GUARD_TEMP_MIN, GUARD_TEMP_MAX)
     } else {
@@ -475,6 +537,14 @@ fn value_differs(key: &str, before: &PrefValues, after: &PrefValues) -> bool {
         }
         "cpuLittleCap" => {
             sanitize_cpu_cap(&before.cpu_little_cap) != sanitize_cpu_cap(&after.cpu_little_cap)
+        }
+        "logcatBuffer" => {
+            sanitize_logcat_buffer(&before.logcat_buffer)
+                != sanitize_logcat_buffer(&after.logcat_buffer)
+        }
+        "logcatVerbosity" => {
+            sanitize_logcat_verbosity(&before.logcat_verbosity)
+                != sanitize_logcat_verbosity(&after.logcat_verbosity)
         }
         _ => match (numbers_for(before, key), numbers_for(after, key)) {
             (Some(a), Some(b)) => (a - b).abs() > 0.001 || a.is_nan() != b.is_nan(),
@@ -609,6 +679,10 @@ pub fn reset_group_values(before: &PrefValues, group: &str) -> PrefValues {
                 "guardTemp" => after.guard_temp = defaults.guard_temp,
                 "guardBattery" => after.guard_battery = defaults.guard_battery,
                 "boostDuration" => after.boost_duration = defaults.boost_duration,
+                "logcatBuffer" => after.logcat_buffer = defaults.logcat_buffer.clone(),
+                "logcatVerbosity" => {
+                    after.logcat_verbosity = defaults.logcat_verbosity.clone()
+                }
                 _ => {}
             }
         }
@@ -633,6 +707,8 @@ pub fn pref_values(app: &App) -> PrefValues {
         guard_temp: app.parity.guard_temp,
         guard_battery: app.parity.guard_battery,
         boost_duration: app.parity.boost_duration,
+        logcat_buffer: app.parity.logcat_buffer.clone(),
+        logcat_verbosity: app.parity.logcat_verbosity.clone(),
     })
 }
 
@@ -647,6 +723,8 @@ pub fn apply_pref_values(app: &mut App, values: &PrefValues) {
     app.parity.gpu_power_cap = sanitize_gpu_cap(&values.gpu_power_cap);
     app.parity.cpu_big_cap = sanitize_cpu_cap(&values.cpu_big_cap);
     app.parity.cpu_little_cap = sanitize_cpu_cap(&values.cpu_little_cap);
+    app.parity.logcat_buffer = sanitize_logcat_buffer(&values.logcat_buffer);
+    app.parity.logcat_verbosity = sanitize_logcat_verbosity(&values.logcat_verbosity);
     if values.guard_temp.is_finite() {
         app.parity.guard_temp = values.guard_temp;
     }
@@ -666,6 +744,10 @@ fn expected_for(key: &str, values: &PrefValues) -> Expected {
             "gpuPowerCap" => Expected::Text(sanitize_gpu_cap(&values.gpu_power_cap)),
             "cpuBigCap" => Expected::Text(sanitize_cpu_cap(&values.cpu_big_cap)),
             "cpuLittleCap" => Expected::Text(sanitize_cpu_cap(&values.cpu_little_cap)),
+            "logcatBuffer" => Expected::Text(sanitize_logcat_buffer(&values.logcat_buffer)),
+            "logcatVerbosity" => {
+                Expected::Text(sanitize_logcat_verbosity(&values.logcat_verbosity))
+            }
             _ => Expected::Num(numbers_for(values, key).unwrap_or(0.0)),
         }
     }
@@ -691,6 +773,18 @@ fn push_pref_key(app: &mut App, key: &str, values: &PrefValues) {
             let cap = sanitize_cpu_cap(&values.cpu_little_cap);
             host::set_config("cpu_little_cap", &cap);
             host::profilesettings("SetCpuCap", "apply");
+        }
+        "logcatBuffer" => {
+            let value = sanitize_logcat_buffer(&values.logcat_buffer);
+            host::set_config("logcat_buffer", &value);
+            host::profilesettings("ApplyLogTuning", "");
+            app.apply_logging_status(host::logging_status());
+        }
+        "logcatVerbosity" => {
+            let value = sanitize_logcat_verbosity(&values.logcat_verbosity);
+            host::set_config("logcat_verbosity", &value);
+            host::profilesettings("ApplyLogTuning", "");
+            app.apply_logging_status(host::logging_status());
         }
         "guardTemp" => {
             host::set_config("thermal_guard_temp", &format!("{:.0}", values.guard_temp));
@@ -898,6 +992,18 @@ pub fn expected_matches(key: &str, expected: &Expected, config: &Map<String, Val
                     return false;
                 };
                 sanitize_cpu_cap(&raw) == sanitize_cpu_cap(want)
+            }
+            "logcatBuffer" => {
+                let Some(raw) = config_text(config.get("logcat_buffer")) else {
+                    return false;
+                };
+                sanitize_logcat_buffer(&raw) == sanitize_logcat_buffer(want)
+            }
+            "logcatVerbosity" => {
+                let Some(raw) = config_text(config.get("logcat_verbosity")) else {
+                    return false;
+                };
+                sanitize_logcat_verbosity(&raw) == sanitize_logcat_verbosity(want)
             }
             _ => false,
         },
@@ -1227,6 +1333,8 @@ impl App {
             "#cpuLittleCapValue",
             &host::cpu_cap_label(&values.cpu_little_cap),
         );
+        dom::set_text("#logcatBufferValue", &values.logcat_buffer);
+        dom::set_text("#logcatVerbosityValue", &values.logcat_verbosity);
 
         for row in dom::qsa("[data-pref-key]") {
             let key = dom::get_attr_el(&row, "data-pref-key").unwrap_or_default();
@@ -1358,6 +1466,108 @@ impl App {
             .filter(|row| !row.has_attribute("hidden"))
             .count();
         dom::set_hidden("#prefsEmpty", visible_rows > 0);
+
+        self.render_logging_status();
+    }
+
+    /// Honest live status for the Logging group. Every value comes from the
+    /// bridge read of this device; when a read is missing the rows say so
+    /// instead of guessing. Nothing here changes any state.
+    pub fn render_logging_status(&self) {
+        let live = host_is_live(self);
+        let needs_host = if self.host.connected {
+            "Status unknown"
+        } else {
+            "Needs live host"
+        };
+        let available = live && self.host.logging_available;
+
+        let services = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else {
+            let states = [
+                ("logd", self.host.logd_state.as_str()),
+                ("traced", self.host.traced_state.as_str()),
+                ("statsd", self.host.statsd_state.as_str()),
+            ];
+            let listed: Vec<String> = states
+                .iter()
+                .filter(|(_, state)| !state.is_empty())
+                .map(|(name, state)| format!("{name} {state}"))
+                .collect();
+            if listed.is_empty() {
+                "No reading".to_string()
+            } else {
+                listed.join(" · ")
+            }
+        };
+        dom::set_text("#logServicesLive", &services);
+
+        let buffer = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else {
+            let mut parts: Vec<String> = Vec::new();
+            if !self.host.logcat_ring.is_empty() {
+                parts.push(self.host.logcat_ring.clone());
+            }
+            if !self.host.persist_logd_size.is_empty() {
+                parts.push(format!("persist.logd.size={}", self.host.persist_logd_size));
+            }
+            if parts.is_empty() {
+                "No reading".to_string()
+            } else {
+                parts.join(" · ")
+            }
+        };
+        dom::set_text("#logBufferLive", &buffer);
+
+        let tag = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else if self.host.persist_log_tag.is_empty() {
+            "Unset · platform default".to_string()
+        } else {
+            let label = match self.host.persist_log_tag.as_str() {
+                "W" => "Warnings",
+                "E" => "Errors",
+                "S" => "Silent",
+                "V" => "Verbose",
+                "D" => "Debug",
+                "I" => "Info",
+                _ => "Custom",
+            };
+            format!("{} · {label}", self.host.persist_log_tag)
+        };
+        dom::set_text("#logTagLive", &tag);
+
+        let azenith = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else if !self.host.azenith_log_exists {
+            "No AZenith log yet".to_string()
+        } else {
+            format!("{} on disk", human_bytes(self.host.azenith_log_bytes))
+        };
+        dom::set_text("#logAzenithLive", &azenith);
+
+        let tracing = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else if self.host.tracing_on.is_empty() {
+            "No reading".to_string()
+        } else if self.host.tracing_on == "0" {
+            "tracing_on=0 · tracing stopped".to_string()
+        } else {
+            format!("tracing_on={} · tracing active", self.host.tracing_on)
+        };
+        dom::set_text("#logTracingLive", &tracing);
     }
 
     /// Renders the saved Preferences presets under the toolbar.
@@ -1530,6 +1740,8 @@ impl App {
                 &self.parity.cpu_little_cap,
             ),
         );
+
+        self.render_logging_status();
     }
 
     pub fn prompt_save_prefs_preset(&mut self) {
@@ -1775,8 +1987,8 @@ mod tests {
 
     #[test]
     fn keys_and_groups_are_consistent() {
-        assert_eq!(PREF_KEYS.len(), 28);
-        assert_eq!(PREF_TOGGLES.len(), 22);
+        assert_eq!(PREF_KEYS.len(), 31);
+        assert_eq!(PREF_TOGGLES.len(), 23);
         let mut seen = std::collections::HashSet::new();
         for key in PREF_KEYS {
             assert!(seen.insert(key), "duplicate key {key}");
@@ -1793,11 +2005,19 @@ mod tests {
                         | "guardTemp"
                         | "guardBattery"
                         | "boostDuration"
+                        | "logcatBuffer"
+                        | "logcatVerbosity"
                 ));
             }
         }
         assert_eq!(group_of("cpuBigCap"), "cpu");
         assert_eq!(group_of("cpuLittleCap"), "cpu");
+        assert_eq!(group_of("logcatBuffer"), "logging");
+        assert_eq!(group_of("logcatVerbosity"), "logging");
+        assert_eq!(group_of("verboseLogging"), "logging");
+        assert!(is_pref_toggle("verboseLogging"));
+        assert!(!is_pref_toggle("logcatBuffer"));
+        assert!(!is_pref_toggle("logcatVerbosity"));
         for group in PREF_GROUPS {
             assert!(PREF_KEYS.iter().any(|key| group_of(key) == group.key));
             assert!(!group.label.is_empty() && !group.icon.is_empty());
@@ -1816,6 +2036,8 @@ mod tests {
         assert_eq!(defaults.guard_temp, 45.0);
         assert_eq!(defaults.guard_battery, 15.0);
         assert_eq!(defaults.boost_duration, 25.0);
+        assert_eq!(defaults.logcat_buffer, "Default");
+        assert_eq!(defaults.logcat_verbosity, "Default");
         assert_eq!(defaults.toggles.get("prefSchedulerTuning"), Some(&true));
         assert_eq!(defaults.toggles.get("walttunes"), Some(&false));
         assert_eq!(defaults.toggles.get("thermalGuard"), Some(&true));
@@ -1831,7 +2053,7 @@ mod tests {
         )
         .expect("partial values parse");
         let clean = normalize_values(partial);
-        assert_eq!(clean.toggles.len(), 22);
+        assert_eq!(clean.toggles.len(), 23);
         assert_eq!(clean.toggles.get("walttunes"), Some(&true));
         assert_eq!(clean.toggles.get("prefSchedulerTuning"), Some(&true));
         assert_eq!(clean.gpu_power_cap, "900 MHz");
@@ -1847,6 +2069,38 @@ mod tests {
         let clean = normalize_values(broken);
         assert_eq!(clean.guard_temp, 45.0);
         assert_eq!(clean.boost_duration, 25.0);
+    }
+
+    #[test]
+    fn logcat_sanitizers_normalize_to_canonical_labels() {
+        assert_eq!(sanitize_logcat_buffer(""), "Default");
+        assert_eq!(sanitize_logcat_buffer("Default"), "Default");
+        assert_eq!(sanitize_logcat_buffer("64kb"), "64 KB");
+        assert_eq!(sanitize_logcat_buffer("64K"), "64 KB");
+        assert_eq!(sanitize_logcat_buffer("256 KB"), "256 KB");
+        assert_eq!(sanitize_logcat_buffer("1m"), "1 MB");
+        assert_eq!(sanitize_logcat_buffer("1024KB"), "1 MB");
+        assert_eq!(sanitize_logcat_buffer("4 MB"), "4 MB");
+        assert_eq!(sanitize_logcat_buffer("lots"), "Default");
+
+        assert_eq!(sanitize_logcat_verbosity(""), "Default");
+        assert_eq!(sanitize_logcat_verbosity("w"), "Warnings");
+        assert_eq!(sanitize_logcat_verbosity("Warnings"), "Warnings");
+        assert_eq!(sanitize_logcat_verbosity("ERR"), "Errors");
+        assert_eq!(sanitize_logcat_verbosity("silent"), "Silent");
+        assert_eq!(sanitize_logcat_verbosity("loud"), "Default");
+
+        let partial: PrefValues = serde_json::from_str(
+            r#"{"logcat_buffer":"256k","logcat_verbosity":"e"}"#,
+        )
+        .expect("partial values parse");
+        let clean = normalize_values(partial);
+        assert_eq!(clean.logcat_buffer, "256 KB");
+        assert_eq!(clean.logcat_verbosity, "Errors");
+        assert_eq!(human_bytes(0.0), "0 B");
+        assert_eq!(human_bytes(512.0), "512 B");
+        assert_eq!(human_bytes(1536.0), "1.5 KB");
+        assert_eq!(human_bytes(2.5 * 1024.0 * 1024.0), "2.5 MB");
     }
 
     #[test]
@@ -2019,6 +2273,18 @@ mod tests {
         assert_eq!(cpu_reset.cpu_little_cap, "Disabled");
         let gpu_reset = reset_group_values(&with_caps, "gpu");
         assert_eq!(gpu_reset.cpu_big_cap, "2000000");
+
+        let mut with_logcat = before.clone();
+        with_logcat.logcat_buffer = "256 KB".into();
+        with_logcat.logcat_verbosity = "Warnings".into();
+        let changed = diff_keys(&before, &with_logcat);
+        assert_eq!(changed, vec!["logcatBuffer", "logcatVerbosity"]);
+        let logging_reset = reset_group_values(&with_logcat, "logging");
+        assert_eq!(logging_reset.logcat_buffer, "Default");
+        assert_eq!(logging_reset.logcat_verbosity, "Default");
+        let cpu_reset = reset_group_values(&with_logcat, "cpu");
+        assert_eq!(cpu_reset.logcat_buffer, "256 KB");
+        assert_eq!(cpu_reset.logcat_verbosity, "Warnings");
     }
 
     #[test]
@@ -2034,7 +2300,7 @@ mod tests {
         assert_eq!(rejected, 3);
         assert_eq!(presets[0].name, "Night play");
         assert_eq!(presets[0].values.toggles.get("walttunes"), Some(&true));
-        assert_eq!(presets[0].values.toggles.len(), 22);
+        assert_eq!(presets[0].values.toggles.len(), 23);
         assert_eq!(presets[0].values.guard_temp, 55.0);
         assert!(preset_summary(&presets[0]).contains("changed"));
 
@@ -2056,7 +2322,7 @@ mod tests {
     #[test]
     fn expected_matches_checks_toggles_numbers_and_gpu_cap() {
         let config: Map<String, Value> = serde_json::from_str(
-            r#"{"schedtunes":"true","walttunes":false,"thermal_guard_temp":"47","launch_boost_duration":30,"gpu_cap":"900","cpu_big_cap":"2000000","cpu_little_cap":"Disabled"}"#,
+            r#"{"schedtunes":"true","walttunes":false,"thermal_guard_temp":"47","launch_boost_duration":30,"gpu_cap":"900","cpu_big_cap":"2000000","cpu_little_cap":"Disabled","logcat_buffer":"256 KB","logcat_verbosity":"Errors"}"#,
         )
         .expect("config json");
 
@@ -2113,6 +2379,36 @@ mod tests {
             &Expected::Text("1700000".into()),
             &config
         ));
+        assert!(expected_matches(
+            "logcatBuffer",
+            &Expected::Text("256 KB".into()),
+            &config
+        ));
+        assert!(expected_matches(
+            "logcatBuffer",
+            &Expected::Text("256k".into()),
+            &config
+        ));
+        assert!(!expected_matches(
+            "logcatBuffer",
+            &Expected::Text("4 MB".into()),
+            &config
+        ));
+        assert!(expected_matches(
+            "logcatVerbosity",
+            &Expected::Text("Errors".into()),
+            &config
+        ));
+        assert!(expected_matches(
+            "logcatVerbosity",
+            &Expected::Text("e".into()),
+            &config
+        ));
+        assert!(!expected_matches(
+            "logcatVerbosity",
+            &Expected::Text("Default".into()),
+            &config
+        ));
     }
 
     #[test]
@@ -2138,6 +2434,8 @@ mod tests {
         assert_eq!(risk("prefDisableTracing"), Risk::Advanced);
         assert_eq!(risk("cpuBigCap"), Risk::Advanced);
         assert_eq!(risk("cpuLittleCap"), Risk::Advanced);
+        assert_eq!(risk("logcatBuffer"), Risk::Advanced);
+        assert_eq!(risk("logcatVerbosity"), Risk::Advanced);
         assert_eq!(risk("prefKsm"), Risk::Safe);
         assert_eq!(risk("prefSchedulerTuning"), Risk::Safe);
     }
