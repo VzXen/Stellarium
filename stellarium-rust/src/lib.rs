@@ -34,6 +34,14 @@ thread_local! {
     static APP: RefCell<App> = RefCell::new(App::new());
 }
 
+/// Top-level pages that own a small hide/show-cards toggle in the header.
+const CARD_PAGES: [(&str, &str); 4] = [
+    ("home", "Home"),
+    ("apps", "Apps"),
+    ("tweaks", "Tweaks"),
+    ("more", "Settings"),
+];
+
 pub fn with_app<R>(f: impl FnOnce(&App) -> R) -> R {
     APP.with(|cell| f(&cell.borrow()))
 }
@@ -404,6 +412,11 @@ impl App {
             }
             let which = dom::get_attr_el(&sw, "data-extras-switch").unwrap_or_default();
             self.toggle_extras_wifi(&which);
+            return;
+        }
+        if let Some(btn) = dom::closest(&target, "[data-cards-toggle]") {
+            let screen = dom::get_attr_el(&btn, "data-cards-toggle").unwrap_or_default();
+            self.toggle_cards(&screen);
             return;
         }
         if dom::closest(&target, "[data-back]").is_some() {
@@ -1298,9 +1311,6 @@ impl App {
 
     pub fn go(&mut self, screen_id: &str) {
         if dom::by_id(&format!("screen-{screen_id}")).is_none() {
-            return;
-        }
-        if screen_id == "archive" && !self.egg.archive_unlocked {
             return;
         }
         if screen_id == "banner" && self.active_screen != "banner" {
@@ -2234,6 +2244,75 @@ impl App {
         );
     }
 
+    pub fn cards_hidden(&self, screen: &str) -> bool {
+        self.prefs
+            .get(&format!("ui.hideCards.{screen}"))
+            .map(|value| matches!(value.as_str(), "true" | "1" | "on"))
+            .unwrap_or(false)
+    }
+
+    /// Mirrors the per-page "hide cards" preference onto the screen class and
+    /// keeps every toggle button (header icon and restore row) labelled.
+    pub fn apply_cards_visibility(&self) {
+        for (screen, label) in CARD_PAGES {
+            let hidden = self.cards_hidden(screen);
+            if let Some(section) = dom::by_id(&format!("screen-{screen}")) {
+                dom::toggle_class(&section, "is-cards-hidden", hidden);
+            }
+            let aria = if hidden {
+                format!("Show cards on {label}")
+            } else {
+                format!("Hide cards on {label}")
+            };
+            let title = if hidden { "Show cards" } else { "Hide cards" };
+            for button in dom::qsa(&format!("[data-cards-toggle='{screen}']")) {
+                // Only the header icon is a pressed-state toggle; the "Show
+                // cards" recovery button inside the note is a plain action.
+                if button.class_list().contains("card-toggle") {
+                    dom::set_attr_el(&button, "aria-pressed", if hidden { "true" } else { "false" });
+                }
+                dom::set_attr_el(&button, "aria-label", &aria);
+                dom::set_attr_el(&button, "title", title);
+            }
+        }
+    }
+
+    fn toggle_cards(&mut self, screen: &str) {
+        if !CARD_PAGES.iter().any(|(key, _)| *key == screen) {
+            return;
+        }
+        let hidden = !self.cards_hidden(screen);
+        self.prefs.insert(
+            format!("ui.hideCards.{screen}"),
+            if hidden { "true" } else { "false" }.to_string(),
+        );
+        self.save_ui_pref(&format!("hideCards.{screen}"), hidden);
+        self.apply_cards_visibility();
+        if let Some(section) = dom::by_id(&format!("screen-{screen}")) {
+            dom::remove_class(&section, "cards-just-toggled");
+            if let Some(html) = section.dyn_ref::<HtmlElement>() {
+                let _ = html.offset_width();
+            }
+            dom::add_class(&section, "cards-just-toggled");
+            let section_clone = section.clone();
+            Timeout::new(380, move || {
+                dom::remove_class(&section_clone, "cards-just-toggled");
+            })
+            .forget();
+            if let Some(html) = section.dyn_ref::<HtmlElement>() {
+                html.set_scroll_top(0);
+            }
+        }
+        self.toast(
+            if hidden {
+                "Cards hidden · tap the eye to bring them back"
+            } else {
+                "Cards shown"
+            },
+            if hidden { "layers" } else { "check" },
+        );
+    }
+
     pub(crate) fn save_ui_text(&self, key: &str, value: &str) {
         host::set_pref(&format!("ui.{key}"), value);
     }
@@ -2256,9 +2335,8 @@ impl App {
     }
 
     fn start_daemon(&mut self) {
-        if host::restart_service() {
-            self.toast("Starting the daemon", "refresh");
-            self.refresh_host(true);
+        if host::present() {
+            self.restart_daemon("Starting the daemon…");
         } else {
             self.toast("Could not start the daemon", "alert");
         }
@@ -2316,18 +2394,75 @@ impl App {
     }
 
     fn restart_service(&mut self) {
-        self.toast("Restarting the daemon…", "refresh");
-        let ok = host::restart_service();
-        self.toast(
-            &if ok {
-                "Stellarium daemon restarted"
-            } else if host::present() {
-                "Restart failed — check root"
+        if host::present() {
+            self.restart_daemon("Restarting the daemon…");
+        } else {
+            self.toast("Restart needs the Android app", "refresh");
+        }
+    }
+
+    /// Asks the Android bridge to stop and start the AZenith service, then
+    /// waits for its background status so the toast only claims success once
+    /// a fresh daemon PID reports `running`.
+    fn restart_daemon(&mut self, pending: &str) {
+        if self.restart_pending {
+            self.toast("Restart already in progress…", "refresh");
+            return;
+        }
+        if !host::restart_service() {
+            self.toast("Restart failed — check root", "alert");
+            return;
+        }
+        self.restart_pending = true;
+        self.toast(pending, "refresh");
+        self.poll_restart(0);
+    }
+
+    fn poll_restart(&mut self, attempt: u32) {
+        // Older shells only expose restartService() without a status method;
+        // keep their accepted/denied answer as the final result.
+        let Some(state) = host::restart_state() else {
+            self.restart_pending = false;
+            self.toast("Stellarium daemon restarted", "check");
+            self.refresh_host(true);
+            return;
+        };
+        let done = state
+            .get("done")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false);
+        if done {
+            let ok = state
+                .get("ok")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false);
+            self.restart_pending = false;
+            if ok {
+                self.toast("Stellarium daemon restarted", "check");
+                self.refresh_host(true);
             } else {
-                "Restart needs the Android app"
-            },
-            "refresh",
-        );
+                let message = state
+                    .get("message")
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("");
+                if message.is_empty() {
+                    self.toast("Restart failed — daemon did not report running", "alert");
+                } else {
+                    self.toast(&format!("Restart failed · {message}"), "alert");
+                }
+            }
+            return;
+        }
+        if attempt >= 220 {
+            self.restart_pending = false;
+            self.toast("Restart timed out — daemon did not report running", "alert");
+            return;
+        }
+        let next = attempt + 1;
+        Timeout::new(250, move || {
+            with_app_mut(|app| app.poll_restart(next));
+        })
+        .forget();
     }
 
     fn enter_game_space(&mut self) {

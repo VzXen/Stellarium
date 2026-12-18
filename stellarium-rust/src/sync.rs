@@ -1014,6 +1014,9 @@ impl App {
         // them here so the theme, palette, navigation and colour engine also
         // survive a cold start when root is unavailable.
         self.apply_appearance();
+        // A full host snapshot can merge mirrored `ui.hideCards.*` keys after
+        // the boot render, so re-sync the per-page flat layout here too.
+        self.apply_cards_visibility();
     }
 
     fn load_host_color(&mut self, raw: &str) {

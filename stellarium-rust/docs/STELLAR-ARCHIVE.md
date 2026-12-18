@@ -1,14 +1,18 @@
 # Stellar Archive — blueprint 6 + 26
 
-Status: **concept / belum diimplementasikan** (0 dari 32 egg terpasang di UI).
-Dokumen ini adalah acuan saat memasang easter egg di `index.html`, `app.js`, dan `styles.css`.
+Status: **terpasang di aplikasi** — 6 egg live aktif dan 26 concept tampil di
+Stellar Archive sebagai kartu dengan demo preview. Implementasinya ada di
+Rust/WASM:
 
-File pendamping:
+- `src/catalog.json` — katalog 32 entri yang dimuat aplikasi.
+- `src/eggs.rs` — trigger tap/long-press, sheet, render archive, demo/reset.
+- `src/banner.rs` — night whisper dan whisper banner.
+- `src/lib.rs` + `index.html` — delegasi event, target `data-egg` / `data-egg-press`, layar archive.
+- `styles.css` — animasi dan gaya archive.
 
-- `docs/stellar-archive-catalog.js` — data katalog lengkap (32 entri). Ini sumber kebenaran untuk id, selector, trigger, dan copy.
-- `index.html` — target tombol dan layar.
-- `app.js` — helper, trigger, archive, dan state.
-- `styles.css` — animasi dan tampilan archive.
+Dokumen ini adalah acuan rancangan awal; potongan JS di bawah tidak dipakai
+aplikasi. `docs/stellar-archive-catalog.js` tetap disimpan sebagai referensi
+data, sedangkan yang dimuat saat runtime adalah `src/catalog.json`.
 
 ---
 
@@ -34,6 +38,11 @@ File pendamping:
 ---
 
 ## 2. Arsitektur yang disarankan
+
+Catatan: aplikasi mengikuti bentuk yang sama dalam Rust (`EggState`,
+`App::handle_egg_tap`, `App::start_egg_press`, `App::render_archive`), dengan
+katalog dibaca dari `src/catalog.json`. Cuplikan JavaScript berikut adalah
+rancangan awal dan disimpan sebagai referensi.
 
 ### 2.1 Data dan state
 
@@ -124,7 +133,7 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 ### L01 — Quiet moon (`quiet-moon`)
 
 - **Target:** `.top-head .eyebrow` di Home.
-- **Perilaku sekarang:** teks statis “Stellarium”; tidak ada aksi.
+- **Perilaku sebelum egg:** teks statis “Stellarium”; tidak ada aksi.
 - **Trigger:** 7 tap dalam 3 detik.
 - **Efek:** titik `eyebrow-dot` membesar jadi crescent, ring pulse, lalu whisper “you knocked. it answered.”
 - **Selesai:** `markEggFound('quiet-moon')` + kelas sementara `is-egg-found`.
@@ -136,7 +145,7 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 ### L02 — Observatory (`observatory`)
 
 - **Target:** `#appSearch` + `renderApps()`.
-- **Perilaku sekarang:** input memfilter `apps`; `#appEmpty` muncul kalau kosong.
+- **Perilaku sebelum egg:** input memfilter `apps`; `#appEmpty` muncul kalau kosong.
 - **Trigger:** query persis `moon` atau `observatory` (case-insensitive, trim).
 - **Efek:** satu hasil tersembunyi di atas daftar: “Observatory · not installed · the sky is”. Klik membuka sheet `observatory`.
 - **Isi sheet:** star map SVG sederhana, fase bulan hari ini, satu fakta acak dari 5 baris.
@@ -148,7 +157,7 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 ### L03 — Night whisper (`night-whisper`)
 
 - **Target:** `#bannerWhisperLayer` + `showBannerWhisper()`.
-- **Perilaku sekarang:** satu timer self-rescheduling 12–28 detik, memilih dari `BANNER_WHISPERS`, menghormati `state.appearance.reduceMotion`.
+- **Perilaku sebelum egg:** satu timer self-rescheduling 12–28 detik, memilih dari `BANNER_WHISPERS`, menghormati `state.appearance.reduceMotion`.
 - **Trigger:** waktu lokal 00:00–00:02, 03:33–03:35, atau fase bulan penuh (iluminasi > 98%).
 - **Efek:** baris khusus menggantikan whisper acak: “you're up late”, “3:33, make a wish”, “the moon is full tonight”.
 - **Selesai:** `markEggFound('night-whisper')` saat baris khusus pertama muncul.
@@ -159,7 +168,7 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 ### L04 — Stella tickle (`stella-tickle`)
 
 - **Target:** `#screen-about .about-avatar`.
-- **Perilaku sekarang:** statis.
+- **Perilaku sebelum egg:** statis.
 - **Trigger:** 5 tap dalam 2,5 detik.
 - **Efek:** avatar hop/squish, toast “Stella says hi.”, dan baris tersembunyi “made with moonlight” muncul di bawah versi.
 - **Selesai:** `markEggFound('stella-tickle')`.
@@ -170,7 +179,7 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 ### L05 — Wish star (`wish-star`)
 
 - **Target:** `.hero-banner` di Home.
-- **Perilaku sekarang:** tap/Enter membuka `#bannerMenuLayer`.
+- **Perilaku sebelum egg:** tap/Enter membuka `#bannerMenuLayer`.
 - **Trigger:** long-press 650ms, hanya 21:00–04:00 waktu lokal (bukan tema banner—tema bisa dikunci).
 - **Efek:** shooting star melintas di banner + toast “wish received · look up”.
 - **Selesai:** `markEggFound('wish-star')`.
@@ -182,9 +191,9 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 ### L06 — Stellar Archive (`stellar-archive`)
 
 - **Target:** `#screen-about .about-version`.
-- **Perilaku sekarang:** teks statis “Version 5.7.1 (2829-…-MoonShot-Beta)”.
+- **Perilaku sebelum egg:** teks statis “Version 5.7.1 (2829-…-MoonShot-Beta)”.
 - **Trigger:** 7 tap dalam 3 detik.
-- **Efek:** buka `#screen-archive`, tambahkan row “Stellar Archive” di About, dan tampilkan counter.
+- **Efek:** buka `#screen-archive`, catat secret `stellar-archive`, dan tampilkan toast unlock. Row “Stellar Archive” di About selalu terlihat dan bisa membuka archive langsung dengan satu tap.
 - **Selesai:** `markEggFound('stellar-archive')` + `eggState.archiveUnlocked = true`.
 - **Guard:** ini egg meta. Setelah terbuka, 7 tap lagi tetap membuka archive (bukan toast “sudah terbuka” yang membingungkan). Kalau user menekan row archive, satu tap cukup.
 - **A11y:** jadikan versi sebuah `<button class="about-version">` dengan `aria-label="Version details"`; `Enter`/`Space` dihitung tap.
@@ -196,12 +205,13 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 
 ### 4.1 Unlock
 
-- Sebelum unlock: tidak ada row, tidak ada layar, tidak ada jejak di UI.
-- Setelah unlock:
-  - row di About, group baru **Extras** (di atas Maintainer):
-    `Stellar Archive` · sub “6 secrets live · 26 on the shelf” · chip `0/6`.
-  - `go('archive')` tersedia.
-  - tambahkan `archive: 'about'` ke `parentScreen` supaya tombol back benar.
+- Row di About, section **Extras** (di atas Fork maintainer), selalu tampil:
+  `Stellar Archive` · sub “6 live secrets hidden in the app, with hints for every one.” · hitungan `0/6`.
+- `go('archive')` tersedia langsung; `render_archive()` membangun kedua grid saat layar dibuka.
+- Tombol back dari archive kembali ke About (`parentScreen.archive = 'about'`).
+- 7 tap pada `#aboutVersion` tetap menjadi jalan unlock: menandai secret
+  `stellar-archive`, menampilkan toast “Stellar Archive unlocked · 6 secrets live here”,
+  dan membuka archive. 7 tap berikutnya membuka archive tanpa toast unlock lagi.
 
 ### 4.2 Struktur layar
 
@@ -226,16 +236,17 @@ Toast ditemukan hanya untuk 6 egg live. Concept yang dibuka dari demo **tidak** 
 
 ### 4.3 Kartu
 
-- **Live, locked:** kode (`L01`), nama, permukaan (“Home · brand mark”), hint. Tanpa spoiler trigger.
-- **Live, found:** sama + baris “found” dan waktu ditemukan (opsional, in-memory).
-- **Concept:** kode (`A01`), nama, permukaan, effort, tombol **Preview**.
-- **Preview:** membuka modal yang menjelaskan trigger asli + mock efek. Label jelas “Demo · belum terpasang”. Tidak menambah `found`.
+- **Live, locked:** chip `Hidden`, kode (`L01`), nama, permukaan (“Home brand mark”), hint, status “Still out there”.
+- **Live, found:** chip `Found`, kode, nama, permukaan, baris `found`, status “Found in this session” (in-memory).
+- **Concept:** chip `Concept`, kode (`A01`), nama, permukaan, trigger, tombol **Preview** (hanya terlihat saat Demo mode aktif).
+- **Preview:** membuka sheet dengan kicker `Concept <kode>` dan sub “Demo · not wired”, menjelaskan trigger asli + mock efek. Tidak menambah `found`.
 
 ### 4.4 Demo mode dan reset
 
-- Toggle “Demo mode” di footer archive: menampilkan tombol Preview di semua kartu concept.
-- “Reset progress” hanya muncul saat demo mode aktif; pakai `openModal` konfirmasi; mengosongkan `found` dan counter, tidak menghapus unlock archive (biar tidak mentok).
-- Jangan taruh “Show all easter eggs” di Settings. Itu membocorkan discovery dan menambah permanent UI.
+- Toggle “Demo mode” di Archive tools: menampilkan tombol Preview di semua kartu concept dan toast “Demo mode · concept previews unlocked” / “Demo mode off”.
+- “Reset progress” (`#archiveResetRow`) hanya tampil saat demo mode aktif; membuka modal konfirmasi, lalu mengosongkan `found`, flag whisper, dan demo. Kalau archive sudah pernah di-unlock, `stellar-archive` dipertahankan di `found` supaya tidak mentok.
+- Progress disimpan in-memory untuk sesi itu saja; footer archive menyatakannya (“Progress lives in this session only. Nothing here changes device settings.”).
+- Tidak ada “Show all easter eggs” di Settings; archive dibuka lewat row About.
 
 ### 4.5 Performa
 
@@ -322,41 +333,44 @@ Kolom **Aksi normal** penting: egg tidak boleh merusak perilaku ini.
 
 ## 6. Urutan implementasi
 
+Phase 0–2 dan 4 sudah terpasang; item QA manual yang belum dicakup otomasi
+dibiarkan tidak dicentang.
+
 ### Phase 0 — fondasi
 
-- [ ] Tambah `data-egg` / `data-egg-press` ke target.
-- [ ] Tambah `eggState`, `eggTap`, `markEggFound`, `eggName`.
-- [ ] Tambah satu delegated `pointerdown/move/up` untuk long-press.
-- [ ] Tambah `@media (prefers-reduced-motion: reduce)` untuk kelas egg.
-- [ ] Pastikan tidak ada `setInterval` baru.
+- [x] Tambah `data-egg` / `data-egg-press` ke target.
+- [x] Tambah state egg, helper tap, `mark_egg_found`, dan nama dari katalog (`EggState` di `state.rs`, helper di `eggs.rs`).
+- [x] Tambah satu delegasi `pointerdown/move/up` untuk long-press.
+- [x] Tambah `@media (prefers-reduced-motion: reduce)` untuk kelas egg.
+- [x] Tidak ada `setInterval` baru (hanya `Timeout` yang sudah ada).
 
 ### Phase 1 — archive (L06)
 
-- [ ] Row Extras di About.
-- [ ] `#screen-archive` + `parentScreen.archive = 'about'`.
-- [ ] Render live + concept grid dari katalog.
-- [ ] Counter, demo toggle, reset.
-- [ ] Unlock 7 tap di `.about-version`.
-- [ ] QA: back, Escape, focus, search `Ctrl+K` tidak bocor.
+- [x] Row Extras di About (selalu tampil, membuka archive langsung).
+- [x] `#screen-archive` + back ke About.
+- [x] Render live + concept grid dari `src/catalog.json`.
+- [x] Counter, demo toggle, reset.
+- [x] Unlock 7 tap di `.about-version`.
+- [ ] QA manual: Escape, focus return, search `Ctrl+K` tidak bocor (back dan alur buka/unlock dicakup `verify_prefs.mjs`).
 
 ### Phase 2 — egg mudah
 
-- [ ] L01 Quiet moon.
-- [ ] L04 Stella tickle.
-- [ ] L02 Observatory.
-- [ ] Cek accidental tap: 7 tap pada eyebrow tidak memicu navigasi; 5 tap avatar tidak membuka apa pun.
+- [x] L01 Quiet moon.
+- [x] L04 Stella tickle.
+- [x] L02 Observatory.
+- [ ] Cek manual accidental tap: 7 tap pada eyebrow tidak memicu navigasi; 5 tap avatar tidak membuka apa pun.
 
 ### Phase 3 — ambient & gesture
 
-- [ ] L03 Night whisper (tanpa timer baru).
-- [ ] L05 Wish star (suppress banner menu).
-- [ ] Tes reduced motion, pointer cancel, scroll di banner, keyboard.
+- [x] L03 Night whisper (tanpa timer baru).
+- [x] L05 Wish star (suppress banner menu).
+- [ ] Tes manual reduced motion, pointer cancel, scroll di banner, keyboard.
 
 ### Phase 4 — concept
 
-- [ ] Preview A01–A26 dari archive (mock saja).
-- [ ] Promosikan hanya kalau guard di tabel sudah teruji.
-- [ ] Jangan menaikkan jumlah live di atas 6 tanpa alasan kuat.
+- [x] Preview A01–A26 dari archive (mock saja).
+- [ ] Promosikan concept hanya kalau guard di tabel sudah teruji.
+- [x] Jumlah live tetap 6.
 
 ---
 
@@ -397,7 +411,7 @@ Kolom **Aksi normal** penting: egg tidak boleh merusak perilaku ini.
 - [ ] Update card masih membuka modal update.
 - [ ] Search app masih menampilkan `#appEmpty` dengan benar.
 - [ ] Boost, GPU cap, power menu, social, changelog masih berfungsi.
-- [ ] `node --check app.js` bersih; tidak ada ID ganda.
+- [ ] `cargo test --lib` dan harness browser (`verify_prefs.mjs`) bersih; tidak ada ID ganda.
 
 ---
 
@@ -410,7 +424,7 @@ Kolom **Aksi normal** penting: egg tidak boleh merusak perilaku ini.
 - Found: “Found · {date}” (opsional)
 - Unlock toast: “Stellar Archive unlocked · 6 secrets live here”
 - Counter: `{found}/6 live · 26 on the shelf`
-- Demo label: “Demo · belum terpasang”
+- Demo label: “Demo · not wired”
 - Reset: “Reset egg progress? Found secrets will be hidden again.”
 
 **Whisper**
@@ -448,10 +462,10 @@ Kalau sebuah egg memaksa salah satu di atas berubah, egg itu belum siap dipromos
 
 ## 10. Saat mulai coding
 
-1. Buka `docs/stellar-archive-catalog.js`; pilih egg berdasarkan `phase`.
+1. Buka `src/catalog.json`; pilih egg berdasarkan `phase`.
 2. Cek `selector` di `index.html`; kalau markup berubah, update katalog **dan** dokumen ini.
 3. Tambah `data-egg="<id>"` (atau `data-egg-press`) ke target.
-4. Tambah handler di dekat delegasi event yang sudah ada; jangan bikin listener baru per tombol.
-5. Tambah CSS di blok egg baru, bukan menyebar.
-6. Update `status` di katalog: `spec` → `partial` → `done`.
+4. Tambah handler di `eggs.rs` / delegasi event yang sudah ada; jangan bikin listener baru per tombol.
+5. Tambah CSS di blok egg, bukan menyebar.
+6. Update `status` di `src/catalog.json`: `spec` → `partial` → `done`.
 7. Jalankan QA checklist di atas sebelum menaikkan counter live.

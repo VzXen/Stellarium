@@ -26,6 +26,7 @@ impl App {
         self.render_recorder();
         self.render_automation();
         self.apply_appearance();
+        self.apply_cards_visibility();
     }
 
     pub fn render_apps(&self) {

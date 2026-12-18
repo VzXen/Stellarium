@@ -964,6 +964,9 @@ pub struct App {
     pub automation_fired: HashMap<String, String>,
     pub pending_automation: Option<AutomationDraft>,
     pub automation_seq: u32,
+    /// True while the Android bridge is restarting the AZenith service and
+    /// waiting for the daemon to report a fresh PID.
+    pub restart_pending: bool,
 }
 
 impl App {
@@ -1066,6 +1069,7 @@ impl App {
             automation_fired: HashMap::new(),
             pending_automation: None,
             automation_seq: 0,
+            restart_pending: false,
         }
     }
 

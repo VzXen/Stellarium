@@ -14,7 +14,7 @@
     "notes": "Do not use the profile avatar; it navigates to More. Make the eyebrow focusable. Reduced motion: static crescent + whisper.",
     "effort": "S",
     "phase": 2,
-    "status": "spec"
+    "status": "done"
   },
   {
     "id": "observatory",
@@ -31,7 +31,7 @@
     "notes": "Inject a hidden result in renderApps(); guard #appEmpty; open a dedicated sheet with a star map and a random fact. Mark found on open.",
     "effort": "M",
     "phase": 2,
-    "status": "spec"
+    "status": "done"
   },
   {
     "id": "night-whisper",
@@ -48,7 +48,7 @@
     "notes": "Use the existing showBannerWhisper scheduler. Add moonPhase() and special lines. Only when Home is active; once per condition per session; no new timer.",
     "effort": "M",
     "phase": 3,
-    "status": "partial"
+    "status": "done"
   },
   {
     "id": "stella-tickle",
@@ -65,7 +65,7 @@
     "notes": "Separate from .maint-card .avatar (A20). Hop/squish + toast; reveal \"made with moonlight\" under the version. No navigation.",
     "effort": "S",
     "phase": 2,
-    "status": "spec"
+    "status": "done"
   },
   {
     "id": "wish-star",
@@ -82,7 +82,7 @@
     "notes": "Suppress the banner-menu click after long-press. Cancel on pointerup/leave/cancel. Optional Shift+Enter. Static star for reduced motion.",
     "effort": "M",
     "phase": 3,
-    "status": "spec"
+    "status": "done"
   },
   {
     "id": "stellar-archive",
@@ -99,7 +99,7 @@
     "notes": "Unlock the About archive row and screen. Add parentScreen.archive = \"about\". If already unlocked, show a toast. This is the meta egg.",
     "effort": "M",
     "phase": 1,
-    "status": "spec"
+    "status": "done"
   },
   {
     "id": "echo-greeting",

@@ -349,6 +349,15 @@ pub fn restart_service() -> bool {
     bool0("restartService")
 }
 
+/// Background restart status reported by the Android bridge:
+/// `{"running": bool, "done": bool, "ok": bool, "message": "..."}`.
+/// `None` on older bridges (or the web preview) that only expose the
+/// accepted/denied `restartService` call.
+pub fn restart_state() -> Option<Value> {
+    let raw = call0("restartState")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
 pub fn set_adb(enabled: bool) -> bool {
     bool1("setAdb", &JsValue::from_bool(enabled))
 }

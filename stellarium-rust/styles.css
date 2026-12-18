@@ -560,7 +560,7 @@ a { color: inherit; text-decoration: none; }
 .screen::-webkit-scrollbar { display: none; }
 .screen.is-active {
   display: block;
-  animation: screenIn var(--dur-slow) var(--ease-out) both;
+  animation: screenIn var(--dur-base) var(--ease-out) both;
 }
 .no-motion .screen.is-active { animation: none; }
 /* Home is the heaviest screen. Replaying the enter animation every time the
@@ -568,8 +568,8 @@ a { color: inherit; text-decoration: none; }
    immediately; reduced-motion and no-motion still disable motion elsewhere. */
 #screen-home.is-active { animation: none; }
 @keyframes screenIn {
-  from { opacity: 0; transform: translate3d(0, 10px, 0); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .page-body {
@@ -734,7 +734,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--text-2);
   display: grid;
   place-items: center;
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  transition: background var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 .icon-btn:hover { background: var(--surface); color: var(--text); }
 .icon-btn:active { transform: scale(0.94); }
@@ -1019,6 +1019,7 @@ button.row:active { background: var(--surface-3); }
   font-size: 11.5px;
   line-height: 1.42;
   color: var(--text-3);
+  overflow-wrap: anywhere;
 }
 .row-sub.clamp {
   display: -webkit-box;
@@ -1116,7 +1117,7 @@ button.row:active { background: var(--surface-3); }
   background: var(--surface-3);
   border: 1px solid var(--line-strong);
   position: relative;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: background var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard);
 }
 .switch-knob {
   position: absolute;
@@ -1129,11 +1130,12 @@ button.row:active { background: var(--surface-3); }
   display: grid;
   place-items: center;
   color: var(--accent-ink);
-  transition: left 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), background 0.2s ease;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.26s var(--ease-spring), background var(--dur-base) var(--ease-standard);
 }
-.switch-knob .i { width: 11px; height: 11px; opacity: 0; stroke-width: 2.8; transition: opacity 0.16s ease; }
+.switch-knob .i { width: 11px; height: 11px; opacity: 0; stroke-width: 2.8; transition: opacity var(--dur-fast) var(--ease-standard); }
 .switch.is-on .switch-track { background: var(--accent); border-color: transparent; }
-.switch.is-on .switch-knob { left: 21px; background: var(--accent-ink); }
+.switch.is-on .switch-knob { transform: translate3d(18px, 0, 0); background: var(--accent-ink); }
 .switch.is-on .switch-knob .i { opacity: 1; color: var(--accent); }
 .switch:disabled { opacity: 0.38; pointer-events: none; }
 
@@ -3151,8 +3153,9 @@ button.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
   justify-content: center;
   gap: 3px;
   padding: 4px 2px;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition: background var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
+.tab-item:active { transform: scale(0.95); }
 .tab-item .tab-icon { width: calc(20px * var(--nav-scale)); height: calc(20px * var(--nav-scale)); }
 .tab-label {
   font-size: calc(8.5px * var(--nav-scale));
@@ -6859,4 +6862,145 @@ button.row.is-changed:hover { background: var(--surface-2); }
   .toast-action { transition: none; }
   .prefs-preset-add:active,
   .toast-action:active { transform: none; }
+}
+
+/* =========================================================
+   HIDE CARDS — per-page flat layout
+   The eye button in each page header hides the card surfaces
+   (fill, border, shadow) while keeping every row usable. The
+   choice is remembered per page in ui.hideCards.<screen>.
+   ========================================================= */
+
+.card-toggle .card-icon-show { display: none; }
+.card-toggle[aria-pressed="true"] .card-icon-hide { display: none; }
+.card-toggle[aria-pressed="true"] .card-icon-show { display: block; }
+.card-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.cards-hidden-note {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 7px 8px 7px 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.cards-hidden-note .i { width: 14px; height: 14px; color: var(--text-3); }
+.cards-hidden-note span { flex: 1; min-width: 0; }
+.cards-show-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
+}
+.cards-show-btn:hover { background: var(--accent-wash); }
+.cards-show-btn:active { transform: scale(0.96); }
+
+.screen.is-cards-hidden .cards-hidden-note {
+  display: flex;
+  animation: cardsNoteIn var(--dur-base) var(--ease-out) both;
+}
+.screen.cards-just-toggled .cards-hidden-note {
+  animation: cardsNoteIn var(--dur-base) var(--ease-out) both;
+}
+@keyframes cardsNoteIn {
+  from { opacity: 0; transform: translate3d(0, -5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Flat mode: content stays, the card containers stop drawing a box. */
+.screen.is-cards-hidden .card,
+.screen.is-cards-hidden .group,
+.screen.is-cards-hidden .info-banner,
+.screen.is-cards-hidden .update-card,
+.screen.is-cards-hidden .telemetry,
+.screen.is-cards-hidden .identity-card,
+.screen.is-cards-hidden .app-id-card,
+.screen.is-cards-hidden .service-card,
+.screen.is-cards-hidden .slider-card,
+.screen.is-cards-hidden .preset-card,
+.screen.is-cards-hidden .preview-card,
+.screen.is-cards-hidden .maint-card,
+.screen.is-cards-hidden .info-note,
+.screen.is-cards-hidden .unsupported-note,
+.screen.is-cards-hidden .profile-card,
+.screen.is-cards-hidden .root-card,
+.screen.is-cards-hidden .learn-card,
+.screen.is-cards-hidden .game-space-card,
+.screen.is-cards-hidden .governor-card,
+.screen.is-cards-hidden .settings-meta,
+.screen.is-cards-hidden .egg-card,
+.screen.is-cards-hidden .archive-meter {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.screen.is-cards-hidden .governor-glow {
+  display: none;
+}
+.screen.is-cards-hidden .settings-meta {
+  gap: 8px 12px;
+}
+.screen.is-cards-hidden .settings-meta-cell {
+  background: transparent;
+  padding: 4px 0;
+}
+.screen.is-cards-hidden .device-cell {
+  background: transparent;
+  border-color: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+.screen.is-cards-hidden .telemetry {
+  border-radius: 0;
+}
+.screen.is-cards-hidden .telemetry-foot {
+  padding-left: 0;
+  padding-right: 0;
+}
+.screen.is-cards-hidden .identity-card,
+.screen.is-cards-hidden .update-card,
+.screen.is-cards-hidden .learn-card,
+.screen.is-cards-hidden .game-space-card {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.screen.is-cards-hidden .identity-card:hover,
+.screen.is-cards-hidden .update-card:hover,
+.screen.is-cards-hidden .learn-card:hover,
+.screen.is-cards-hidden .game-space-card:hover,
+.screen.is-cards-hidden .governor-card:hover {
+  background: var(--surface);
+}
+.screen.is-cards-hidden .row.is-changed {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 62%);
+}
+
+.no-motion .cards-hidden-note,
+.no-motion .screen.cards-just-toggled .cards-hidden-note {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cards-hidden-note,
+  .screen.cards-just-toggled .cards-hidden-note {
+    animation: none !important;
+  }
+  .cards-show-btn,
+  .switch-knob,
+  .tab-item { transition: none; }
 }
