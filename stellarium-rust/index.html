@@ -550,13 +550,13 @@
                 </div>
               </section>
 
-              <button class="card learn-card" data-action="guide">
+              <button class="card learn-card" data-nav="about">
                 <span class="icon-tile accent"><svg class="i"><use href="#i-book"/></svg></span>
                 <span class="learn-copy">
                   <strong>Learn more</strong>
-                  <span>Documentation, changelog, kernel internals, and the support group — all in one place.</span>
+                  <span>Release notes, source code, licenses and support links — all in About.</span>
                 </span>
-                <svg class="chev"><use href="#i-external"/></svg>
+                <svg class="chev"><use href="#i-chevron-right"/></svg>
               </button>
 
             </div>
@@ -1156,7 +1156,7 @@
 
               <div class="settings-meta" aria-label="App and device information">
                 <div class="settings-meta-cell"><span>Package</span><b id="settingsPackage">dev.vzxen.stellarium</b></div>
-                <div class="settings-meta-cell"><span>Device uptime</span><b id="deviceUptime">0h 42m 19s</b></div>
+                <div class="settings-meta-cell"><span>Device uptime</span><b id="deviceUptime">—</b></div>
                 <div class="settings-meta-cell"><span>Updated</span><b id="settingsBuildDate">—</b></div>
                 <div class="settings-meta-cell"><span>Author</span><b>ArchHaven</b><small class="meta-fork">forked by <span>VzXen</span></small></div>
                 <div class="settings-meta-cell"><span>Version code</span><b id="settingsVersionCode">—</b></div>
@@ -1377,12 +1377,18 @@
                 </button>
                 <button class="row" data-action="social" data-social="Telegram">
                   <span class="row-icon"><svg class="i"><use href="#i-telegram"/></svg></span>
-                  <span class="row-main"><span class="row-title">Telegram channel</span></span>
+                  <span class="row-main">
+                    <span class="row-title">Support group</span>
+                    <span class="row-sub">Ask for help in the Telegram group</span>
+                  </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
                 <button class="row" data-action="social" data-social="GitHub">
                   <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
-                  <span class="row-main"><span class="row-title">Report a bug</span></span>
+                  <span class="row-main">
+                    <span class="row-title">Report a bug</span>
+                    <span class="row-sub">Open an issue on the Stellarium repository</span>
+                  </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
               </div>
@@ -2761,14 +2767,14 @@
                   </div>
 
                   <div class="gs-links">
-                    <button class="gs-link-card" data-action="gs-open-about">
+                    <button class="gs-link-card" data-action="social" data-social="Telegram">
                       <span class="gs-blob gs-blob-link"><svg class="i"><use href="#i-heart"/></svg></span>
-                      <span><strong>Support us</strong><small>Help development, keep Stellarium improving</small></span>
+                      <span><strong>Support group</strong><small>Ask questions and share feedback on Telegram</small></span>
                       <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
                     </button>
                     <button class="gs-link-card" data-action="gs-open-about">
                       <span class="gs-blob gs-blob-link"><svg class="i"><use href="#i-info"/></svg></span>
-                      <span><strong>Learn more</strong><small>Documentation, source, changelog and internals</small></span>
+                      <span><strong>Learn more</strong><small>About Stellarium, source code, licenses and credits</small></span>
                       <svg class="gs-chevron"><use href="#i-chevron-right"/></svg>
                     </button>
                   </div>
@@ -3634,11 +3640,23 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <button class="row" data-action="social" data-social="GitHub">
+                <button class="row" data-action="social" data-social="ForkGitHub">
                   <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Source Code</span>
-                    <span class="row-sub">View source code on GitHub</span>
+                    <span class="row-sub">Stellarium fork on GitHub</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+
+              <div class="section-head"><h2>Releases</h2></div>
+              <div class="group">
+                <button class="row" data-action="changelog">
+                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Changelog</span>
+                    <span class="row-sub">Release notes from the bundled changelog</span>
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
@@ -3690,27 +3708,27 @@
                 <div class="socials">
                   <button class="social-btn" data-action="social" data-social="OriginalGitHub" aria-label="Original AZenith repository on GitHub"><svg class="i"><use href="#i-github"/></svg></button>
                   <button class="social-btn" data-action="social" data-social="OriginalX" aria-label="Original maintainer on X"><svg class="i"><use href="#i-x"/></svg></button>
-                  <button class="social-btn" data-action="social" data-social="Telegram" aria-label="Telegram"><svg class="i"><use href="#i-telegram"/></svg></button>
+                  <button class="social-btn" data-action="social" data-social="Telegram" aria-label="Support group on Telegram"><svg class="i"><use href="#i-telegram"/></svg></button>
                 </div>
               </section>
 
-              <div class="section-head"><h2>With thanks</h2></div>
+              <div class="section-head"><h2>Built with</h2></div>
               <div class="group">
                 <div class="collab-row">
-                  <span class="avatar-letter">KP</span>
-                  <div class="collab-main"><div class="collab-name">Kernel profiles</div><div class="collab-role">@lumen · 46 presets</div></div>
+                  <span class="avatar-letter">RS</span>
+                  <div class="collab-main"><div class="collab-name">Rust + WebAssembly</div><div class="collab-role">Interface runtime</div></div>
                 </div>
                 <div class="collab-row">
-                  <span class="avatar-letter green">QA</span>
-                  <div class="collab-main"><div class="collab-name">QA &amp; testing</div><div class="collab-role">@kite · 9 devices</div></div>
+                  <span class="avatar-letter green">WB</span>
+                  <div class="collab-main"><div class="collab-name">wasm-bindgen + web-sys</div><div class="collab-role">WebView bindings</div></div>
                 </div>
                 <div class="collab-row">
-                  <span class="avatar-letter avatar-letter-dc">DC</span>
-                  <div class="collab-main"><div class="collab-name">Documentation</div><div class="collab-role">@mori</div></div>
+                  <span class="avatar-letter avatar-letter-dc">GL</span>
+                  <div class="collab-main"><div class="collab-name">gloo + serde</div><div class="collab-role">Timers and JSON state</div></div>
                 </div>
                 <div class="collab-row">
-                  <span class="avatar-letter avatar-letter-nt">NT</span>
-                  <div class="collab-main"><div class="collab-name">Nightly testers</div><div class="collab-role">@nightly · 120 builds</div></div>
+                  <span class="avatar-letter avatar-letter-nt">NU</span>
+                  <div class="collab-main"><div class="collab-name">Noph UI</div><div class="collab-role">Material You colour roles (MIT)</div></div>
                 </div>
               </div>
 
@@ -4039,7 +4057,7 @@
                 <span class="onboard-status-icon"><svg class="i"><use href="#i-info"/></svg></span>
                 <span><strong>Not checked yet</strong><small>Run the environment check to continue.</small></span>
               </div>
-              <button class="onboard-link" type="button" data-action="open-channel">Need help? Open the support group</button>
+              <button class="onboard-link" type="button" data-action="social" data-social="Telegram">Need help? Open the support group</button>
             </section>
 
             <section class="onboard-page" data-onboard-page="2">

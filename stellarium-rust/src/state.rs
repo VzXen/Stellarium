@@ -750,6 +750,8 @@ pub struct App {
     pub gs_settings_section: String,
     pub onboard: OnboardState,
     pub banner_return: String,
+    /// Detail-screen return target when About is opened from Game Space.
+    pub about_return: Option<String>,
     pub current_app_id: Option<String>,
     pub filter: String,
     /// When true the Apps list only shows profiles with at least one override.
@@ -811,7 +813,6 @@ pub struct App {
     /// it will be gone after a restart.
     pub banner_photo_unsaved: bool,
     pub banner_whisper_timer: Option<Timeout>,
-    pub boot_time: f64,
     pub cache: String,
     pub catalog: Vec<EggCatalogEntry>,
     pub prefs: HashMap<String, String>,
@@ -883,6 +884,7 @@ impl App {
             gs_settings_section: "general".into(),
             onboard: OnboardState::default(),
             banner_return: "appearance".into(),
+            about_return: None,
             current_app_id: Some("ml".into()),
             filter: "all".into(),
             only_overridden: false,
@@ -928,7 +930,6 @@ impl App {
             palette_pick_pending: false,
             banner_photo_unsaved: false,
             banner_whisper_timer: None,
-            boot_time: js_sys::Date::now(),
             cache: "—".into(),
             catalog,
             prefs: HashMap::new(),

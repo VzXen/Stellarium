@@ -71,6 +71,37 @@ fn with_app_mut<R>(f: impl FnOnce(&mut App) -> R) -> R {
     crate::with_app_mut(f)
 }
 
+const CHANGELOG_MD: &str = include_str!("../changelog.md");
+
+/// Reads the newest `##` section heading and its `-` bullets from the bundled
+/// changelog so the dialog always matches the file shipped with the build.
+fn latest_changelog() -> (String, Vec<String>) {
+    let mut heading = String::new();
+    let mut items = Vec::new();
+    let mut in_latest = false;
+    for raw in CHANGELOG_MD.lines() {
+        let line = raw.trim();
+        if let Some(title) = line.strip_prefix("## ") {
+            if in_latest {
+                break;
+            }
+            heading = title.trim().to_string();
+            in_latest = true;
+            continue;
+        }
+        if !in_latest {
+            continue;
+        }
+        if let Some(item) = line.strip_prefix("- ") {
+            let text = item.trim().replace('`', "");
+            if !text.is_empty() {
+                items.push(text);
+            }
+        }
+    }
+    (heading, items)
+}
+
 impl App {
     pub fn open_modal(&mut self, options: ModalOptions) {
         let tone_class = match options.tone.as_str() {
@@ -418,17 +449,18 @@ impl App {
 
     pub fn show_licenses(&mut self) {
         let mut options = ModalOptions::new("Open source licenses");
-        options.body = "Stellarium is distributed under the Apache License, Version 2.0.".into();
+        options.body = "Stellarium is distributed under the Apache License, Version 2.0 and builds on AZenith. Third-party notices live in NOTICE.md in the repository.".into();
         options.icon = "i-file-lines".into();
         options.tone = "neutral".into();
         options.confirm_label = "Close".into();
         options.hide_cancel = true;
         options.list = vec![
             "Apache License 2.0 · Stellarium".into(),
-            "Material Components · Apache 2.0".into(),
-            "Kotlin coroutines · Apache 2.0".into(),
-            "Retrofit · Apache 2.0".into(),
-            "Full license texts ship with the APK.".into(),
+            "AZenith · Apache 2.0 (original project)".into(),
+            "Encore Tweaks, Rianixia-ThermalCore · Apache 2.0".into(),
+            "VMTouch · BSD 3-Clause; KTweak · BSD 2-Clause".into(),
+            "Noph UI · MIT; aya · MIT or Apache 2.0".into(),
+            "Full license and notice texts: LICENSE and NOTICE.md in the repository".into(),
         ];
         self.open_modal(options);
     }
@@ -540,24 +572,28 @@ impl App {
     }
 
     pub fn show_changelog(&mut self) {
-        let version = if self.host.app_version.is_empty() {
-            "Stellarium".to_string()
+        let (heading, items) = latest_changelog();
+        let title = if !heading.is_empty() {
+            heading
+        } else if self.host.app_version.is_empty() {
+            "Stellarium changelog".to_string()
         } else {
             format!("Stellarium {}", self.host.app_version)
         };
-        let mut options = ModalOptions::new(&version);
-        options.body = "What changed in this build.".into();
+        let mut options = ModalOptions::new(&title);
+        options.body = if items.is_empty() {
+            "No release notes are bundled in this build.".to_string()
+        } else {
+            format!(
+                "{} entries from the newest section of the bundled changelog. Scroll to read them all.",
+                items.len()
+            )
+        };
         options.icon = "i-file-lines".into();
         options.tone = "neutral".into();
         options.confirm_label = "Done".into();
         options.hide_cancel = true;
-        options.list = vec![
-            "Controls for MediaTek FPSGO, governors and bypass charging".into(),
-            "Per-app overrides for rendering, refresh rate and performance".into(),
-            "Color scheme preview with RGB channel controls".into(),
-            "Personalization now includes the Material Expressive color engine".into(),
-            "Device information and support entries in Settings".into(),
-        ];
+        options.list = items;
         self.open_modal(options);
     }
 

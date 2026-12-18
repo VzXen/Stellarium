@@ -384,6 +384,9 @@ impl App {
         }
         if let Some(nav) = dom::closest(&target, "[data-nav]") {
             let screen = dom::get_attr_el(&nav, "data-nav").unwrap_or_else(|| "home".into());
+            if screen == "about" {
+                self.about_return = None;
+            }
             self.go(&screen);
             return;
         }
@@ -722,7 +725,10 @@ impl App {
             "session-close" => self.close_session_summary(),
             "gs-open-tweaks" => self.go("tweaks"),
             "gs-open-appearance" => self.go("appearance"),
-            "gs-open-about" => self.show_changelog(),
+            "gs-open-about" => {
+                self.about_return = Some("gamespace".into());
+                self.go("about");
+            }
             "gs-wallpaper" => self.pick_banner_photo(),
             "gs-wallpaper-reset" => {
                 self.use_default_banner();
@@ -732,9 +738,13 @@ impl App {
             "social" => {
                 let social = dom::get_attr_el(&action_el, "data-social").unwrap_or_else(|| "link".into());
                 let (url, label) = match social.as_str() {
-                    "Telegram" => ("https://t.me/ArchHavenDisc", "Telegram"),
-                    "ForkGitHub" => ("https://github.com/VzXen/Stellarium", "Stellarium fork"),
-                    "GitHub" | "OriginalGitHub" => {
+                    "Telegram" => ("https://t.me/ArchHavenDisc", "support group on Telegram"),
+                    "ForkGitHub" => ("https://github.com/VzXen/Stellarium", "Stellarium on GitHub"),
+                    "GitHub" => (
+                        "https://github.com/VzXen/Stellarium/issues",
+                        "Stellarium issue tracker",
+                    ),
+                    "OriginalGitHub" => {
                         ("https://github.com/Liliya2727/AZenith", "AZenith on GitHub")
                     }
                     "X" | "OriginalX" => ("https://x.com/Zexshia", "Zexshia on X"),
@@ -1295,6 +1305,12 @@ impl App {
             self.render_game_space();
             self.render_gs_view();
         }
+        if screen_id == "appearance" || screen_id == "gamespace" {
+            self.update_clock();
+        }
+        if screen_id == "more" {
+            self.update_uptime();
+        }
         // Launcher icons load one per tick, and only for screens that show
         // them; leaving those screens cancels any queued tick.
         self.schedule_visible_icons();
@@ -1306,15 +1322,17 @@ impl App {
             self.go(&target);
             return;
         }
-        let parent = match self.active_screen.as_str() {
-            "app" => "apps",
-            "advanced" | "appearance" | "about" | "experimental" | "history" => "more",
-            "banner" => "appearance",
-            "archive" => "about",
-            "fpsgo" | "governor" | "bypass" | "color" | "preferences" => "tweaks",
-            _ => "home",
+        let current = self.active_screen.clone();
+        let parent: String = match current.as_str() {
+            "app" => "apps".into(),
+            "advanced" | "appearance" | "experimental" | "history" => "more".into(),
+            "about" => self.about_return.take().unwrap_or_else(|| "more".into()),
+            "banner" => "appearance".into(),
+            "archive" => "about".into(),
+            "fpsgo" | "governor" | "bypass" | "color" | "preferences" => "tweaks".into(),
+            _ => "home".into(),
         };
-        self.go(parent);
+        self.go(&parent);
     }
 
     /// Handles one Android back press. Layers close first, then the current
@@ -1516,13 +1534,14 @@ impl App {
 
     fn update_clock(&mut self) {
         let now = js_sys::Date::new_0();
-        let time = format!("{:02}:{:02}", now.get_hours(), now.get_minutes());
+        let hour = now.get_hours();
+        let time = format!("{:02}:{:02}", hour, now.get_minutes());
         dom::set_text("#statusTime", &time);
         dom::set_text("#previewTime", &time);
         dom::set_text("#gsTime", &time);
         if self.appearance.theme == "auto" {
             // Cross the 06:00 / 18:00 boundary without waiting for a reload.
-            let resolved = data::auto_theme_for_hour(now.get_hours());
+            let resolved = data::auto_theme_for_hour(hour);
             let current = dom::by_id("device")
                 .and_then(|device| device.get_attribute("data-theme"))
                 .unwrap_or_default();
@@ -1535,40 +1554,30 @@ impl App {
             // waits for the live read to replace it.
             self.render_host_telemetry_view(false);
         }
-        self.render_greeting();
+        // The 30-second tick used to rewrite the banner theme, its controls and
+        // four labels even when the hour bucket had not changed. Only refresh
+        // them when the greeting, saved name or active banner theme differs.
+        let greeting = Self::greeting_for_hour(hour);
+        let greeting_stale = dom::by_id("homeGreeting")
+            .and_then(|el| el.text_content())
+            .as_deref()
+            != Some(greeting);
+        let name_stale = dom::by_id("homeUserName")
+            .and_then(|el| el.text_content())
+            .as_deref()
+            != Some(self.more.display_name.as_str());
+        let theme = self.current_banner_theme(hour as i32);
+        let theme_stale = dom::by_id("device")
+            .and_then(|device| device.get_attribute("data-banner-theme"))
+            .as_deref()
+            != Some(theme.as_str());
+        if greeting_stale || name_stale || theme_stale {
+            self.render_greeting();
+        }
     }
 
-    fn update_uptime(&mut self) {
-        let uptime = if host::present() {
-            if self.host_live && self.host.connected && self.host.uptime > 0 {
-                Some(self.host.uptime)
-            } else {
-                // Never show the browser demo clock on a phone while the
-                // first live read is pending, cached, or root is missing.
-                None
-            }
-        } else if self.host.connected && self.host.uptime > 0 {
-            Some(self.host.uptime)
-        } else {
-            Some(((js_sys::Date::now() - self.boot_time) / 1000.0).floor() as u64 + 42 * 60 + 19)
-        };
-        let label = match uptime {
-            Some(uptime) => {
-                let hours = uptime / 3600;
-                let minutes = (uptime % 3600) / 60;
-                let seconds = uptime % 60;
-                format!("{hours}h {minutes}m {seconds}s")
-            }
-            None => "—".to_string(),
-        };
-        dom::set_text("#deviceUptime", &label);
-    }
-
-    fn render_greeting(&self) {
-        let now = js_sys::Date::new_0();
-        let hour = now.get_hours();
-        self.apply_banner_theme(hour as f64);
-        let greeting = if (5..12).contains(&hour) {
+    fn greeting_for_hour(hour: u32) -> &'static str {
+        if (5..12).contains(&hour) {
             "Morning"
         } else if (12..17).contains(&hour) {
             "Afternoon"
@@ -1576,7 +1585,39 @@ impl App {
             "Evening"
         } else {
             "Night"
+        }
+    }
+
+    fn update_uptime(&mut self) {
+        // The uptime cell only exists on Settings. Skip the per-second format
+        // and DOM write while any other screen is showing; go("more") refreshes
+        // it on entry.
+        if self.active_screen != "more" {
+            return;
+        }
+        let label = if host::present()
+            && self.host_live
+            && self.host.connected
+            && self.host.uptime > 0
+        {
+            let uptime = self.host.uptime;
+            let hours = uptime / 3600;
+            let minutes = (uptime % 3600) / 60;
+            let seconds = uptime % 60;
+            format!("{hours}h {minutes}m {seconds}s")
+        } else {
+            // Never show a placeholder clock while the first live read is
+            // pending, cached, or root is missing; the browser preview has no
+            // device uptime to report either.
+            "—".to_string()
         };
+        dom::set_text("#deviceUptime", &label);
+    }
+
+    fn render_greeting(&self) {
+        let hour = js_sys::Date::new_0().get_hours();
+        self.apply_banner_theme(hour as f64);
+        let greeting = Self::greeting_for_hour(hour);
         dom::set_text("#homeGreeting", greeting);
         dom::set_text("#previewGreeting", &format!("Good {},", greeting.to_lowercase()));
         dom::set_text("#homeUserName", &self.more.display_name);
