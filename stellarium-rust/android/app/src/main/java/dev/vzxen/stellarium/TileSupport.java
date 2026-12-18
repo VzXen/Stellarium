@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Small shared helper for the three Quick Settings tiles.
+ * Small shared helper for the Quick Settings tiles.
  *
  * <p>Tiles run outside the WebView, so they talk to the daemon directly with
  * the same root commands the manager uses. Nothing here touches the module

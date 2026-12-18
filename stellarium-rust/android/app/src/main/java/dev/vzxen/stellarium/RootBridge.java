@@ -75,6 +75,11 @@ public final class RootBridge {
     private static final String SESSION_HISTORY_MIRROR = API_DIR + "/session_history.json";
     private static final String DOWNLOAD_DIR = "/storage/emulated/0/Download";
     private static final String BACKUP_KEY = "ZexshiaAZenithSecuredKey";
+    private static final String AZENITH_CONFIG_DIR = "/data/adb/.config/AZenith";
+    private static final String AZENITH_API_ROOT = AZENITH_CONFIG_DIR + "/API";
+    private static final String RECORD_CMD_PATH = AZENITH_API_ROOT + "/record_cmd";
+    private static final String RECORD_STATE_PATH = AZENITH_API_ROOT + "/record_state";
+    private static final String FRAMERATE_DIR = AZENITH_CONFIG_DIR + "/frameratedata";
 
     /** Only commands this UI can produce are forwarded to profilesettings. */
     private static final Set<String> PROFILE_COMMANDS = new HashSet<>(Arrays.asList(
@@ -393,6 +398,8 @@ public final class RootBridge {
             root.put("labels", appLabels(applist));
             root.put("versions", appVersions(applist));
             root.put("sessions", sessionHistory(hasRoot));
+            root.put("extras", parseObject(extrasState()));
+            root.put("recorder", parseObject(recorderState()));
         } catch (Exception ignored) {
             // A malformed snapshot must never take the UI down. The Rust side
             // treats missing fields as "keep the current value".
@@ -461,7 +468,704 @@ public final class RootBridge {
         if (!root() || profile < 1 || profile > 3) {
             return false;
         }
-        return exec(SERVICE_BIN + " --profile " + profile, 30).code == 0;
+        boolean ok = exec(SERVICE_BIN + " --profile " + profile, 30).code == 0;
+        if (ok) {
+            // App-side per-profile panel rate. The daemon keeps owning the
+            // profile itself; switches made by the daemon are not changed.
+            applyStoredProfileRefresh(profile);
+        }
+        return ok;
+    }
+
+    /**
+     * Applies the panel refresh rate saved for a profile through Stellarium's
+     * own profile switch or the Quick Settings tile. Honest no-op for unknown
+     * values; the OS setting itself persists across reboots.
+     */
+    @JavascriptInterface
+    public boolean applyProfileRefresh(int profile) {
+        if (!root() || profile < 1 || profile > 3) {
+            return false;
+        }
+        String raw = prefs().getString("ui.profileRefresh." + profile, "");
+        if (raw == null || raw.trim().isEmpty()) {
+            return false;
+        }
+        String value = raw.trim();
+        if ("auto".equalsIgnoreCase(value)) {
+            return exec("settings delete system min_refresh_rate; settings delete system peak_refresh_rate", 15).code == 0;
+        }
+        int hz = (int) number(value, 0);
+        if (hz < 30 || hz > 240) {
+            return false;
+        }
+        return exec("settings put system min_refresh_rate " + hz
+                + "; settings put system peak_refresh_rate " + hz, 15).code == 0;
+    }
+
+    private void applyStoredProfileRefresh(int profile) {
+        try {
+            String raw = prefs().getString("ui.profileRefresh." + profile, "");
+            if (raw == null || raw.trim().isEmpty()) {
+                return;
+            }
+            String value = raw.trim();
+            if ("auto".equalsIgnoreCase(value)) {
+                exec("settings delete system min_refresh_rate; settings delete system peak_refresh_rate", 15);
+                return;
+            }
+            int hz = (int) number(value, 0);
+            if (hz >= 30 && hz <= 240) {
+                exec("settings put system min_refresh_rate " + hz
+                        + "; settings put system peak_refresh_rate " + hz, 15);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* System tweaks: animation scale, charge limit, DNS, kernel controls  */
+    /* ------------------------------------------------------------------ */
+
+    private static String cleanSetting(String value) {
+        if (value == null) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("null")) {
+            return "";
+        }
+        return trimmed;
+    }
+
+    private static String firstToken(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        for (String line : raw.split("\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                return trimmed.split("\\s+")[0];
+            }
+        }
+        return "";
+    }
+
+    private static JSONArray tokenArray(String raw) {
+        JSONArray out = new JSONArray();
+        if (raw == null) {
+            return out;
+        }
+        Set<String> seen = new HashSet<>();
+        for (String token : raw.trim().split("\\s+")) {
+            if (token.isEmpty() || token.length() > 32 || !token.matches("[A-Za-z0-9_.-]+")) {
+                continue;
+            }
+            if (seen.add(token)) {
+                try {
+                    out.put(token);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean validDnsHostname(String host) {
+        if (host == null) {
+            return false;
+        }
+        String value = host.trim();
+        if (value.isEmpty() || value.length() > 253 || value.indexOf('.') < 0) {
+            return false;
+        }
+        for (String label : value.split("\\.", -1)) {
+            if (label.isEmpty() || label.length() > 63) {
+                return false;
+            }
+            if (label.startsWith("-") || label.endsWith("-")) {
+                return false;
+            }
+            for (int i = 0; i < label.length(); i++) {
+                char c = label.charAt(i);
+                boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                        || (c >= '0' && c <= '9') || c == '-';
+                if (!ok) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean near(double value, double target) {
+        return Math.abs(value - target) < 0.01;
+    }
+
+    private static List<String> tokenList(String raw) {
+        List<String> out = new ArrayList<>();
+        if (raw == null) {
+            return out;
+        }
+        for (String token : raw.trim().split("\\s+")) {
+            if (!token.isEmpty() && token.matches("[A-Za-z0-9_-]{1,24}") && !out.contains(token)) {
+                out.add(token);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Reads every system-tweak target from the device in one root shell.
+     * Capability flags stay false when the kernel or Android setting does not
+     * expose a value, so the UI can show an honest unsupported state.
+     */
+    @JavascriptInterface
+    public String extrasState() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("available", false);
+            out.put("animMode", "");
+            out.put("animAvailable", false);
+            out.put("dnsMode", "");
+            out.put("dnsSpecifier", "");
+            out.put("dnsAvailable", false);
+            out.put("chargeSupported", false);
+            out.put("chargePath", "");
+            out.put("chargeCurrent", -1);
+            out.put("tcpAvailable", new JSONArray());
+            out.put("tcpCurrent", "");
+            out.put("tcpDefault", "");
+            out.put("cpuIdleAvailable", new JSONArray());
+            out.put("cpuIdleCurrent", "");
+            out.put("cpuIdleDefault", "");
+            out.put("wifiPowerSaveSupported", false);
+            out.put("wifiPowerSaveInterface", "");
+            out.put("wifiPowerSave", false);
+            out.put("wifiScanSupported", false);
+            out.put("wifiScanThrottle", false);
+            out.put("powerSupported", false);
+            out.put("powerStatus", "");
+            out.put("plugged", JSONObject.NULL);
+            if (!root()) {
+                return out.toString();
+            }
+            String command =
+                    "echo @anim; settings get global window_animation_scale 2>/dev/null;"
+                            + " settings get global transition_animation_scale 2>/dev/null;"
+                            + " settings get global animator_duration_scale 2>/dev/null;"
+                            + " echo @dnsMode; settings get global private_dns_mode 2>/dev/null;"
+                            + " echo @dnsSpec; settings get global private_dns_specifier 2>/dev/null;"
+                            + " echo @charge; for p in /sys/class/power_supply/battery/charge_control_end_threshold"
+                            + " /sys/class/power_supply/battery/charge_stop_level; do"
+                            + " if [ -e \"$p\" ]; then v=$(cat \"$p\" 2>/dev/null);"
+                            + " w=$([ -w \"$p\" ] && echo 1 || echo 0); echo \"$p $v w=$w\"; break; fi; done;"
+                            + " echo @tcp; cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null;"
+                            + " echo @tcpCur; cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null;"
+                            + " echo @cpuidle; cat /sys/devices/system/cpu/cpuidle/available_governors 2>/dev/null;"
+                            + " echo @cpuidleCur; cat /sys/devices/system/cpu/cpuidle/current_governor 2>/dev/null;"
+                            + " iface=$(for d in /sys/class/net/*; do [ -d \"$d/wireless\" ] && basename \"$d\" && break; done);"
+                            + " echo @wifiIface; echo \"$iface\";"
+                            + " echo @wifiPs; if [ -n \"$iface\" ]; then"
+                            + " (iw dev \"$iface\" get power_save 2>/dev/null"
+                            + " || /system/bin/iw dev \"$iface\" get power_save 2>/dev/null"
+                            + " || /vendor/bin/iw dev \"$iface\" get power_save 2>/dev/null); fi;"
+                            + " echo @wifiScan; settings get global wifi_scan_throttle_enabled 2>/dev/null;"
+                            + " echo @power; cat /sys/class/power_supply/battery/status 2>/dev/null;"
+                            + " echo @plugged; pl=unknown;"
+                            + " for d in /sys/class/power_supply/*; do"
+                            + " t=$(cat \"$d/type\" 2>/dev/null); o=$(cat \"$d/online\" 2>/dev/null);"
+                            + " case \"$t\" in Mains|USB|Wireless|USB_C|USB_PD|Dock|Wired)"
+                            + " if [ -n \"$o\" ]; then pl=0; if [ \"$o\" = 1 ]; then pl=1; break; fi; fi;; esac; done;"
+                            + " echo \"$pl\"";
+            String raw = exec(command, 20).out;
+            out.put("available", raw != null && !raw.trim().isEmpty());
+
+            String[] anim = field(raw, "@anim").split("\n");
+            double animA = anim.length > 0 ? number(anim[0], -1) : -1;
+            double animB = anim.length > 1 ? number(anim[1], -1) : -1;
+            double animC = anim.length > 2 ? number(anim[2], -1) : -1;
+            if (anim.length >= 3 && animA >= 0 && animB >= 0 && animC >= 0) {
+                out.put("animAvailable", true);
+                String mode = "custom";
+                if (near(animA, 0) && near(animB, 0) && near(animC, 0)) {
+                    mode = "off";
+                } else if (near(animA, 0.5) && near(animB, 0.5) && near(animC, 0.5)) {
+                    mode = "fast";
+                } else if (near(animA, 1) && near(animB, 1) && near(animC, 1)) {
+                    mode = "normal";
+                }
+                out.put("animMode", mode);
+            }
+
+            String dnsMode = cleanSetting(field(raw, "@dnsMode"));
+            String dnsSpec = cleanSetting(field(raw, "@dnsSpec"));
+            if ("off".equals(dnsMode) || "opportunistic".equals(dnsMode) || "hostname".equals(dnsMode)) {
+                out.put("dnsAvailable", true);
+                out.put("dnsMode", dnsMode);
+                if ("hostname".equals(dnsMode) && validDnsHostname(dnsSpec)) {
+                    out.put("dnsSpecifier", dnsSpec.trim());
+                }
+            }
+
+            String chargeRaw = field(raw, "@charge").trim();
+            if (!chargeRaw.isEmpty()) {
+                String[] bits = chargeRaw.split("\\s+");
+                String path = bits[0];
+                int current = bits.length > 1 ? (int) number(bits[1], -1) : -1;
+                boolean writable = bits.length > 2 && bits[2].equals("w=1");
+                if (path.startsWith("/sys/") && current >= 0) {
+                    out.put("chargePath", path);
+                    out.put("chargeCurrent", current);
+                    out.put("chargeSupported", writable);
+                }
+            }
+
+            JSONArray tcp = tokenArray(field(raw, "@tcp"));
+            String tcpCurrent = firstToken(field(raw, "@tcpCur"));
+            out.put("tcpAvailable", tcp);
+            if (!tcpCurrent.isEmpty()) {
+                out.put("tcpCurrent", tcpCurrent);
+                String saved = cleanSetting(prefs().getString("ui.tcpCongestionDefault", ""));
+                out.put("tcpDefault", saved.isEmpty() ? tcpCurrent : saved);
+            }
+
+            JSONArray idle = tokenArray(field(raw, "@cpuidle"));
+            String idleCurrent = firstToken(field(raw, "@cpuidleCur"));
+            out.put("cpuIdleAvailable", idle);
+            if (!idleCurrent.isEmpty()) {
+                out.put("cpuIdleCurrent", idleCurrent);
+                String saved = cleanSetting(prefs().getString("ui.cpuIdleDefault", ""));
+                out.put("cpuIdleDefault", saved.isEmpty() ? idleCurrent : saved);
+            }
+
+            String iface = firstToken(field(raw, "@wifiIface"));
+            if (!iface.isEmpty() && iface.matches("[A-Za-z0-9_.-]{1,32}")) {
+                out.put("wifiPowerSaveInterface", iface);
+            }
+            String wifiPs = field(raw, "@wifiPs").toLowerCase(Locale.US);
+            if (wifiPs.contains("power save: on")) {
+                out.put("wifiPowerSaveSupported", true);
+                out.put("wifiPowerSave", true);
+            } else if (wifiPs.contains("power save: off")) {
+                out.put("wifiPowerSaveSupported", true);
+                out.put("wifiPowerSave", false);
+            }
+
+            String scan = cleanSetting(field(raw, "@wifiScan"));
+            if ("0".equals(scan) || "1".equals(scan)) {
+                out.put("wifiScanSupported", true);
+                out.put("wifiScanThrottle", "1".equals(scan));
+            }
+
+            String powerStatus = firstToken(field(raw, "@power"));
+            if (!powerStatus.isEmpty() && powerStatus.matches("[A-Za-z ]{1,24}")) {
+                out.put("powerSupported", true);
+                out.put("powerStatus", powerStatus);
+            }
+            String pluggedRaw = firstToken(field(raw, "@plugged"));
+            if ("1".equals(pluggedRaw)) {
+                out.put("plugged", true);
+            } else if ("0".equals(pluggedRaw)) {
+                out.put("plugged", false);
+            } else if ("Charging".equalsIgnoreCase(powerStatus)) {
+                out.put("plugged", true);
+            } else if ("Discharging".equalsIgnoreCase(powerStatus)) {
+                out.put("plugged", false);
+            }
+        } catch (Exception ignored) {
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public boolean applyAnimationScale(double scale) {
+        if (!root()) {
+            return false;
+        }
+        double value;
+        if (near(scale, 0.0)) {
+            value = 0.0;
+        } else if (near(scale, 0.5)) {
+            value = 0.5;
+        } else if (near(scale, 1.0)) {
+            value = 1.0;
+        } else {
+            return false;
+        }
+        String text = String.format(Locale.US, "%.1f", value);
+        exec("settings put global window_animation_scale " + text
+                + "; settings put global transition_animation_scale " + text
+                + "; settings put global animator_duration_scale " + text, 15);
+        String raw = exec("settings get global window_animation_scale;"
+                + " settings get global transition_animation_scale;"
+                + " settings get global animator_duration_scale", 15).out;
+        String[] lines = raw.split("\n");
+        if (lines.length < 3) {
+            return false;
+        }
+        return near(number(cleanSetting(lines[0]), -1), value)
+                && near(number(cleanSetting(lines[1]), -1), value)
+                && near(number(cleanSetting(lines[2]), -1), value);
+    }
+
+    @JavascriptInterface
+    public boolean applyPrivateDns(String mode, String hostname) {
+        if (!root() || mode == null) {
+            return false;
+        }
+        String m = mode.trim();
+        String expectedSpec = "";
+        String command;
+        if ("off".equals(m) || "opportunistic".equals(m)) {
+            command = "settings put global private_dns_mode " + m;
+        } else if ("hostname".equals(m)) {
+            if (!validDnsHostname(hostname)) {
+                return false;
+            }
+            expectedSpec = hostname.trim();
+            command = "settings put global private_dns_mode hostname;"
+                    + " settings put global private_dns_specifier " + q(expectedSpec);
+        } else {
+            return false;
+        }
+        exec(command, 15);
+        String raw = exec("settings get global private_dns_mode;"
+                + " settings get global private_dns_specifier", 15).out;
+        String[] lines = raw.split("\n", -1);
+        String afterMode = lines.length > 0 ? cleanSetting(lines[0]) : "";
+        if (!m.equals(afterMode)) {
+            return false;
+        }
+        if ("hostname".equals(m)) {
+            String afterSpec = lines.length > 1 ? cleanSetting(lines[1]) : "";
+            return expectedSpec.equalsIgnoreCase(afterSpec);
+        }
+        return true;
+    }
+
+    @JavascriptInterface
+    public boolean applyChargeLimit(int percent) {
+        if (!root() || percent < 60 || percent > 100) {
+            return false;
+        }
+        String command = "for p in /sys/class/power_supply/battery/charge_control_end_threshold"
+                + " /sys/class/power_supply/battery/charge_stop_level; do"
+                + " if [ -e \"$p\" ]; then"
+                + " echo " + percent + " > \"$p\" 2>/dev/null;"
+                + " v=$(cat \"$p\" 2>/dev/null);"
+                + " [ \"$v\" = \"" + percent + "\" ] && exit 0; exit 1; fi; done; exit 2";
+        return exec(command, 15).code == 0;
+    }
+
+    @JavascriptInterface
+    public boolean applyTcpCongestion(String value) {
+        if (!root() || value == null) {
+            return false;
+        }
+        List<String> available = tokenList(
+                exec("cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null", 10).out);
+        String current = firstToken(
+                exec("cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null", 10).out);
+        String requested = value.trim();
+        String target;
+        if (requested.isEmpty() || requested.equalsIgnoreCase("off")
+                || requested.equalsIgnoreCase("default")) {
+            String saved = cleanSetting(prefs().getString("ui.tcpCongestionDefault", ""));
+            target = saved;
+            if (target.isEmpty() && !current.isEmpty()
+                    && (available.isEmpty() || available.contains(current))) {
+                target = current;
+            }
+            if (target.isEmpty()) {
+                if (available.contains("cubic")) {
+                    target = "cubic";
+                } else if (available.contains("reno")) {
+                    target = "reno";
+                } else if (!available.isEmpty()) {
+                    target = available.get(0);
+                }
+            }
+        } else {
+            target = requested;
+            if (!target.matches("[A-Za-z0-9_-]{1,24}")) {
+                return false;
+            }
+            if (!available.isEmpty() && !available.contains(target)) {
+                return false;
+            }
+            if (!current.isEmpty() && !prefs().contains("ui.tcpCongestionDefault")) {
+                prefs().edit().putString("ui.tcpCongestionDefault", current).commit();
+            }
+        }
+        if (target.isEmpty() || !target.matches("[A-Za-z0-9_-]{1,24}")) {
+            return false;
+        }
+        if (!available.isEmpty() && !available.contains(target)) {
+            return false;
+        }
+        exec("echo " + q(target) + " > /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null", 10);
+        String after = firstToken(
+                exec("cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null", 10).out);
+        return target.equals(after);
+    }
+
+    @JavascriptInterface
+    public boolean applyCpuIdleGovernor(String value) {
+        if (!root() || value == null) {
+            return false;
+        }
+        List<String> available = tokenList(
+                exec("cat /sys/devices/system/cpu/cpuidle/available_governors 2>/dev/null", 10).out);
+        String current = firstToken(
+                exec("cat /sys/devices/system/cpu/cpuidle/current_governor 2>/dev/null", 10).out);
+        String requested = value.trim();
+        String target;
+        if (requested.isEmpty() || requested.equalsIgnoreCase("off")
+                || requested.equalsIgnoreCase("default")) {
+            String saved = cleanSetting(prefs().getString("ui.cpuIdleDefault", ""));
+            target = saved;
+            if (target.isEmpty() && !current.isEmpty() && available.contains(current)) {
+                target = current;
+            }
+            if (target.isEmpty()) {
+                if (available.contains("menu")) {
+                    target = "menu";
+                } else if (!available.isEmpty()) {
+                    target = available.get(0);
+                }
+            }
+        } else {
+            target = requested;
+            if (!target.matches("[A-Za-z0-9_-]{1,24}") || !available.contains(target)) {
+                return false;
+            }
+            if (!current.isEmpty() && !prefs().contains("ui.cpuIdleDefault")) {
+                prefs().edit().putString("ui.cpuIdleDefault", current).commit();
+            }
+        }
+        if (target.isEmpty() || !available.contains(target)) {
+            return false;
+        }
+        exec("echo " + q(target) + " > /sys/devices/system/cpu/cpuidle/current_governor 2>/dev/null", 10);
+        String after = firstToken(
+                exec("cat /sys/devices/system/cpu/cpuidle/current_governor 2>/dev/null", 10).out);
+        return target.equals(after);
+    }
+
+    @JavascriptInterface
+    public boolean applyWifiPowerSave(boolean enabled) {
+        if (!root()) {
+            return false;
+        }
+        String state = enabled ? "on" : "off";
+        String command = "iface=$(for d in /sys/class/net/*; do [ -d \"$d/wireless\" ] && basename \"$d\" && break; done);"
+                + " [ -n \"$iface\" ] || exit 2;"
+                + " iw dev \"$iface\" set power_save " + state + " 2>/dev/null"
+                + " || /system/bin/iw dev \"$iface\" set power_save " + state + " 2>/dev/null"
+                + " || /vendor/bin/iw dev \"$iface\" set power_save " + state + " 2>/dev/null";
+        if (exec(command, 15).code != 0) {
+            return false;
+        }
+        String read = "iface=$(for d in /sys/class/net/*; do [ -d \"$d/wireless\" ] && basename \"$d\" && break; done);"
+                + " [ -n \"$iface\" ] && { iw dev \"$iface\" get power_save 2>/dev/null"
+                + " || /system/bin/iw dev \"$iface\" get power_save 2>/dev/null"
+                + " || /vendor/bin/iw dev \"$iface\" get power_save 2>/dev/null; }";
+        String after = exec(read, 15).out.toLowerCase(Locale.US);
+        return enabled ? after.contains("power save: on") : after.contains("power save: off");
+    }
+
+    @JavascriptInterface
+    public boolean applyWifiScanThrottle(boolean enabled) {
+        if (!root()) {
+            return false;
+        }
+        String wanted = enabled ? "1" : "0";
+        exec("settings put global wifi_scan_throttle_enabled " + wanted, 15);
+        String after = cleanSetting(
+                exec("settings get global wifi_scan_throttle_enabled 2>/dev/null", 15).out);
+        return wanted.equals(after);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* FPS recorder: daemon protocol + summary listing + CSV export        */
+    /* ------------------------------------------------------------------ */
+
+    private static String basename(String path) {
+        if (path == null) {
+            return "";
+        }
+        int slash = path.lastIndexOf('/');
+        return slash >= 0 ? path.substring(slash + 1) : path;
+    }
+
+    private static double optDouble(org.json.JSONObject source, String key, double fallback) {
+        if (source == null || source.isNull(key)) {
+            return fallback;
+        }
+        try {
+            double value = source.getDouble(key);
+            return Double.isFinite(value) ? value : fallback;
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    /**
+     * Recorder status and saved session summaries read from the AZenith
+     * daemon's files. No value is invented: a missing state file leaves
+     * {@code state} empty (status unknown) and unreadable summaries are
+     * skipped.
+     */
+    @JavascriptInterface
+    public String recorderState() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("available", false);
+            out.put("state", "");
+            out.put("activeFile", "");
+            out.put("recordings", new JSONArray());
+            if (!root()) {
+                return out.toString();
+            }
+            String raw = exec(
+                    "echo @state; (cat " + q(RECORD_STATE_PATH) + " 2>/dev/null"
+                            + " || cat /data/data/zx.azenith/API/record_state 2>/dev/null);"
+                            + " echo @list; for f in " + q(FRAMERATE_DIR) + "/*.json; do"
+                            + " [ -f \"$f\" ] || continue;"
+                            + " s=$(stat -c %s \"${f%.json}.csv\" 2>/dev/null || echo 0);"
+                            + " echo \"$f|$s\"; done",
+                    25).out;
+            out.put("available", true);
+            String stateLine = firstNonEmptyLine(field(raw, "@state"));
+            String state = "unknown";
+            String active = "";
+            if (stateLine.startsWith("recording")) {
+                state = "recording";
+                String rest = stateLine.substring("recording".length()).trim();
+                if (!rest.isEmpty()) {
+                    active = basename(rest);
+                }
+            } else if (stateLine.equals("idle")) {
+                state = "idle";
+            }
+            out.put("state", state);
+            if (!active.isEmpty()) {
+                out.put("activeFile", active);
+            }
+            JSONArray recordings = new JSONArray();
+            for (String line : field(raw, "@list").split("\n")) {
+                String item = line.trim();
+                if (item.isEmpty()) {
+                    continue;
+                }
+                String[] parts = item.split("\\|", 2);
+                String jsonPath = parts[0];
+                if (!jsonPath.startsWith(FRAMERATE_DIR + "/")
+                        || !jsonPath.endsWith(".json")
+                        || jsonPath.contains("..")) {
+                    continue;
+                }
+                long csvSize = parts.length > 1 ? (long) number(parts[1], 0) : 0;
+                String summaryRaw = readFile(jsonPath);
+                JSONObject summary = parseObject(summaryRaw);
+                if (summary.length() == 0) {
+                    continue;
+                }
+                String stem = basename(jsonPath);
+                if (stem.endsWith(".json")) {
+                    stem = stem.substring(0, stem.length() - 5);
+                }
+                JSONObject rec = new JSONObject();
+                rec.put("name", stem + ".csv");
+                rec.put("pkg", summary.optString("pkg", ""));
+                rec.put("profile", summary.optString("profile", ""));
+                rec.put("start", summary.optLong("start", 0));
+                rec.put("duration", summary.optLong("duration", 0));
+                JSONObject fps = summary.optJSONObject("fps");
+                double avg = optDouble(fps, "avg", -1);
+                double min = optDouble(fps, "min", -1);
+                double low1 = optDouble(fps, "low1", -1);
+                double low01 = optDouble(fps, "low01", -1);
+                rec.put("fpsAvg", avg);
+                rec.put("fpsMin", min);
+                if (low1 >= 0) {
+                    rec.put("low1", low1);
+                } else {
+                    rec.put("low1", JSONObject.NULL);
+                }
+                if (low01 >= 0) {
+                    rec.put("low01", low01);
+                } else {
+                    rec.put("low01", JSONObject.NULL);
+                }
+                if (summary.isNull("jank")) {
+                    rec.put("jank", JSONObject.NULL);
+                } else {
+                    rec.put("jank", summary.optInt("jank", 0));
+                }
+                rec.put("incomplete", summary.optBoolean("incomplete", false));
+                rec.put("size", Math.max(0, csvSize));
+                rec.put("csv", csvSize > 0);
+                recordings.put(rec);
+            }
+            out.put("recordings", recordings);
+        } catch (Exception ignored) {
+        }
+        return out.toString();
+    }
+
+    private static String firstNonEmptyLine(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        for (String line : raw.split("\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                return trimmed;
+            }
+        }
+        return "";
+    }
+
+    @JavascriptInterface
+    public boolean recordCommand(String cmd) {
+        if (!root() || cmd == null) {
+            return false;
+        }
+        String command = cmd.trim();
+        if (!command.equals("start") && !command.equals("stop")) {
+            return false;
+        }
+        String shell = "mkdir -p " + q(AZENITH_API_ROOT)
+                + " && printf %s " + q(command) + " > " + q(RECORD_CMD_PATH);
+        return exec(shell, 10).code == 0;
+    }
+
+    @JavascriptInterface
+    public String exportRecording(String csvName) {
+        if (!root() || csvName == null) {
+            return "";
+        }
+        String name = csvName.trim();
+        if (name.contains("..") || !name.matches("[A-Za-z0-9_-][A-Za-z0-9_.-]{0,120}\\.csv")) {
+            return "";
+        }
+        String source = FRAMERATE_DIR + "/" + name;
+        String dest = DOWNLOAD_DIR + "/" + name;
+        String command = "[ -f " + q(source) + " ] || exit 3;"
+                + " mkdir -p " + q(DOWNLOAD_DIR) + " &&"
+                + " cp " + q(source) + " " + q(dest + ".tmp") + " &&"
+                + " chmod 644 " + q(dest + ".tmp") + " &&"
+                + " mv -f " + q(dest + ".tmp") + " " + q(dest);
+        if (exec(command, 20).code != 0) {
+            return "";
+        }
+        try {
+            MediaScannerConnection.scanFile(context, new String[]{dest}, new String[]{"text/csv"}, null);
+        } catch (Exception ignored) {
+        }
+        return dest;
     }
 
     @JavascriptInterface
@@ -1738,6 +2442,21 @@ public final class RootBridge {
                 device.put("width", display.getWidth());
                 device.put("height", display.getHeight());
                 device.put("refresh", Math.round(display.getRefreshRate()));
+                JSONArray rates = new JSONArray();
+                try {
+                    java.util.TreeSet<Integer> unique = new java.util.TreeSet<>();
+                    for (Display.Mode mode : display.getSupportedModes()) {
+                        int hz = Math.round(mode.getRefreshRate());
+                        if (hz >= 30 && hz <= 240) {
+                            unique.add(hz);
+                        }
+                    }
+                    for (Integer hz : unique) {
+                        rates.put(hz);
+                    }
+                } catch (Exception ignored) {
+                }
+                device.put("refreshRates", rates);
             }
             android.content.pm.PackageInfo info = context.getPackageManager()
                     .getPackageInfo(context.getPackageName(), 0);
@@ -2226,6 +2945,8 @@ public final class RootBridge {
             app.put("sustained_gaming", "default");
             app.put("dynamic_gpu_cap", "default");
             app.put("ged_aniso", "default");
+            app.put("cpu_big_cap", "default");
+            app.put("cpu_little_cap", "default");
         } catch (Exception ignored) {
         }
         return app;

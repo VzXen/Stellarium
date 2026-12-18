@@ -5,4 +5,6 @@
     <string name="tile_profile_name">Stellarium profile</string>
     <string name="tile_bypass_name">Bypass charging</string>
     <string name="tile_refresh_name">Refresh rate</string>
+<string name="tile_game_space_name">Game Space</string>
+<string name="tile_boost_name">Boost now</string>
 </resources>
