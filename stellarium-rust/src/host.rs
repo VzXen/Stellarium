@@ -677,6 +677,8 @@ pub fn toggle_key(ui: &str) -> Option<(&'static str, bool)> {
         "prefJitCompilation" => ("justintime", false),
         "prefDisableTracing" => ("disable_trace", false),
         "prefDisableSystemLogging" => ("kill_logd", false),
+        "prefDisableAuditd" => ("disable_auditd", false),
+        "prefDisablePrintk" => ("disable_printk", false),
         "prefGpuScheduling" => ("mali_sched", false),
         "prefSustainedGaming" => ("sustained_gaming", false),
         "prefDynamicGpuCap" => ("dynamic_gpu_cap", false),

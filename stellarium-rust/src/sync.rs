@@ -598,6 +598,9 @@ impl App {
             self.host.logd_state.clear();
             self.host.traced_state.clear();
             self.host.statsd_state.clear();
+            self.host.auditd_state.clear();
+            self.host.printk_levels.clear();
+            self.host.dmesg_restrict.clear();
             self.host.tracing_on.clear();
             self.host.persist_logd_size.clear();
             self.host.persist_log_tag.clear();
@@ -615,6 +618,9 @@ impl App {
             self.host.logd_state.clear();
             self.host.traced_state.clear();
             self.host.statsd_state.clear();
+            self.host.auditd_state.clear();
+            self.host.printk_levels.clear();
+            self.host.dmesg_restrict.clear();
             self.host.tracing_on.clear();
             self.host.persist_logd_size.clear();
             self.host.persist_log_tag.clear();
@@ -626,6 +632,9 @@ impl App {
         self.host.logd_state = text(value.get("logd")).unwrap_or_default();
         self.host.traced_state = text(value.get("traced")).unwrap_or_default();
         self.host.statsd_state = text(value.get("statsd")).unwrap_or_default();
+        self.host.auditd_state = text(value.get("auditd")).unwrap_or_default();
+        self.host.printk_levels = text(value.get("printk")).unwrap_or_default();
+        self.host.dmesg_restrict = text(value.get("dmesgRestrict")).unwrap_or_default();
         self.host.tracing_on = text(value.get("tracingOn")).unwrap_or_default();
         self.host.persist_logd_size = text(value.get("persistLogdSize")).unwrap_or_default();
         self.host.persist_log_tag = text(value.get("persistLogTag")).unwrap_or_default();

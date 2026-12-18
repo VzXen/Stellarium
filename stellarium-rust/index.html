@@ -2448,6 +2448,16 @@
                       <span class="log-live-value" id="logTracingLive">Needs live host</span>
                       <span class="log-live-sub">tracing_on</span>
                     </div>
+                    <div class="log-live-item">
+                      <span class="log-live-label">Audit daemon</span>
+                      <span class="log-live-value" id="logAuditLive">Needs live host</span>
+                      <span class="log-live-sub">init.svc.auditd</span>
+                    </div>
+                    <div class="log-live-item">
+                      <span class="log-live-label">Kernel printk &amp; dmesg</span>
+                      <span class="log-live-value" id="logKernelLive">Needs live host</span>
+                      <span class="log-live-sub">printk · dmesg_restrict</span>
+                    </div>
                     <div class="log-live-item log-live-item-wide">
                       <span class="log-live-label">AZenith daemon log</span>
                       <span class="log-live-value" id="logAzenithLive">Needs live host</span>
@@ -2488,6 +2498,40 @@
                       </div>
                     </div>
                     <button class="switch" data-toggle="prefDisableSystemLogging" role="switch" aria-checked="true" aria-label="Toggle system logging">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefDisableAuditd">
+                    <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Disable auditd</div>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </div>
+                      <p class="row-sub">Stop the audit daemon and kernel auditing via auditctl.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDisableAuditd" role="switch" aria-checked="false" aria-label="Toggle disable auditd">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                  </div>
+                  <div class="row" data-pref-key="prefDisablePrintk">
+                    <span class="row-icon"><svg class="i"><use href="#i-lock"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title-line">
+                        <div class="row-title">Disable printk &amp; dmesg</div>
+                        <span class="risk-chip is-advanced" data-risk-chip>Advanced</span>
+                      </div>
+                      <p class="row-sub">Quiet kernel console logs and restrict dmesg to root.</p>
+                      <div class="row-chips">
+                        <span class="support-chip is-unknown" data-support-chip hidden></span>
+                        <span class="apply-badge" data-apply-badge hidden></span>
+                      </div>
+                    </div>
+                    <button class="switch" data-toggle="prefDisablePrintk" role="switch" aria-checked="false" aria-label="Toggle disable printk and dmesg">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2542,6 +2586,14 @@
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
+                  <button class="row" data-action="disable-all-logs">
+                    <span class="row-icon"><svg class="i"><use href="#i-power"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Disable all logs</span>
+                      <span class="row-sub">Turn off tracing, system logging, auditd, printk/dmesg and verbose logs; set logcat to Silent 64 KB</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
                   <button class="row" data-action="recent-log">
                     <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
                     <span class="row-main">

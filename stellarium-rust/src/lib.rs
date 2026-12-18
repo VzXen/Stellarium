@@ -681,6 +681,7 @@ impl App {
             "restart-service" => self.restart_service(),
             "save-log" => self.export_log(),
             "clear-logs" => self.confirm_clear_logs(),
+            "disable-all-logs" => self.disable_all_logs(),
             "recent-log" => self.open_log_sheet(),
             "log-refresh" => self.refresh_log_tail(),
             "log-export" => self.export_log(),

@@ -762,13 +762,212 @@ fn apply_logd(kill_logd: bool) {
     if kill_logd {
         log_info("Applying Kill Logd");
         for logger in &LIST_LOGGER {
-            let _ = Command::new("stop").arg(logger).status();
+            let _ = Command::new("stop")
+                .arg(logger)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
         }
     } else {
         for logger in &LIST_LOGGER {
-            let _ = Command::new("start").arg(logger).status();
+            let _ = Command::new("start")
+                .arg(logger)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
         }
     }
+}
+
+const AUDITD_MARKER: &str = "/data/adb/.config/AZenith/.auditd_disabled";
+const PRINTK_SAVED: &str = "/data/adb/.config/AZenith/.printk_restore";
+const KERNEL_PRINTK: &str = "/proc/sys/kernel/printk";
+const KERNEL_DMESG_RESTRICT: &str = "/proc/sys/kernel/dmesg_restrict";
+const PRINTK_RESTORE_FALLBACK: &str = "7 4 1 7";
+const DMESG_RESTORE_FALLBACK: &str = "0";
+
+/// Reads a `/proc/sys` control and normalizes its internal whitespace so the
+/// four printk levels always render as `7 4 1 7`.
+fn read_sysctl(path: &str) -> String {
+    std::fs::read_to_string(path)
+        .map(|raw| raw.split_whitespace().collect::<Vec<_>>().join(" "))
+        .unwrap_or_default()
+}
+
+/// Writes a `/proc/sys` control, reporting the real error instead of claiming
+/// success when the kernel or SELinux rejects the write.
+fn write_sysctl(path: &str, value: &str) -> bool {
+    match std::fs::write(path, format!("{value}\n")) {
+        Ok(()) => true,
+        Err(err) => {
+            log_warn(&format!("Could not write {path}='{value}': {err}"));
+            false
+        }
+    }
+}
+
+fn write_marker(path: &str, contents: &str) -> bool {
+    if let Some(parent) = std::path::Path::new(path).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match std::fs::write(path, contents) {
+        Ok(()) => true,
+        Err(err) => {
+            log_warn(&format!("Could not write state file {path}: {err}"));
+            false
+        }
+    }
+}
+
+/// Runs `auditctl` with the given arguments. `None` means the binary is not
+/// available on this ROM, which is reported honestly and never treated as
+/// success.
+fn run_auditctl(args: &[&str]) -> Option<bool> {
+    match Command::new("auditctl")
+        .args(args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+    {
+        Ok(status) => Some(status.success()),
+        Err(_) => None,
+    }
+}
+
+/// Disable auditd and kernel auditing when `disabled` is true; otherwise
+/// restore only if this feature stopped them before (`.auditd_disabled`).
+///
+/// Safety: never touches logd, tracing, printk, dmesg or thermal nodes. On
+/// ROMs without `auditctl` the kernel audit state is left unchanged and the
+/// limitation is logged. `auditctl -e 2` (locked) failures keep the restore
+/// marker so the next attempt can retry instead of pretending it worked.
+fn apply_auditd(disabled: bool) {
+    if disabled {
+        let state = getprop_trim("init.svc.auditd");
+        if matches!(state.as_str(), "running" | "restarting") {
+            let _ = Command::new("stop")
+                .arg("auditd")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        match run_auditctl(&["-e", "0"]) {
+            Some(true) => {
+                log_info(&format!(
+                    "auditd disabled (service='{}', auditctl -e 0 applied)",
+                    if state.is_empty() { "none" } else { state.as_str() }
+                ));
+            }
+            Some(false) => log_warn("auditctl -e 0 failed; kernel auditing may still be active"),
+            None => log_info("auditctl not available; kernel auditing state left unchanged"),
+        }
+        if !write_marker(AUDITD_MARKER, "1\n") {
+            log_warn("auditd will be stopped but may return after reboot (marker not saved)");
+        }
+        return;
+    }
+
+    if !std::path::Path::new(AUDITD_MARKER).exists() {
+        return;
+    }
+    let state = getprop_trim("init.svc.auditd");
+    let restored = match run_auditctl(&["-e", "1"]) {
+        Some(true) => {
+            log_info("Kernel auditing re-enabled (auditctl -e 1)");
+            true
+        }
+        Some(false) => {
+            log_warn("auditctl -e 1 failed; keeping restore marker for the next attempt");
+            false
+        }
+        None => {
+            log_info("auditctl not available; kernel auditing state left unchanged");
+            true
+        }
+    };
+    if !state.is_empty() && !matches!(state.as_str(), "running" | "restarting") {
+        let _ = Command::new("start")
+            .arg("auditd")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        log_info(&format!("auditd service restarted (previous state='{state}')"));
+    }
+    if restored {
+        let _ = std::fs::remove_file(AUDITD_MARKER);
+    }
+}
+
+/// Quiet kernel console printk (`0 0 0 0`) and restrict dmesg to root (`1`)
+/// when `disabled` is true. The previous printk/dmesg values are saved in
+/// `.printk_restore` before the first overwrite, so turning the option off
+/// restores what this device actually used instead of guessing.
+///
+/// Safety: only `/proc/sys/kernel/printk` and `dmesg_restrict` are written.
+/// Thermal, logd, tracing and auditd are never touched here.
+fn apply_printk(disabled: bool) {
+    if disabled {
+        if !std::path::Path::new(PRINTK_SAVED).exists() {
+            let current_printk = read_sysctl(KERNEL_PRINTK);
+            let current_dmesg = read_sysctl(KERNEL_DMESG_RESTRICT);
+            let saved_printk = if current_printk.is_empty() {
+                PRINTK_RESTORE_FALLBACK
+            } else {
+                current_printk.as_str()
+            };
+            let saved_dmesg = if current_dmesg.is_empty() {
+                DMESG_RESTORE_FALLBACK
+            } else {
+                current_dmesg.as_str()
+            };
+            if !write_marker(PRINTK_SAVED, &format!("{saved_printk}\n{saved_dmesg}\n")) {
+                log_warn("Previous printk/dmesg values could not be saved");
+            }
+        }
+        let printk_ok = write_sysctl(KERNEL_PRINTK, "0 0 0 0");
+        let dmesg_ok = write_sysctl(KERNEL_DMESG_RESTRICT, "1");
+        if printk_ok && dmesg_ok {
+            log_info("Kernel printk quieted (0 0 0 0) and dmesg restricted to root");
+        } else {
+            log_warn(&format!(
+                "Kernel printk/dmesg only partially applied (printk={} dmesg_restrict={})",
+                printk_ok, dmesg_ok
+            ));
+        }
+        return;
+    }
+
+    if !std::path::Path::new(PRINTK_SAVED).exists() {
+        return;
+    }
+    let saved = std::fs::read_to_string(PRINTK_SAVED).unwrap_or_default();
+    let mut lines = saved.lines().map(str::trim).filter(|line| !line.is_empty());
+    let printk = lines.next().unwrap_or(PRINTK_RESTORE_FALLBACK);
+    let dmesg = lines.next().unwrap_or(DMESG_RESTORE_FALLBACK);
+    let printk_ok = write_sysctl(KERNEL_PRINTK, printk);
+    let dmesg_ok = write_sysctl(KERNEL_DMESG_RESTRICT, dmesg);
+    if printk_ok && dmesg_ok {
+        let _ = std::fs::remove_file(PRINTK_SAVED);
+        log_info(&format!(
+            "Kernel printk/dmesg restored (printk='{printk}' dmesg_restrict='{dmesg}')"
+        ));
+    } else {
+        log_warn("Kernel printk/dmesg restore failed; keeping restore state for the next attempt");
+    }
+}
+
+/// Applies every runtime Logging & Debug option: logcat buffer/verbosity,
+/// system log services, tracing disable, auditd and kernel printk/dmesg.
+/// Called from the Logging & Debug controls and from boot (`prefsettings`).
+pub fn apply_log_tuning() {
+    let c = cfg();
+    apply_logcat_tuning();
+    apply_logd(c.kill_logd);
+    if c.disable_trace {
+        apply_disable_trace();
+    }
+    apply_auditd(c.disable_auditd);
+    apply_printk(c.disable_printk);
 }
 
 fn getprop_trim(key: &str) -> String {
@@ -1043,10 +1242,6 @@ pub fn prefsettings() -> bool {
         apply_disable_thermal();
     }
 
-    if c.disable_trace {
-        apply_disable_trace();
-    }
-
     if c.ksm {
         crate::utility::set_ksm("1");
     }
@@ -1056,8 +1251,7 @@ pub fn prefsettings() -> bool {
     // game wins over the global toggle.
     crate::utility::set_ged_aniso(if crate::utils::effective_ged_aniso() { "1" } else { "0" });
 
-    apply_logd(c.kill_logd);
-    apply_logcat_tuning();
+    apply_log_tuning();
 
     true
 }

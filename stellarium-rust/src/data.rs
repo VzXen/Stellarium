@@ -241,7 +241,7 @@ pub fn banner_font_stack(value: &str) -> Option<&'static str> {
 
 pub fn default_toggles() -> HashMap<String, bool> {
     let mut map = HashMap::new();
-    let entries: [(&str, bool); 44] = [
+    let entries: [(&str, bool); 46] = [
         ("performanceLite", false),
         ("gamePreloading", true),
         ("memoryCleaner", false),
@@ -269,6 +269,8 @@ pub fn default_toggles() -> HashMap<String, bool> {
         ("prefJitCompilation", true),
         ("prefDisableTracing", true),
         ("prefDisableSystemLogging", true),
+        ("prefDisableAuditd", false),
+        ("prefDisablePrintk", false),
         ("prefGpuScheduling", true),
         ("prefSustainedGaming", false),
         ("prefDynamicGpuCap", true),
@@ -831,6 +833,9 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("preferences", "JIT Compilation", "Preferences · Improve app performance with JIT", "zap", "jit compilation just in time", r#"[data-toggle="prefJitCompilation"]"#),
     setting("preferences", "Disable Tracing", "Preferences · Disable kernel and framework tracing", "gauge", "disable tracing kernel framework", r#"[data-toggle="prefDisableTracing"]"#),
     setting("preferences", "Disable System Logging", "Preferences · Reduce background logging load", "file-lines", "disable system logging logd", r#"[data-toggle="prefDisableSystemLogging"]"#),
+    setting("preferences", "Disable auditd", "Preferences · Stop the audit daemon and kernel auditing", "shield", "disable auditd audit kernel logging auditctl", r#"[data-toggle="prefDisableAuditd"]"#),
+    setting("preferences", "Disable printk & dmesg", "Preferences · Quiet kernel console logs and restrict dmesg", "lock", "disable printk dmesg kernel console logging", r#"[data-toggle="prefDisablePrintk"]"#),
+    setting("preferences", "Disable all logs", "Preferences · Turn off every logging option and quiet logcat", "x", "disable all logs off logging verbose logcat silent", r#"[data-action="disable-all-logs"]"#),
     setting("preferences", "GPU Mali Scheduling", "Preferences · Process GPU tasks in series for stability", "gpu", "gpu mali scheduling", r#"[data-toggle="prefGpuScheduling"]"#),
     setting("preferences", "CPU big-core cap", "Preferences · Kernel frequency ceiling for the fastest CPU cluster", "cpu", "cpu big core cap ceiling frequency cluster a76", r#"[data-choice="cpuBigCap"]"#),
     setting("preferences", "CPU little-core cap", "Preferences · Kernel frequency ceiling for the efficiency CPU cluster", "cpu", "cpu little core cap ceiling frequency cluster a55", r#"[data-choice="cpuLittleCap"]"#),
@@ -1142,6 +1147,8 @@ pub fn toggle_label(key: &str) -> String {
         "prefJitCompilation" => "JIT compilation",
         "prefDisableTracing" => "Disable tracing",
         "prefDisableSystemLogging" => "Disable system logging",
+        "prefDisableAuditd" => "Disable auditd",
+        "prefDisablePrintk" => "Disable printk & dmesg",
         "prefGpuScheduling" => "Mali GPU scheduling",
         "prefSustainedGaming" => "Sustained gaming",
         "prefDynamicGpuCap" => "Dynamic GPU cap",

@@ -100,7 +100,8 @@ public final class RootBridge {
             "custom_performance_io", "custom_powersave_io",
             "custom_default_mali_gov", "custom_performance_mali_gov",
             "custom_powersave_mali_gov", "sustained_gaming", "dynamic_gpu_cap",
-            "cpu_big_cap", "cpu_little_cap", "logcat_buffer", "logcat_verbosity"
+            "cpu_big_cap", "cpu_little_cap", "logcat_buffer", "logcat_verbosity",
+            "disable_auditd", "disable_printk"
     };
 
     private final Context context;
@@ -489,6 +490,9 @@ public final class RootBridge {
             out.put("logd", "");
             out.put("traced", "");
             out.put("statsd", "");
+            out.put("auditd", "");
+            out.put("printk", "");
+            out.put("dmesgRestrict", "");
             out.put("tracingOn", "");
             out.put("persistLogdSize", "");
             out.put("persistLogTag", "");
@@ -501,6 +505,9 @@ public final class RootBridge {
             String script = "echo @logd; getprop init.svc.logd"
                     + "; echo @traced; getprop init.svc.traced"
                     + "; echo @statsd; getprop init.svc.statsd"
+                    + "; echo @auditd; getprop init.svc.auditd"
+                    + "; echo @printk; cat /proc/sys/kernel/printk 2>/dev/null"
+                    + "; echo @dmesg; cat /proc/sys/kernel/dmesg_restrict 2>/dev/null"
                     + "; echo @tracing; cat /sys/kernel/tracing/tracing_on 2>/dev/null"
                     + " || cat /sys/kernel/debug/tracing/tracing_on 2>/dev/null"
                     + "; echo @size; getprop persist.logd.size"
@@ -563,6 +570,9 @@ public final class RootBridge {
             out.put("logd", field(result.out, "@logd").trim());
             out.put("traced", field(result.out, "@traced").trim());
             out.put("statsd", field(result.out, "@statsd").trim());
+            out.put("auditd", field(result.out, "@auditd").trim());
+            out.put("printk", field(result.out, "@printk").trim());
+            out.put("dmesgRestrict", field(result.out, "@dmesg").trim());
             out.put("tracingOn", field(result.out, "@tracing").trim());
             out.put("persistLogdSize", field(result.out, "@size").trim());
             out.put("persistLogTag", field(result.out, "@tag").trim());

@@ -52,7 +52,7 @@ pub const PREF_GROUPS: [PrefGroup; 7] = [
 ];
 
 /// Every toggle shown on the Preferences screen, in group order.
-pub const PREF_TOGGLES: [&str; 23] = [
+pub const PREF_TOGGLES: [&str; 25] = [
     "prefSchedulerTuning",
     "walttunes",
     "prefJitCompilation",
@@ -75,12 +75,14 @@ pub const PREF_TOGGLES: [&str; 23] = [
     "gameSessionSummary",
     "prefDisableTracing",
     "prefDisableSystemLogging",
+    "prefDisableAuditd",
+    "prefDisablePrintk",
     "verboseLogging",
 ];
 
-/// All 31 Preference controls (23 toggles, the GPU/CPU cap and logcat choices
+/// All 33 Preference controls (25 toggles, the GPU/CPU cap, logcat choices
 /// and 3 sliders).
-pub const PREF_KEYS: [&str; 31] = [
+pub const PREF_KEYS: [&str; 33] = [
     "prefSchedulerTuning",
     "walttunes",
     "prefJitCompilation",
@@ -109,6 +111,8 @@ pub const PREF_KEYS: [&str; 31] = [
     "boostDuration",
     "prefDisableTracing",
     "prefDisableSystemLogging",
+    "prefDisableAuditd",
+    "prefDisablePrintk",
     "logcatBuffer",
     "logcatVerbosity",
     "verboseLogging",
@@ -173,8 +177,9 @@ impl Support {
     }
 }
 
-/// The full Preferences value set: 22 toggles, GPU and CPU caps, guard limits
-/// and the boost duration. Stored in presets and compared for change tracking.
+/// The full Preferences value set: 25 toggles, GPU and CPU caps, guard limits,
+/// the boost duration and logcat choices. Stored in presets and compared for
+/// change tracking.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PrefValues {
@@ -292,6 +297,8 @@ pub fn group_of(key: &str) -> &'static str {
         }
         "prefDisableTracing"
         | "prefDisableSystemLogging"
+        | "prefDisableAuditd"
+        | "prefDisablePrintk"
         | "logcatBuffer"
         | "logcatVerbosity"
         | "verboseLogging" => "logging",
@@ -324,6 +331,8 @@ pub fn risk(key: &str) -> Risk {
         | "prefDisableAnisotropic"
         | "prefDisableSystemLogging"
         | "prefDisableTracing"
+        | "prefDisableAuditd"
+        | "prefDisablePrintk"
         | "cpuBigCap"
         | "cpuLittleCap"
         | "logcatBuffer"
@@ -753,6 +762,19 @@ fn expected_for(key: &str, values: &PrefValues) -> Expected {
     }
 }
 
+/// Keys that need the daemon's logging pass (`ApplyLogTuning`) after a commit.
+fn is_log_tuning_key(key: &str) -> bool {
+    matches!(
+        key,
+        "prefDisableTracing"
+            | "prefDisableSystemLogging"
+            | "prefDisableAuditd"
+            | "prefDisablePrintk"
+            | "logcatBuffer"
+            | "logcatVerbosity"
+    )
+}
+
 fn push_pref_key(app: &mut App, key: &str, values: &PrefValues) {
     if !app.host.connected {
         return;
@@ -777,14 +799,10 @@ fn push_pref_key(app: &mut App, key: &str, values: &PrefValues) {
         "logcatBuffer" => {
             let value = sanitize_logcat_buffer(&values.logcat_buffer);
             host::set_config("logcat_buffer", &value);
-            host::profilesettings("ApplyLogTuning", "");
-            app.apply_logging_status(host::logging_status());
         }
         "logcatVerbosity" => {
             let value = sanitize_logcat_verbosity(&values.logcat_verbosity);
             host::set_config("logcat_verbosity", &value);
-            host::profilesettings("ApplyLogTuning", "");
-            app.apply_logging_status(host::logging_status());
         }
         "guardTemp" => {
             host::set_config("thermal_guard_temp", &format!("{:.0}", values.guard_temp));
@@ -848,6 +866,12 @@ fn commit_inner(
     apply_pref_values(app, after);
     for key in &changed {
         push_pref_key(app, key, after);
+    }
+    // Run the logging pass once per commit after every config key is written,
+    // so a preset that changes several logging fields only spawns one helper.
+    if app.host.connected && changed.iter().any(|key| is_log_tuning_key(key)) {
+        host::profilesettings("ApplyLogTuning", "");
+        app.apply_logging_status(host::logging_status());
     }
     if app.host.connected {
         let entries: BTreeMap<String, Expected> = changed
@@ -1149,6 +1173,31 @@ impl App {
         after.toggles.insert(key.to_string(), !now);
         let action = format!("{} {}", label(key), if now { "off" } else { "on" });
         self.apply_pref_transition(before, after, &action);
+    }
+
+    /// "Disable all logs" preset action: turns off tracing, system logging,
+    /// auditd, kernel printk/dmesg and daemon verbose logging, and quiets
+    /// logcat to Silent with a 64 KB ring buffer. Recorded as one Undo step.
+    pub fn disable_all_logs(&mut self) {
+        let before = pref_values(self);
+        let mut after = before.clone();
+        for key in [
+            "prefDisableTracing",
+            "prefDisableSystemLogging",
+            "prefDisableAuditd",
+            "prefDisablePrintk",
+        ] {
+            after.toggles.insert(key.to_string(), true);
+        }
+        after.toggles.insert("verboseLogging".to_string(), false);
+        after.logcat_buffer = "64 KB".to_string();
+        after.logcat_verbosity = "Silent".to_string();
+        let outcome = commit_pref_values(self, before, &mut after, "All logging disabled");
+        if outcome.changed.is_empty() {
+            self.toast("All logging already disabled", "info");
+        } else {
+            finish_pref_outcome(self, outcome, "All logging disabled");
+        }
     }
 
     fn prompt_risky_pref(&mut self, key: &str) {
@@ -1568,6 +1617,44 @@ impl App {
             format!("tracing_on={} · tracing active", self.host.tracing_on)
         };
         dom::set_text("#logTracingLive", &tracing);
+
+        let auditd = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else if self.host.auditd_state.is_empty() {
+            "No reading".to_string()
+        } else {
+            format!("auditd {}", self.host.auditd_state)
+        };
+        dom::set_text("#logAuditLive", &auditd);
+
+        let kernel = if !live {
+            needs_host.to_string()
+        } else if !available {
+            "Unavailable · Status unknown".to_string()
+        } else {
+            let mut parts: Vec<String> = Vec::new();
+            let levels = self
+                .host
+                .printk_levels
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !levels.is_empty() {
+                parts.push(format!("printk {levels}"));
+            }
+            let dmesg = self.host.dmesg_restrict.trim();
+            if !dmesg.is_empty() {
+                parts.push(format!("dmesg_restrict={dmesg}"));
+            }
+            if parts.is_empty() {
+                "No reading".to_string()
+            } else {
+                parts.join(" · ")
+            }
+        };
+        dom::set_text("#logKernelLive", &kernel);
     }
 
     /// Renders the saved Preferences presets under the toolbar.
@@ -1987,8 +2074,8 @@ mod tests {
 
     #[test]
     fn keys_and_groups_are_consistent() {
-        assert_eq!(PREF_KEYS.len(), 31);
-        assert_eq!(PREF_TOGGLES.len(), 23);
+        assert_eq!(PREF_KEYS.len(), 33);
+        assert_eq!(PREF_TOGGLES.len(), 25);
         let mut seen = std::collections::HashSet::new();
         for key in PREF_KEYS {
             assert!(seen.insert(key), "duplicate key {key}");
@@ -2053,7 +2140,7 @@ mod tests {
         )
         .expect("partial values parse");
         let clean = normalize_values(partial);
-        assert_eq!(clean.toggles.len(), 23);
+        assert_eq!(clean.toggles.len(), 25);
         assert_eq!(clean.toggles.get("walttunes"), Some(&true));
         assert_eq!(clean.toggles.get("prefSchedulerTuning"), Some(&true));
         assert_eq!(clean.gpu_power_cap, "900 MHz");
@@ -2300,7 +2387,7 @@ mod tests {
         assert_eq!(rejected, 3);
         assert_eq!(presets[0].name, "Night play");
         assert_eq!(presets[0].values.toggles.get("walttunes"), Some(&true));
-        assert_eq!(presets[0].values.toggles.len(), 23);
+        assert_eq!(presets[0].values.toggles.len(), 25);
         assert_eq!(presets[0].values.guard_temp, 55.0);
         assert!(preset_summary(&presets[0]).contains("changed"));
 

@@ -142,6 +142,10 @@ pub struct AZenithConfig {
     /// Global logcat verbosity choice: "Default", "Warnings", "Errors",
     /// "Silent". "Default" leaves `persist.log.tag` unset.
     pub logcat_verbosity: String,
+    /// Stop auditd and disable kernel auditing (`auditctl -e 0`).
+    pub disable_auditd: bool,
+    /// Quiet kernel console printk (`printk 0 0 0 0`) and restrict dmesg to root.
+    pub disable_printk: bool,
     pub disable_thermal: bool,
     pub use_fpsgo: bool,
     pub fpsged: bool,
@@ -253,6 +257,8 @@ impl Default for AZenithConfig {
             kill_logd: false,
             logcat_buffer: "Default".to_string(),
             logcat_verbosity: "Default".to_string(),
+            disable_auditd: false,
+            disable_printk: false,
             disable_thermal: false,
             use_fpsgo: false,
             fpsged: false,
@@ -415,6 +421,8 @@ impl AZenithConfig {
             "kill_logd" => Ok(self.kill_logd.to_string()),
             "logcat_buffer" => Ok(self.logcat_buffer.clone()),
             "logcat_verbosity" => Ok(self.logcat_verbosity.clone()),
+            "disable_auditd" => Ok(self.disable_auditd.to_string()),
+            "disable_printk" => Ok(self.disable_printk.to_string()),
             "disable_thermal" => Ok(self.disable_thermal.to_string()),
             "use_fpsgo" => Ok(self.use_fpsgo.to_string()),
             "fpsged" => Ok(self.fpsged.to_string()),
@@ -530,6 +538,8 @@ impl AZenithConfig {
             "kill_logd" => self.kill_logd = parse_b(key, val)?,
             "logcat_buffer" => self.logcat_buffer = normalize_logcat_buffer(val),
             "logcat_verbosity" => self.logcat_verbosity = normalize_logcat_verbosity(val),
+            "disable_auditd" => self.disable_auditd = parse_b(key, val)?,
+            "disable_printk" => self.disable_printk = parse_b(key, val)?,
             "disable_thermal" => self.disable_thermal = parse_b(key, val)?,
             "use_fpsgo" => self.use_fpsgo = parse_b(key, val)?,
             "fpsged" => self.fpsged = parse_b(key, val)?,
@@ -1533,6 +1543,37 @@ mod tests {
         let legacy: AZenithConfig = serde_json::from_str(r#"{"kill_logd": true}"#).unwrap();
         assert_eq!(legacy.logcat_buffer, "Default");
         assert_eq!(legacy.logcat_verbosity, "Default");
+        assert!(!legacy.disable_auditd);
+        assert!(!legacy.disable_printk);
+    }
+
+    #[test]
+    fn auditd_and_printk_keys_round_trip() {
+        let mut cfg = AZenithConfig::default();
+        assert!(!cfg.disable_auditd);
+        assert!(!cfg.disable_printk);
+        assert_eq!(cfg.get_key("disable_auditd").unwrap(), "false");
+        assert_eq!(cfg.get_key("disable_printk").unwrap(), "false");
+
+        cfg.set_key("disable_auditd", "true").unwrap();
+        cfg.set_key("disable_printk", "1").unwrap();
+        assert!(cfg.disable_auditd);
+        assert!(cfg.disable_printk);
+        assert_eq!(cfg.get_key("disable_auditd").unwrap(), "true");
+        assert_eq!(cfg.get_key("disable_printk").unwrap(), "true");
+
+        let json = serde_json::to_string(&cfg).unwrap();
+        let parsed: AZenithConfig = serde_json::from_str(&json).unwrap();
+        assert!(parsed.disable_auditd);
+        assert!(parsed.disable_printk);
+
+        cfg.set_key("disable_auditd", "off").unwrap();
+        cfg.set_key("disable_printk", "0").unwrap();
+        assert!(!cfg.disable_auditd);
+        assert!(!cfg.disable_printk);
+
+        assert!(cfg.set_key("disable_auditd", "maybe").is_err());
+        assert!(cfg.set_key("disable_printk", "maybe").is_err());
     }
 
     #[test]
