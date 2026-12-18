@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         getWindow().setBackgroundDrawableResource(R.color.stellarium_bg);
         applySystemBars();
 
-        WebView view = new WebView(this);
+        WebView view = new ZoomLockedWebView(this);
         view.setBackgroundColor(Color.rgb(8, 8, 12));
         view.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -83,11 +83,15 @@ public class MainActivity extends Activity {
         // The banner studio accepts images and custom fonts through a file
         // chooser, so content:// access must stay available to the WebView.
         settings.setAllowContentAccess(true);
+        // Stellarium is an app UI, not a zoomable web page. Lock pinch zoom at
+        // every layer: WebView settings, the viewport meta tag, CSS touch-action
+        // and the ZoomLockedWebView multi-touch guard. The in-app text-size
+        // setting scales CSS inside the page instead of zooming the viewport.
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
         settings.setUseWideViewPort(true);
-        settings.setLoadWithOverviewMode(true);
+        settings.setLoadWithOverviewMode(false);
         settings.setTextZoom(100);
         // Keep the WebView from re-tinting the page or boosting text when the
         // system is in dark mode or has a larger font scale: Stellarium draws

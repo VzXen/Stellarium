@@ -2,7 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+  // Stellarium is an app UI, not a zoomable web page. Keep the layout pinned
+  // at 1:1 in the Android shell and mobile browsers while leaving vertical
+  // scrolling, taps, sliders and the in-app text-size setting untouched.
+  (function () {
+    function block(event) { event.preventDefault(); }
+    document.addEventListener("gesturestart", block, { passive: false });
+    document.addEventListener("gesturechange", block, { passive: false });
+    document.addEventListener("gestureend", block, { passive: false });
+    document.addEventListener("touchmove", function (event) {
+      if (event.touches && event.touches.length > 1) event.preventDefault();
+    }, { passive: false });
+    document.addEventListener("wheel", function (event) {
+      if (event.ctrlKey) event.preventDefault();
+    }, { passive: false });
+    document.addEventListener("keydown", function (event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      var key = event.key;
+      if (key === "+" || key === "-" || key === "=" || key === "0") {
+        event.preventDefault();
+      }
+    });
+  })();
+</script>
 <script>
   (function () {
     var search = window.location.search || "";

@@ -57,6 +57,8 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* App-style UI: allow panning inside screens, never pinch or double-tap zoom. */
+  touch-action: pan-x pan-y;
 }
 
 body {
@@ -64,6 +66,7 @@ body {
   min-height: 100vh;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
   background:
     radial-gradient(1100px 760px at 76% -12%, rgba(138, 154, 255, 0.12), transparent 62%),
     radial-gradient(900px 700px at 8% 8%, rgba(255, 183, 201, 0.045), transparent 60%),
