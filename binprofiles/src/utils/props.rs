@@ -13,7 +13,8 @@ use std::sync::OnceLock;
 pub const CONFIG_PATH: &str = "/data/adb/.config/AZenith";
 
 /// Per-session override file written by archdaemon while a game with
-/// non-default per-game tweaks is active. Lines are `key=on|off`.
+/// non-default per-game tweaks is active. Lines are `key=value`, where value
+/// is `on|off` for switches or a kHz ceiling / `Disabled` for CPU caps.
 pub const SESSION_OVERRIDES_PATH: &str = "/data/adb/.config/AZenith/session_overrides";
 
 static CACHED_CFG: OnceLock<AZenithConfig> = OnceLock::new();
@@ -102,9 +103,9 @@ pub fn is_tweak_disabled() -> bool {
     cfg().disable_tweak
 }
 
-/// Reads one boolean entry from the active game's session override file.
+/// Reads one raw entry from the active game's session override file.
 /// `None` when the file is absent or the key is not overridden.
-pub fn session_override(key: &str) -> Option<bool> {
+pub fn session_override_raw(key: &str) -> Option<String> {
     let raw = fs::read_to_string(SESSION_OVERRIDES_PATH).ok()?;
     for line in raw.lines() {
         let line = line.trim();
@@ -117,13 +118,21 @@ pub fn session_override(key: &str) -> Option<bool> {
         if name.trim() != key {
             continue;
         }
-        return match value.trim().to_ascii_lowercase().as_str() {
-            "on" | "1" | "true" | "yes" => Some(true),
-            "off" | "0" | "false" | "no" => Some(false),
-            _ => None,
-        };
+        let value = value.trim();
+        return (!value.is_empty()).then(|| value.to_string());
     }
     None
+}
+
+/// Reads one boolean entry from the active game's session override file.
+/// `None` when the file is absent or the key is not overridden.
+pub fn session_override(key: &str) -> Option<bool> {
+    let value = session_override_raw(key)?;
+    match value.to_ascii_lowercase().as_str() {
+        "on" | "1" | "true" | "yes" => Some(true),
+        "off" | "0" | "false" | "no" => Some(false),
+        _ => None,
+    }
 }
 
 /// A session override wins over the explicit/global value.
@@ -156,12 +165,29 @@ pub fn parse_cpu_cap(raw: &str) -> Option<u64> {
     raw.parse::<u64>().ok().filter(|value| *value > 0)
 }
 
+/// Resolves a CPU ceiling: a per-game session override wins over the global
+/// config. `default` inherits the global cap, `Disabled` removes the ceiling
+/// for the active app, and a numeric kHz value caps that cluster.
+fn effective_cpu_cap(session_key: &str, global: &str) -> Option<u64> {
+    if let Some(raw) = session_override_raw(session_key) {
+        if raw.eq_ignore_ascii_case("disabled") {
+            return None;
+        }
+        if !raw.eq_ignore_ascii_case("default") {
+            if let Some(khz) = parse_cpu_cap(&raw) {
+                return Some(khz);
+            }
+        }
+    }
+    parse_cpu_cap(global)
+}
+
 /// Configured ceiling for the big (highest-max-frequency) CPU cluster.
 pub fn cpu_big_cap() -> Option<u64> {
-    parse_cpu_cap(&cfg().cpu_big_cap)
+    effective_cpu_cap("cpu_big_cap", &cfg().cpu_big_cap)
 }
 
 /// Configured ceiling for the little CPU clusters.
 pub fn cpu_little_cap() -> Option<u64> {
-    parse_cpu_cap(&cfg().cpu_little_cap)
+    effective_cpu_cap("cpu_little_cap", &cfg().cpu_little_cap)
 }

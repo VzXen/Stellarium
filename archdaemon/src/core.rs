@@ -167,6 +167,8 @@ pub struct GameConfig {
     pub sustained_gaming: [u8; 16],
     pub dynamic_gpu_cap: [u8; 16],
     pub ged_aniso: [u8; 16],
+    pub cpu_big_cap: [u8; 16],
+    pub cpu_little_cap: [u8; 16],
 }
 
 impl Default for GameConfig {
@@ -190,6 +192,8 @@ impl Default for GameConfig {
             sustained_gaming: [0; 16],
             dynamic_gpu_cap: [0; 16],
             ged_aniso: [0; 16],
+            cpu_big_cap: [0; 16],
+            cpu_little_cap: [0; 16],
         }
     }
 }
@@ -568,6 +572,12 @@ impl DaemonContext {
     }
     pub fn opts_ged_aniso(&self) -> &str {
         self.opts.field_as_str(&self.opts.ged_aniso)
+    }
+    pub fn opts_cpu_big_cap(&self) -> &str {
+        self.opts.field_as_str(&self.opts.cpu_big_cap)
+    }
+    pub fn opts_cpu_little_cap(&self) -> &str {
+        self.opts.field_as_str(&self.opts.cpu_little_cap)
     }
 
     pub fn set_opts_field(&mut self, field: &mut [u8], value: &str) {

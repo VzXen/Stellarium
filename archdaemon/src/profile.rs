@@ -159,6 +159,25 @@ pub fn write_session_overrides(ctx: &DaemonContext) {
             body.push_str(&format!("{key}=off\n"));
         }
     }
+    // Per-game CPU ceilings are numeric kHz values or `Disabled` (explicitly
+    // no ceiling for this app). `default`/empty inherits the global cap, so it
+    // is left out of the session file.
+    for (key, value) in [
+        ("cpu_big_cap", ctx.opts_cpu_big_cap()),
+        ("cpu_little_cap", ctx.opts_cpu_little_cap()),
+    ] {
+        let value = value.trim();
+        if IS_DEFAULT!(value) {
+            continue;
+        }
+        if value.eq_ignore_ascii_case("disabled") {
+            body.push_str(&format!("{key}=Disabled\n"));
+        } else if let Ok(khz) = value.parse::<u64>() {
+            if khz > 0 {
+                body.push_str(&format!("{key}={khz}\n"));
+            }
+        }
+    }
     if body.is_empty() {
         clear_session_overrides();
         return;
@@ -404,6 +423,9 @@ pub fn restore_per_app_overrides(ctx: &mut DaemonContext) {
     let _ = systemv("sys.azenith-profilesettings SetGedAniso default");
     let _ = systemv("sys.azenith-profilesettings SetGpuCap default");
     let _ = systemv("sys.azenith-profilesettings SetFpsgo default");
+    // Re-apply the active profile's CPU frequencies with the global ceilings
+    // now that the per-game session overrides are gone.
+    let _ = systemv("sys.azenith-profilesettings SetCpuCap apply");
 
     if had_refresh || had_dnd || had_renderer {
         fileops::remove_file_best_effort(DAEMON_STATE_FILE);
@@ -616,6 +638,8 @@ pub fn load_game_config_for_pkg(pkg: &str, options: &mut GameConfig) -> bool {
     GameConfig::set_field(&mut options.sustained_gaming, "default");
     GameConfig::set_field(&mut options.dynamic_gpu_cap, "default");
     GameConfig::set_field(&mut options.ged_aniso, "default");
+    GameConfig::set_field(&mut options.cpu_big_cap, "default");
+    GameConfig::set_field(&mut options.cpu_little_cap, "default");
     false
 }
 
@@ -774,6 +798,8 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
     let mut sustained_gaming = String::new();
     let mut dynamic_gpu_cap = String::new();
     let mut ged_aniso = String::new();
+    let mut cpu_big_cap = String::new();
+    let mut cpu_little_cap = String::new();
 
     for entry in cache_vec.iter() {
         let entry_pkg = entry.field_as_str(&entry.package);
@@ -796,6 +822,8 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
             sustained_gaming = entry.field_as_str(&entry.sustained_gaming).to_string();
             dynamic_gpu_cap = entry.field_as_str(&entry.dynamic_gpu_cap).to_string();
             ged_aniso = entry.field_as_str(&entry.ged_aniso).to_string();
+            cpu_big_cap = entry.field_as_str(&entry.cpu_big_cap).to_string();
+            cpu_little_cap = entry.field_as_str(&entry.cpu_little_cap).to_string();
             break;
         }
     }
@@ -820,6 +848,8 @@ pub fn get_gamestart(options: &mut GameConfig, cache: &SystemStateCache) -> Opti
         GameConfig::set_field(&mut options.sustained_gaming, &sustained_gaming);
         GameConfig::set_field(&mut options.dynamic_gpu_cap, &dynamic_gpu_cap);
         GameConfig::set_field(&mut options.ged_aniso, &ged_aniso);
+        GameConfig::set_field(&mut options.cpu_big_cap, &cpu_big_cap);
+        GameConfig::set_field(&mut options.cpu_little_cap, &cpu_little_cap);
     }
 
     if !match_found {
