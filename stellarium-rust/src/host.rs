@@ -814,11 +814,16 @@ pub fn toggle_key(ui: &str) -> Option<(&'static str, bool)> {
     })
 }
 
-/// An immediate daemon command for toggles that have one upstream.
+/// An immediate apply/restore command for toggles that have one upstream.
 pub fn toggle_command(ui: &str) -> Option<&'static str> {
     Some(match ui {
         "thermalCore" => "setthermalcore",
         "fpsgoEnabled" => "SetFpsgo",
+        "fpsgoGed" => "applyfpsged",
+        "prefSchedulerTuning" => "applyschedtunes",
+        "walttunes" => "applywalt",
+        "prefSurfaceFlingerLatency" => "applysfl",
+        "prefGpuScheduling" => "applymalisched",
         "prefSustainedGaming" => "SetSustainedGaming",
         "prefDynamicGpuCap" => "SetDynamicGpuCap",
         "prefDisableAnisotropic" => "SetGedAniso",

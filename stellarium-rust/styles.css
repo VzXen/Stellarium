@@ -6868,152 +6868,11 @@ button.row.is-changed:hover { background: var(--surface-2); }
 }
 
 /* =========================================================
-   HIDE CARDS — per-page flat layout
-   The eye button in each page header hides the card surfaces
-   (fill, border, shadow) while keeping every row usable. The
-   choice is remembered per page in ui.hideCards.<screen>.
-   ========================================================= */
-
-.card-toggle .card-icon-show { display: none; }
-.card-toggle[aria-pressed="true"] .card-icon-hide { display: none; }
-.card-toggle[aria-pressed="true"] .card-icon-show { display: block; }
-.card-toggle[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.cards-hidden-note {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 7px 8px 7px 11px;
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.cards-hidden-note .i { width: 14px; height: 14px; color: var(--text-3); }
-.cards-hidden-note span { flex: 1; min-width: 0; }
-.cards-show-btn {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 10px;
-  font-weight: 600;
-  transition: background var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
-}
-.cards-show-btn:hover { background: var(--accent-wash); }
-.cards-show-btn:active { transform: scale(0.96); }
-
-.screen.is-cards-hidden .cards-hidden-note {
-  display: flex;
-  animation: cardsNoteIn var(--dur-base) var(--ease-out) both;
-}
-.screen.cards-just-toggled .cards-hidden-note {
-  animation: cardsNoteIn var(--dur-base) var(--ease-out) both;
-}
-@keyframes cardsNoteIn {
-  from { opacity: 0; transform: translate3d(0, -5px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-/* Flat mode: content stays, the card containers stop drawing a box. */
-.screen.is-cards-hidden .card,
-.screen.is-cards-hidden .group,
-.screen.is-cards-hidden .info-banner,
-.screen.is-cards-hidden .update-card,
-.screen.is-cards-hidden .telemetry,
-.screen.is-cards-hidden .identity-card,
-.screen.is-cards-hidden .app-id-card,
-.screen.is-cards-hidden .service-card,
-.screen.is-cards-hidden .slider-card,
-.screen.is-cards-hidden .preset-card,
-.screen.is-cards-hidden .preview-card,
-.screen.is-cards-hidden .maint-card,
-.screen.is-cards-hidden .info-note,
-.screen.is-cards-hidden .unsupported-note,
-.screen.is-cards-hidden .profile-card,
-.screen.is-cards-hidden .root-card,
-.screen.is-cards-hidden .learn-card,
-.screen.is-cards-hidden .game-space-card,
-.screen.is-cards-hidden .governor-card,
-.screen.is-cards-hidden .settings-meta,
-.screen.is-cards-hidden .egg-card,
-.screen.is-cards-hidden .archive-meter {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.screen.is-cards-hidden .governor-glow {
-  display: none;
-}
-.screen.is-cards-hidden .settings-meta {
-  gap: 8px 12px;
-}
-.screen.is-cards-hidden .settings-meta-cell {
-  background: transparent;
-  padding: 4px 0;
-}
-.screen.is-cards-hidden .device-cell {
-  background: transparent;
-  border-color: transparent;
-  padding-left: 0;
-  padding-right: 0;
-}
-.screen.is-cards-hidden .telemetry {
-  border-radius: 0;
-}
-.screen.is-cards-hidden .telemetry-foot {
-  padding-left: 0;
-  padding-right: 0;
-}
-.screen.is-cards-hidden .identity-card,
-.screen.is-cards-hidden .update-card,
-.screen.is-cards-hidden .learn-card,
-.screen.is-cards-hidden .game-space-card {
-  padding-left: 2px;
-  padding-right: 2px;
-}
-.screen.is-cards-hidden .identity-card:hover,
-.screen.is-cards-hidden .update-card:hover,
-.screen.is-cards-hidden .learn-card:hover,
-.screen.is-cards-hidden .game-space-card:hover,
-.screen.is-cards-hidden .governor-card:hover {
-  background: var(--surface);
-}
-.screen.is-cards-hidden .row.is-changed {
-  background: linear-gradient(90deg, var(--accent-soft), transparent 62%);
-}
-
-.no-motion .cards-hidden-note,
-.no-motion .screen.cards-just-toggled .cards-hidden-note {
-  animation: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cards-hidden-note,
-  .screen.cards-just-toggled .cards-hidden-note {
-    animation: none !important;
-  }
-  .cards-show-btn,
-  .switch-knob,
-  .tab-item { transition: none; }
-}
-
-/* =========================================================
-   CUSTOMIZE LAYOUT — hide rows and sections on Tweaks
+   CUSTOMIZE LAYOUT ? hide rows and sections on Tweaks and Settings
    The pencil button opens an edit mode where every row and
    section header shows a Hide/Show affordance. Hidden items
    collapse outside edit mode and the choice is remembered in
-   ui.hideRow.tweaks.<id> / ui.hideSection.tweaks.<key>.
+   ui.hideRow.<screen>.<id> / ui.hideSection.<screen>.<key>.
    ========================================================= */
 
 .layout-edit-btn[aria-pressed="true"] {
@@ -7021,31 +6880,23 @@ button.row.is-changed:hover { background: var(--surface-2); }
   color: var(--accent-text);
 }
 
-.layout-note,
 .layout-edit-bar {
   display: none;
   align-items: center;
+  flex-wrap: wrap;
+  row-gap: 6px;
   gap: 8px;
   margin-bottom: 10px;
   padding: 7px 8px 7px 11px;
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--accent-soft);
   color: var(--text-2);
   font-size: 10px;
   font-weight: 500;
   line-height: 1.3;
 }
-.layout-edit-bar {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  background: var(--accent-soft);
-}
-.layout-note .i,
-.layout-edit-bar .i { width: 14px; height: 14px; color: var(--text-3); }
-.layout-edit-bar .i { color: var(--accent-text); }
-.layout-note > span,
+.layout-edit-bar .i { width: 14px; height: 14px; color: var(--accent-text); }
 .layout-edit-bar > span { flex: 1; min-width: 120px; }
-.layout-note.is-visible { display: flex; }
 .screen.is-layout-editing .layout-edit-bar { display: flex; }
 
 .layout-btn {
@@ -7115,15 +6966,20 @@ button.row.is-changed:hover { background: var(--surface-2); }
 
 /* Hidden items collapse only when customize mode is closed. */
 #screen-tweaks:not(.is-layout-editing) [data-hide-row].is-layout-hidden,
-#screen-tweaks:not(.is-layout-editing) .tweak-section.is-layout-hidden,
-#screen-tweaks:not(.is-layout-editing) .tweak-section.is-layout-empty { display: none; }
-#screen-tweaks:not(.is-layout-editing) [data-hide-row].is-layout-hidden + .row::before { display: none; }
+#screen-tweaks:not(.is-layout-editing) [data-layout-section].is-layout-hidden,
+#screen-tweaks:not(.is-layout-editing) [data-layout-section].is-layout-empty,
+#screen-more:not(.is-layout-editing) [data-hide-row].is-layout-hidden,
+#screen-more:not(.is-layout-editing) [data-layout-section].is-layout-hidden,
+#screen-more:not(.is-layout-editing) [data-layout-section].is-layout-empty { display: none; }
+#screen-tweaks:not(.is-layout-editing) [data-hide-row].is-layout-hidden + .row::before,
+#screen-more:not(.is-layout-editing) [data-hide-row].is-layout-hidden + .row::before { display: none; }
 
 /* Edit mode: controls turn into Hide/Show targets while staying legible. */
 .screen.is-layout-editing .section-head,
 .screen.is-layout-editing [data-hide-row] { cursor: pointer; }
 .screen.is-layout-editing [data-hide-row] > .switch,
 .screen.is-layout-editing [data-hide-row] > .chev,
+.screen.is-layout-editing [data-hide-row] > .chip,
 .screen.is-layout-editing [data-hide-row] > .row-value,
 .screen.is-layout-editing [data-hide-row] > .row-tail,
 .screen.is-layout-editing [data-hide-row] > .row-right,
@@ -7152,21 +7008,23 @@ button.row.is-changed:hover { background: var(--surface-2); }
   border-color: var(--accent-line);
   color: var(--accent-text);
 }
-.screen.is-layout-editing .tweak-section.is-layout-hidden > .section-head h2,
-.screen.is-layout-editing .tweak-section.is-layout-hidden > .section-head .section-note,
-.screen.is-layout-editing .tweak-section.is-layout-hidden > .group,
-.screen.is-layout-editing .tweak-section.is-layout-hidden > .governor-card > * { opacity: 0.45; }
+.screen.is-layout-editing [data-layout-section].is-layout-hidden > .section-head h2,
+.screen.is-layout-editing [data-layout-section].is-layout-hidden > .section-head .section-note,
+.screen.is-layout-editing [data-layout-section].is-layout-hidden > .group,
+.screen.is-layout-editing [data-layout-section].is-layout-hidden > .governor-card > * { opacity: 0.45; }
 
 .no-motion .layout-btn,
 .no-motion .section-hide-btn { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .layout-btn,
-  .section-hide-btn { transition: none; }
+  .section-hide-btn,
+  .switch-knob,
+  .tab-item { transition: none; }
 }
 
-/* Tweaks carries the densest header (search, cards, customize, Reset). Let the
-   actions wrap below the title if the title is scaled up, and collapse Reset
-   to its icon on narrow phones so all four controls stay tappable without any
+/* Tweaks carries a three-control header (search, customize, Reset). Let the
+   actions wrap below the title if the title is scaled up, and collapse Reset to
+   its icon on narrow phones so all three controls stay tappable without any
    horizontal overflow. */
 #screen-tweaks .head-row {
   flex-wrap: wrap;

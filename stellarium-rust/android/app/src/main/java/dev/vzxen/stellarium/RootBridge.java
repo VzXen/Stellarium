@@ -87,7 +87,9 @@ public final class RootBridge {
             "SetCpuCap", "applysfimage", "applytouchrate", "SetSustainedGaming",
             "SetDynamicGpuCap", "SetGedAniso", "SetKsm", "SetGamingMemory",
             "SetGamingIo", "setthermalcore", "setrender", "applyprefs",
-            "applyfreqbalance", "FSTrimNow", "ClearBg", "ApplyLogTuning"));
+            "applysfl", "applymalisched", "applyschedtunes", "applywalt",
+            "applyfpsged", "applyfreqbalance", "FSTrimNow", "ClearBg",
+            "ApplyLogTuning"));
 
     /** Keys the upstream manager writes into an AZenith backup file. */
     private static final String[] BACKUP_KEYS = {
@@ -465,7 +467,14 @@ public final class RootBridge {
         if (!root() || !validKey(key) || !validValue(value)) {
             return false;
         }
-        return exec(SERVICE_BIN + " --config-set " + q(key) + " " + q(value), 20).code == 0;
+        boolean ok = exec(SERVICE_BIN + " --config-set " + q(key) + " " + q(value), 20).code == 0;
+        if (ok) {
+            // config.json changed: wake a snapshot rebuild right away so the
+            // next poll sees the new values instead of the 20 s cache.
+            snapshotBuiltAt = 0;
+            requestSnapshot(true);
+        }
+        return ok;
     }
 
     @JavascriptInterface
@@ -2289,12 +2298,35 @@ public final class RootBridge {
             features.put("bypassPath", config.optString("bypass_path", ""));
             features.put("surfaceFlinger", "running".equals(readProp("init.svc.surfaceflinger")));
             if (hasRoot) {
+                // KSM gets its own short probe: the node presence and the real
+                // /sys/kernel/mm/ksm/run value are cheap to read and must never
+                // be lost because another probe is slow. A missing answer keeps
+                // the feature flags absent so the UI reports "Status unknown".
+                Result ksmResult = exec(
+                        "if [ -e /sys/kernel/mm/ksm/run ]; then echo ksm=1;"
+                                + " v=$(cat /sys/kernel/mm/ksm/run 2>/dev/null);"
+                                + " if [ \"$v\" = \"0\" ] || [ \"$v\" = \"1\" ]; then echo ksmOn=$v; fi;"
+                                + " else echo ksm=0; fi",
+                        5);
+                if (ksmResult.code == 0) {
+                    for (String line : ksmResult.out.split("\n")) {
+                        String value = line.trim();
+                        if ("ksm=1".equals(value)) {
+                            features.put("ksm", true);
+                        } else if ("ksm=0".equals(value)) {
+                            features.put("ksm", false);
+                        } else if ("ksmOn=1".equals(value)) {
+                            features.put("ksmOn", true);
+                        } else if ("ksmOn=0".equals(value)) {
+                            features.put("ksmOn", false);
+                        }
+                    }
+                }
                 // One root shell probes the optional kernel interfaces. A flag
                 // stays absent when the probe yields no answer, so the UI can
                 // say "status unknown" instead of a false negative.
                 String probe = exec(
-                        "( [ -e /sys/kernel/mm/ksm/run ] && echo ksm=1 || echo ksm=0 );"
-                                + " ( if [ -e /proc/gpufreqv2/gpu_working_opp_table ]"
+                        "( if [ -e /proc/gpufreqv2/gpu_working_opp_table ]"
                                 + " || [ -e /proc/gpufreqv2/gpu_signed_opp_table ]"
                                 + " || [ -e /proc/gpufreqv2/stack_working_opp_table ]"
                                 + " || [ -e /proc/gpufreq/gpufreq_opp_dump ]; then echo gpuOpp=1; else echo gpuOpp=0; fi );"
@@ -2303,10 +2335,8 @@ public final class RootBridge {
                                 + " || [ -d /sys/class/misc/mali0/scheduling ]"
                                 + " || [ -d /sys/class/misc/mali0/device/scheduling ]; then echo mali=1; else echo mali=0; fi );"
                                 + " ( [ -e /sys/kernel/ged/gpu_tuner/custom_hint_set ] && echo gedAniso=1 || echo gedAniso=0 );"
-                                + " touch=$(settings get system high_touch_polling_rate_enable 2>/dev/null || /system/bin/settings get system high_touch_polling_rate_enable 2>/dev/null);"
-                                + " if [ -n \"$touch\" ] && [ \"$touch\" != \"null\" ]; then echo touchRate=1; else echo touchRate=0; fi;"
                                 + " ( cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_frequencies 2>/dev/null | grep -q '[0-9]' && echo cpuFreqs=1 || echo cpuFreqs=0 )",
-                        12).out;
+                        10).out;
                 LinkedHashMap<String, String> probed = new LinkedHashMap<>();
                 for (String line : probe.split("\n")) {
                     String value = line.trim();
@@ -2318,9 +2348,6 @@ public final class RootBridge {
                 if (probed.containsKey("walt")) {
                     features.put("walt", "1".equals(probed.get("walt")));
                 }
-                if (probed.containsKey("ksm")) {
-                    features.put("ksm", "1".equals(probed.get("ksm")));
-                }
                 if (probed.containsKey("gpuOpp")) {
                     features.put("gpuOpp", "1".equals(probed.get("gpuOpp")));
                 }
@@ -2330,11 +2357,21 @@ public final class RootBridge {
                 if (probed.containsKey("gedAniso")) {
                     features.put("gedAniso", "1".equals(probed.get("gedAniso")));
                 }
-                if (probed.containsKey("touchRate")) {
-                    features.put("touchRate", "1".equals(probed.get("touchRate")));
-                }
                 if (probed.containsKey("cpuFreqs")) {
                     features.put("cpuFreqs", "1".equals(probed.get("cpuFreqs")));
+                }
+                // Touch polling lives in Settings; query it separately so a
+                // slow settings provider times out as "unknown" instead of
+                // dragging down the filesystem probes.
+                Result touchResult = exec(
+                        "settings get system high_touch_polling_rate_enable 2>/dev/null"
+                                + " || /system/bin/settings get system high_touch_polling_rate_enable 2>/dev/null",
+                        5);
+                if (touchResult.code == 0) {
+                    String touch = touchResult.out.trim();
+                    if (!touch.isEmpty()) {
+                        features.put("touchRate", !"null".equals(touch));
+                    }
                 }
             }
         } catch (Exception ignored) {

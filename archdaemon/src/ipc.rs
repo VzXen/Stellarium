@@ -569,6 +569,79 @@ fn handle_config_json_event(ctx: &mut DaemonContext) {
         log_info!("inotify", "config.json hardware tweaks updated action=reapply_hardware");
     }
 
+    // Preference toggles and values must take effect in the device as soon as
+    // they are written to config.json, not only on the next boot or game. Run
+    // only the commands for the fields that changed so unrelated (and slow)
+    // passes such as JIT compilation or thermal handling are not repeated.
+    let flag = |on: bool| if on { "1" } else { "0" };
+    let mut pref_cmds: Vec<String> = Vec::new();
+    if old_cfg.schedtunes != new_cfg.schedtunes {
+        pref_cmds.push(format!("applyschedtunes {}", flag(new_cfg.schedtunes)));
+    }
+    if old_cfg.walttunes != new_cfg.walttunes {
+        pref_cmds.push(format!("applywalt {}", flag(new_cfg.walttunes)));
+    }
+    if old_cfg.sfl != new_cfg.sfl {
+        pref_cmds.push(format!("applysfl {}", flag(new_cfg.sfl)));
+    }
+    if old_cfg.mali_sched != new_cfg.mali_sched {
+        pref_cmds.push(format!("applymalisched {}", flag(new_cfg.mali_sched)));
+    }
+    if old_cfg.sf_image != new_cfg.sf_image {
+        pref_cmds.push(format!("applysfimage {}", flag(new_cfg.sf_image)));
+    }
+    if old_cfg.touch_rate != new_cfg.touch_rate {
+        pref_cmds.push(format!("applytouchrate {}", flag(new_cfg.touch_rate)));
+    }
+    if old_cfg.fpsged != new_cfg.fpsged {
+        pref_cmds.push(format!("applyfpsged {}", flag(new_cfg.fpsged)));
+    }
+    if old_cfg.use_fpsgo != new_cfg.use_fpsgo {
+        pref_cmds.push(format!("SetFpsgo {}", flag(new_cfg.use_fpsgo)));
+    }
+    if old_cfg.ged_aniso != new_cfg.ged_aniso {
+        pref_cmds.push(format!("SetGedAniso {}", flag(new_cfg.ged_aniso)));
+    }
+    if old_cfg.gaming_memory != new_cfg.gaming_memory {
+        pref_cmds.push(format!("SetGamingMemory {}", flag(new_cfg.gaming_memory)));
+    }
+    if old_cfg.gaming_io != new_cfg.gaming_io {
+        pref_cmds.push(format!("SetGamingIo {}", flag(new_cfg.gaming_io)));
+    }
+    // The game memory preset owns KSM while it is active; only push the KSM
+    // switch when the preset is off, or after it was just turned off.
+    if old_cfg.ksm != new_cfg.ksm && !new_cfg.gaming_memory {
+        pref_cmds.push(format!("SetKsm {}", flag(new_cfg.ksm)));
+    }
+    if old_cfg.disable_trace != new_cfg.disable_trace
+        || old_cfg.kill_logd != new_cfg.kill_logd
+        || old_cfg.logcat_buffer != new_cfg.logcat_buffer
+        || old_cfg.logcat_verbosity != new_cfg.logcat_verbosity
+        || old_cfg.disable_auditd != new_cfg.disable_auditd
+        || old_cfg.disable_printk != new_cfg.disable_printk
+    {
+        pref_cmds.push("ApplyLogTuning".to_string());
+    }
+
+    if !pref_cmds.is_empty() {
+        log_info!(
+            "inotify",
+            "config.json preferences updated action=apply_changed count={}",
+            pref_cmds.len()
+        );
+        for cmd in &pref_cmds {
+            let status = crate::shell::systemv(&format!("sys.azenith-profilesettings {}", cmd));
+            if status != 0 {
+                log_info!(
+                    "inotify",
+                    "preference apply failed command='{}' status={}",
+                    cmd,
+                    status
+                );
+            }
+        }
+    }
+
     if old_cfg.debug_mode != new_cfg.debug_mode {
         crate::log::set_cached_debug_mode(new_cfg.debug_mode);
         log_info!("inotify", "config.json debug_mode updated value={}", new_cfg.debug_mode);

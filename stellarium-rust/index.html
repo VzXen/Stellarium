@@ -307,7 +307,6 @@
                     <h1 class="display head-title home-title"><span id="homeGreeting">Evening</span>,<br><span id="homeUserName" class="home-user-name">Rina</span>.</h1>
                   </div>
                   <div class="head-actions">
-                    <button class="icon-btn card-toggle" type="button" data-cards-toggle="home" aria-pressed="false" aria-label="Hide cards on Home" title="Hide cards"><svg class="i card-icon-hide"><use href="#i-eye-off"/></svg><svg class="i card-icon-show"><use href="#i-eye"/></svg></button>
                     <button class="icon-btn power" data-action="power" aria-label="Power menu" title="Power menu"><svg class="i"><use href="#i-power"/></svg></button>
                     <button class="avatar-btn" data-nav="more" aria-label="Open profile and More">
                       <span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
@@ -315,12 +314,6 @@
                   </div>
                 </div>
               </header>
-
-              <div class="cards-hidden-note">
-                <svg class="i"><use href="#i-eye-off"/></svg>
-                <span>Cards hidden on Home.</span>
-                <button class="cards-show-btn" type="button" data-cards-toggle="home">Show cards</button>
-              </div>
 
               <section class="card device-card" id="hostGate" hidden>
                 <div class="device-head">
@@ -605,17 +598,10 @@
                     <h1 class="display head-title">Apps</h1>
                   </div>
                   <div class="head-actions">
-                    <button class="icon-btn card-toggle" type="button" data-cards-toggle="apps" aria-pressed="false" aria-label="Hide cards on Apps" title="Hide cards"><svg class="i card-icon-hide"><use href="#i-eye-off"/></svg><svg class="i card-icon-show"><use href="#i-eye"/></svg></button>
                     <button class="icon-btn" data-action="rescan" aria-label="Rescan installed apps" title="Rescan apps"><svg class="i"><use href="#i-rotate"/></svg></button>
                   </div>
                 </div>
               </header>
-
-              <div class="cards-hidden-note">
-                <svg class="i"><use href="#i-eye-off"/></svg>
-                <span>Cards hidden on Apps.</span>
-                <button class="cards-show-btn" type="button" data-cards-toggle="apps">Show cards</button>
-              </div>
 
               <label class="searchbox">
                 <svg class="i"><use href="#i-search"/></svg>
@@ -964,24 +950,12 @@
                     <h1 class="display head-title">Tweaks</h1>
                   </div>
                   <div class="head-actions">
-                    <button class="icon-btn card-toggle" type="button" data-cards-toggle="tweaks" aria-pressed="false" aria-label="Hide cards on Tweaks" title="Hide cards"><svg class="i card-icon-hide"><use href="#i-eye-off"/></svg><svg class="i card-icon-show"><use href="#i-eye"/></svg></button>
                     <button class="icon-btn layout-edit-btn" type="button" data-layout-edit="tweaks" aria-pressed="false" aria-label="Customize Tweaks layout" title="Customize layout"><svg class="i"><use href="#i-edit"/></svg></button>
                     <button class="reset-btn" data-action="reset-tweaks" aria-label="Reset tweaks" title="Reset tweaks"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
                   </div>
                 </div>
               </header>
 
-              <div class="cards-hidden-note">
-                <svg class="i"><use href="#i-eye-off"/></svg>
-                <span>Cards hidden on Tweaks.</span>
-                <button class="cards-show-btn" type="button" data-cards-toggle="tweaks">Show cards</button>
-              </div>
-
-              <div class="layout-note" id="tweaksLayoutNote">
-                <svg class="i"><use href="#i-eye-off"/></svg>
-                <span id="tweaksLayoutSummary">Some tweaks are hidden.</span>
-                <button class="layout-btn primary" type="button" data-layout-edit="tweaks">Customize</button>
-              </div>
               <div class="layout-edit-bar">
                 <svg class="i"><use href="#i-edit"/></svg>
                 <span>Tap a row or section to hide or show it.</span>
@@ -1052,7 +1026,7 @@
                     <div class="row-title">Game Preloading</div>
                     <p class="row-sub">Preload runtime libraries when a game starts</p>
                   </div>
-                  <button class="switch" data-toggle="gamePreloading" role="switch" aria-checked="true" aria-label="Toggle game preloading">
+                  <button class="switch" data-toggle="gamePreloading" role="switch" aria-checked="false" aria-label="Toggle game preloading">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
@@ -1109,7 +1083,7 @@
                     <div class="row-title">Filesystem Trim</div>
                     <p class="row-sub">Reclaim unused flash blocks on system partitions</p>
                   </div>
-                  <button class="switch" data-toggle="filesystemTrim" role="switch" aria-checked="true" aria-label="Toggle filesystem trim">
+                  <button class="switch" data-toggle="filesystemTrim" role="switch" aria-checked="false" aria-label="Toggle filesystem trim">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
@@ -1173,7 +1147,7 @@
                       <div class="row-title">ThermalCore Service</div>
                       <p class="row-sub">Regulate thermal policy without overheating</p>
                     </div>
-                    <button class="switch" data-toggle="thermalCore" role="switch" aria-checked="true" aria-label="Toggle ThermalCore service">
+                    <button class="switch" data-toggle="thermalCore" role="switch" aria-checked="false" aria-label="Toggle ThermalCore service">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -1267,15 +1241,16 @@
                     <h1 class="display head-title">Settings</h1>
                   </div>
                   <div class="head-actions">
-                    <button class="icon-btn card-toggle" type="button" data-cards-toggle="more" aria-pressed="false" aria-label="Hide cards on Settings" title="Hide cards"><svg class="i card-icon-hide"><use href="#i-eye-off"/></svg><svg class="i card-icon-show"><use href="#i-eye"/></svg></button>
+                    <button class="icon-btn layout-edit-btn" type="button" data-layout-edit="more" aria-pressed="false" aria-label="Customize Settings layout" title="Customize layout"><svg class="i"><use href="#i-edit"/></svg></button>
                   </div>
                 </div>
               </header>
 
-              <div class="cards-hidden-note">
-                <svg class="i"><use href="#i-eye-off"/></svg>
-                <span>Cards hidden on Settings.</span>
-                <button class="cards-show-btn" type="button" data-cards-toggle="more">Show cards</button>
+              <div class="layout-edit-bar">
+                <svg class="i"><use href="#i-edit"/></svg>
+                <span>Tap a row or section to hide or show it.</span>
+                <button class="layout-btn" type="button" data-layout-show-all="more" disabled>Show all</button>
+                <button class="layout-btn primary" type="button" data-layout-edit="more">Done</button>
               </div>
 
               <button class="identity-card" data-action="profile">
@@ -1296,71 +1271,91 @@
                 <div class="settings-meta-cell"><span>Channel</span><b>MoonShot Beta</b></div>
               </div>
 
-              <div class="section-head"><h2>Profile</h2></div>
-              <div class="group">
-                <button class="row" data-action="edit-name">
-                  <span class="row-icon"><svg class="i"><use href="#i-user"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Display name</span>
-                    <span class="row-sub">Shown in the Home greeting</span>
-                  </span>
-                  <span class="row-value" id="moreNameValue">Rina</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-              </div>
-
-              <div class="section-head"><h2>App</h2></div>
-              <div class="group">
-                <button class="row" data-nav="appearance">
-                  <span class="row-icon accent"><svg class="i"><use href="#i-palette"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Personalization</span>
-                    <span class="row-sub">Accent color, banner image and interface effects</span>
-                  </span>
-                  <span class="row-value" id="moreAppearanceValue">Dark · Periwinkle</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-nav="banner">
-                  <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Banner studio</span>
-                    <span class="row-sub">Photo, movable labels and visibility</span>
-                  </span>
-                  <span class="row-value">Edit</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-nav="history">
-                  <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Session history</span>
-                    <span class="row-sub">Per-game session trends from the daemon</span>
-                  </span>
-                  <span class="row-value" id="historySummaryValue">—</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-choice="displayColor">
-                  <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Display color</span>
-                    <span class="row-sub">Panel preset. Fine-tune it in Tweaks → Color Scheme.</span>
-                  </span>
-                  <span class="row-value" id="displayColorValue">Natural</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-              </div>
-
-              <div class="section-head"><h2>Features</h2></div>
-              <div class="group">
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Show Toast Notifications</div>
+              <div class="layout-section" data-layout-section="profile">
+                <div class="section-head">
+                  <h2>Profile</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide Profile section" title="Hide Profile section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
                   </div>
-                  <button class="switch" data-toggle="toastNotifications" role="switch" aria-checked="true" aria-label="Toggle toast notifications">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                </div>
+                <div class="group">
+                  <button class="row" data-action="edit-name" data-hide-row="editName">
+                    <span class="row-icon"><svg class="i"><use href="#i-user"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Display name</span>
+                      <span class="row-sub">Shown in the Home greeting</span>
+                    </span>
+                    <span class="row-value" id="moreNameValue">Rina</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
-                <div class="row">
+              </div>
+
+              <div class="layout-section" data-layout-section="app">
+                <div class="section-head">
+                  <h2>App</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide App section" title="Hide App section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
+                  </div>
+                </div>
+                <div class="group">
+                  <button class="row" data-nav="appearance" data-hide-row="appearance">
+                    <span class="row-icon accent"><svg class="i"><use href="#i-palette"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Personalization</span>
+                      <span class="row-sub">Accent color, banner image and interface effects</span>
+                    </span>
+                    <span class="row-value" id="moreAppearanceValue">Dark · Periwinkle</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-nav="banner" data-hide-row="banner">
+                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Banner studio</span>
+                      <span class="row-sub">Photo, movable labels and visibility</span>
+                    </span>
+                    <span class="row-value">Edit</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-nav="history" data-hide-row="history">
+                    <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Session history</span>
+                      <span class="row-sub">Per-game session trends from the daemon</span>
+                    </span>
+                    <span class="row-value" id="historySummaryValue">—</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-choice="displayColor" data-hide-row="displayColor">
+                    <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Display color</span>
+                      <span class="row-sub">Panel preset. Fine-tune it in Tweaks → Color Scheme.</span>
+                    </span>
+                    <span class="row-value" id="displayColorValue">Natural</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="layout-section" data-layout-section="features">
+                <div class="section-head">
+                  <h2>Features</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide Features section" title="Hide Features section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
+                  </div>
+                </div>
+                <div class="group">
+                  <div class="row" data-hide-row="toastNotifications">
+                    <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Show Toast Notifications</div>
+                    </div>
+                    <button class="switch" data-toggle="toastNotifications" role="switch" aria-checked="false" aria-label="Toggle toast notifications">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                </div>
+                <div class="row" data-hide-row="profileNotifications">
                   <span class="row-icon"><svg class="i"><use href="#i-user"/></svg></span>
                   <div class="row-main">
                     <div class="row-title">Show Current Profile Notifications</div>
@@ -1369,7 +1364,7 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="row">
+                <div class="row" data-hide-row="disableAutoMode">
                   <span class="row-icon"><svg class="i"><use href="#i-sparkles"/></svg></span>
                   <div class="row-main">
                     <div class="row-title">Disable Auto Mode</div>
@@ -1379,7 +1374,7 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="row">
+                <div class="row" data-hide-row="disableTweaks">
                   <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
                   <div class="row-main">
                     <div class="row-title">Disable Tweaks</div>
@@ -1389,7 +1384,7 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="row">
+                <div class="row" data-hide-row="profileTimeout">
                   <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
                   <div class="row-main">
                     <div class="row-title">Performance Profile Timeout</div>
@@ -1399,20 +1394,27 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
+                </div>
               </div>
 
-              <div class="section-head"><h2>Other</h2></div>
-              <div class="group">
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-apps"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Show App Icon on Home Screen</div>
+              <div class="layout-section" data-layout-section="other">
+                <div class="section-head">
+                  <h2>Other</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide Other section" title="Hide Other section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
                   </div>
-                  <button class="switch" data-toggle="showAppIcon" role="switch" aria-checked="true" aria-label="Toggle app icon on home screen">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
                 </div>
-                <button class="row" data-action="restart-service">
+                <div class="group">
+                  <div class="row" data-hide-row="showAppIcon">
+                    <span class="row-icon"><svg class="i"><use href="#i-apps"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Show App Icon on Home Screen</div>
+                    </div>
+                    <button class="switch" data-toggle="showAppIcon" role="switch" aria-checked="true" aria-label="Toggle app icon on home screen">
+                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                    </button>
+                </div>
+                <button class="row" data-action="restart-service" data-hide-row="restartService">
                   <span class="row-icon"><svg class="i"><use href="#i-refresh"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Restart Service</span>
@@ -1420,7 +1422,7 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <button class="row" data-action="extras">
+                <button class="row" data-action="extras" data-hide-row="extras">
                   <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">System tweaks</span>
@@ -1428,7 +1430,7 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <button class="row" data-action="experimental">
+                <button class="row" data-action="experimental" data-hide-row="experimental">
                   <span class="row-icon"><svg class="i"><use href="#i-star"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Experimental</span>
@@ -1436,7 +1438,7 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <button class="row" data-action="uninstall-self">
+                <button class="row" data-action="uninstall-self" data-hide-row="uninstallSelf">
                   <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
                   <span class="row-main">
                     <span class="row-title">Uninstall Stellarium</span>
@@ -1444,94 +1446,116 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-              </div>
-
-              <div class="section-head"><h2>Device</h2></div>
-              <div class="group">
-                <button class="row" data-action="device-info">
-                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Device information</span>
-                    <span class="row-sub" id="settingsDeviceSub">Detecting device</span>
-                  </span>
-                  <span class="row-value" id="settingsSocValue">—</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Root access</div>
-                    <p class="row-sub">Required for governor and thermal controls</p>
-                  </div>
-                  <span class="chip chip-dim" id="settingsRootChip">Checking</span>
                 </div>
               </div>
 
-              <div class="section-head"><h2>Maintenance</h2></div>
-              <div class="group">
-                <button class="row" data-action="backup">
-                  <span class="row-icon"><svg class="i"><use href="#i-cloud"/></svg></span>
-                  <span class="row-main"><span class="row-title">Back up profiles</span></span>
-                  <span class="row-tail">Export</span>
-                </button>
-                <button class="row" data-action="backup-export-json">
-                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Export backup JSON</span>
-                    <span class="row-sub">Preferences, overrides, presets and banner layout</span>
-                  </span>
-                  <span class="row-tail">Export</span>
-                </button>
-                <button class="row" data-action="backup-import-json">
-                  <span class="row-icon"><svg class="i"><use href="#i-upload"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Import backup JSON</span>
-                    <span class="row-sub">Restore a Stellarium JSON backup file</span>
-                  </span>
-                  <span class="row-tail">Import</span>
-                </button>
-                <button class="row" data-action="clear-cache">
-                  <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
-                  <span class="row-main"><span class="row-title">Clear app cache</span></span>
-                  <span class="row-value" id="cacheValue">—</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
+              <div class="layout-section" data-layout-section="device">
+                <div class="section-head">
+                  <h2>Device</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide Device section" title="Hide Device section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
+                  </div>
+                </div>
+                <div class="group">
+                  <button class="row" data-action="device-info" data-hide-row="deviceInfo">
+                    <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Device information</span>
+                      <span class="row-sub" id="settingsDeviceSub">Detecting device</span>
+                    </span>
+                    <span class="row-value" id="settingsSocValue">—</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <div class="row" data-hide-row="rootAccess">
+                    <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <div class="row-main">
+                      <div class="row-title">Root access</div>
+                      <p class="row-sub">Required for governor and thermal controls</p>
+                    </div>
+                    <span class="chip chip-dim" id="settingsRootChip">Checking</span>
+                </div>
+                </div>
               </div>
 
-              <div class="section-head"><h2>Support</h2></div>
-              <div class="group">
-                <button class="row" data-action="guide">
-                  <span class="row-icon"><svg class="i"><use href="#i-book"/></svg></span>
-                  <span class="row-main"><span class="row-title">Field guide</span></span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-nav="about">
-                  <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
-                  <span class="row-main"><span class="row-title">About Stellarium</span></span>
-                  <span class="row-value" id="settingsVersionValue">—</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-action="changelog">
-                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
-                  <span class="row-main"><span class="row-title">Changelog</span></span>
-                  <span class="row-tail" id="settingsChangelogVersion">—</span>
-                </button>
-                <button class="row" data-action="social" data-social="Telegram">
-                  <span class="row-icon"><svg class="i"><use href="#i-telegram"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Support group</span>
-                    <span class="row-sub">Ask for help in the Telegram group</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-action="social" data-social="GitHub">
-                  <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Report a bug</span>
-                    <span class="row-sub">Open an issue on the Stellarium repository</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
+              <div class="layout-section" data-layout-section="maintenance">
+                <div class="section-head">
+                  <h2>Maintenance</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide Maintenance section" title="Hide Maintenance section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
+                  </div>
+                </div>
+                <div class="group">
+                  <button class="row" data-action="backup" data-hide-row="backup">
+                    <span class="row-icon"><svg class="i"><use href="#i-cloud"/></svg></span>
+                    <span class="row-main"><span class="row-title">Back up profiles</span></span>
+                    <span class="row-tail">Export</span>
+                  </button>
+                  <button class="row" data-action="backup-export-json" data-hide-row="backupExportJson">
+                    <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Export backup JSON</span>
+                      <span class="row-sub">Preferences, overrides, presets and banner layout</span>
+                    </span>
+                    <span class="row-tail">Export</span>
+                  </button>
+                  <button class="row" data-action="backup-import-json" data-hide-row="backupImportJson">
+                    <span class="row-icon"><svg class="i"><use href="#i-upload"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Import backup JSON</span>
+                      <span class="row-sub">Restore a Stellarium JSON backup file</span>
+                    </span>
+                    <span class="row-tail">Import</span>
+                  </button>
+                  <button class="row" data-action="clear-cache" data-hide-row="clearCache">
+                    <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
+                    <span class="row-main"><span class="row-title">Clear app cache</span></span>
+                    <span class="row-value" id="cacheValue">—</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="layout-section" data-layout-section="support">
+                <div class="section-head">
+                  <h2>Support</h2>
+                  <div class="section-head-tools">
+                    <button class="section-hide-btn" type="button" data-section-hide-toggle aria-pressed="false" aria-label="Hide Support section" title="Hide Support section"><svg class="i section-hide-icon-hide"><use href="#i-eye-off"/></svg><svg class="i section-hide-icon-show"><use href="#i-eye"/></svg><span class="section-hide-label-hide">Hide</span><span class="section-hide-label-show">Show</span></button>
+                  </div>
+                </div>
+                <div class="group">
+                  <button class="row" data-action="guide" data-hide-row="guide">
+                    <span class="row-icon"><svg class="i"><use href="#i-book"/></svg></span>
+                    <span class="row-main"><span class="row-title">Field guide</span></span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-nav="about" data-hide-row="about">
+                    <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
+                    <span class="row-main"><span class="row-title">About Stellarium</span></span>
+                    <span class="row-value" id="settingsVersionValue">—</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-action="changelog" data-hide-row="changelog">
+                    <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                    <span class="row-main"><span class="row-title">Changelog</span></span>
+                    <span class="row-tail" id="settingsChangelogVersion">—</span>
+                  </button>
+                  <button class="row" data-action="social" data-social="Telegram" data-hide-row="supportTelegram">
+                    <span class="row-icon"><svg class="i"><use href="#i-telegram"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Support group</span>
+                      <span class="row-sub">Ask for help in the Telegram group</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="row" data-action="social" data-social="GitHub" data-hide-row="reportBug">
+                    <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Report a bug</span>
+                      <span class="row-sub">Open an issue on the Stellarium repository</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
               </div>
 
               <div class="group danger-group">
@@ -1673,7 +1697,7 @@
                     <div class="row-title">Enable FPSGO in performance mode</div>
                     <p class="row-sub">Enable the frame-rate governor while Performance is active.</p>
                   </div>
-                  <button class="switch" data-toggle="fpsgoEnabled" role="switch" aria-checked="true" aria-label="Enable FPSGO in performance mode">
+                  <button class="switch" data-toggle="fpsgoEnabled" role="switch" aria-checked="false" aria-label="Enable FPSGO in performance mode">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
@@ -1847,7 +1871,7 @@
                     <div class="row-title">Enable Bypass Charging</div>
                     <p class="row-sub">Power the device without charging the battery.</p>
                   </div>
-                  <button class="switch" data-toggle="bypassEnabled" role="switch" aria-checked="true" aria-label="Toggle bypass charging">
+                  <button class="switch" data-toggle="bypassEnabled" role="switch" aria-checked="false" aria-label="Toggle bypass charging">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
@@ -1933,7 +1957,7 @@
                     <div class="row-title">Auto Cut-Off Charging</div>
                     <p class="row-sub">End bypass automatically at the cut-off level.</p>
                   </div>
-                  <button class="switch" data-toggle="autoCutOff" role="switch" aria-checked="true" aria-label="Toggle auto cut-off charging">
+                  <button class="switch" data-toggle="autoCutOff" role="switch" aria-checked="false" aria-label="Toggle auto cut-off charging">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
@@ -2086,7 +2110,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefSchedulerTuning" role="switch" aria-checked="true" aria-label="Toggle scheduler tuning">
+                    <button class="switch" data-toggle="prefSchedulerTuning" role="switch" aria-checked="false" aria-label="Toggle scheduler tuning">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2120,7 +2144,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefJitCompilation" role="switch" aria-checked="true" aria-label="Toggle JIT compilation">
+                    <button class="switch" data-toggle="prefJitCompilation" role="switch" aria-checked="false" aria-label="Toggle JIT compilation">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2197,7 +2221,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefSurfaceFlingerLatency" role="switch" aria-checked="true" aria-label="Toggle SurfaceFlinger latency">
+                    <button class="switch" data-toggle="prefSurfaceFlingerLatency" role="switch" aria-checked="false" aria-label="Toggle SurfaceFlinger latency">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2257,7 +2281,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefGpuScheduling" role="switch" aria-checked="true" aria-label="Toggle GPU Mali scheduling">
+                    <button class="switch" data-toggle="prefGpuScheduling" role="switch" aria-checked="false" aria-label="Toggle GPU Mali scheduling">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2295,7 +2319,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefDynamicGpuCap" role="switch" aria-checked="true" aria-label="Toggle dynamic GPU cap">
+                    <button class="switch" data-toggle="prefDynamicGpuCap" role="switch" aria-checked="false" aria-label="Toggle dynamic GPU cap">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2312,7 +2336,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefDisableAnisotropic" role="switch" aria-checked="true" aria-label="Toggle anisotropic filtering">
+                    <button class="switch" data-toggle="prefDisableAnisotropic" role="switch" aria-checked="false" aria-label="Toggle anisotropic filtering">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2480,7 +2504,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefExternalThermal" role="switch" aria-checked="true" aria-label="Toggle external thermal controller">
+                    <button class="switch" data-toggle="prefExternalThermal" role="switch" aria-checked="false" aria-label="Toggle external thermal controller">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2627,7 +2651,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefDisableTracing" role="switch" aria-checked="true" aria-label="Toggle disable tracing">
+                    <button class="switch" data-toggle="prefDisableTracing" role="switch" aria-checked="false" aria-label="Toggle disable tracing">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -2644,7 +2668,7 @@
                         <span class="apply-badge" data-apply-badge hidden></span>
                       </div>
                     </div>
-                    <button class="switch" data-toggle="prefDisableSystemLogging" role="switch" aria-checked="true" aria-label="Toggle system logging">
+                    <button class="switch" data-toggle="prefDisableSystemLogging" role="switch" aria-checked="false" aria-label="Toggle system logging">
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
@@ -4419,7 +4443,7 @@
                     <strong>Show state toasts</strong>
                     <small>Profile switches and daemon messages appear as a toast.</small>
                   </span>
-                  <button class="switch" data-toggle="toastNotifications" role="switch" aria-checked="true" aria-label="Toggle state toasts">
+                  <button class="switch" data-toggle="toastNotifications" role="switch" aria-checked="false" aria-label="Toggle state toasts">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>

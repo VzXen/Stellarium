@@ -265,6 +265,7 @@ pub struct PendingApply {
 pub struct CommitOutcome {
     pub changed: Vec<String>,
     pub notes: Vec<String>,
+    pub failed: Vec<String>,
 }
 
 pub fn is_pref_toggle(key: &str) -> bool {
@@ -775,53 +776,151 @@ fn is_log_tuning_key(key: &str) -> bool {
     )
 }
 
-fn push_pref_key(app: &mut App, key: &str, values: &PrefValues) {
+fn push_pref_key(
+    app: &mut App,
+    key: &str,
+    values: &PrefValues,
+    before: &PrefValues,
+) -> bool {
     if !app.host.connected {
-        return;
+        return true;
     }
     match key {
         "gpuPowerCap" => {
             let cap = sanitize_gpu_cap(&values.gpu_power_cap);
             let config = host::gpu_cap_to_config(&cap);
-            host::set_config("gpu_cap", &config);
-            host::profilesettings("SetGpuCap", &config);
+            if !host::set_config("gpu_cap", &config) {
+                return false;
+            }
+            if !host::profilesettings("SetGpuCap", &config) {
+                let previous = host::gpu_cap_to_config(&sanitize_gpu_cap(&before.gpu_power_cap));
+                let _ = host::set_config("gpu_cap", &previous);
+                return false;
+            }
+            true
         }
-        "cpuBigCap" => {
-            let cap = sanitize_cpu_cap(&values.cpu_big_cap);
-            host::set_config("cpu_big_cap", &cap);
-            host::profilesettings("SetCpuCap", "apply");
-        }
-        "cpuLittleCap" => {
-            let cap = sanitize_cpu_cap(&values.cpu_little_cap);
-            host::set_config("cpu_little_cap", &cap);
-            host::profilesettings("SetCpuCap", "apply");
+        "cpuBigCap" | "cpuLittleCap" => {
+            let (config_key, previous) = if key == "cpuBigCap" {
+                (
+                    "cpu_big_cap",
+                    sanitize_cpu_cap(&before.cpu_big_cap),
+                )
+            } else {
+                (
+                    "cpu_little_cap",
+                    sanitize_cpu_cap(&before.cpu_little_cap),
+                )
+            };
+            let value = if key == "cpuBigCap" {
+                sanitize_cpu_cap(&values.cpu_big_cap)
+            } else {
+                sanitize_cpu_cap(&values.cpu_little_cap)
+            };
+            if !host::set_config(config_key, &value) {
+                return false;
+            }
+            if !host::profilesettings("SetCpuCap", "apply") {
+                let _ = host::set_config(config_key, &previous);
+                return false;
+            }
+            true
         }
         "logcatBuffer" => {
             let value = sanitize_logcat_buffer(&values.logcat_buffer);
-            host::set_config("logcat_buffer", &value);
+            host::set_config("logcat_buffer", &value)
         }
         "logcatVerbosity" => {
             let value = sanitize_logcat_verbosity(&values.logcat_verbosity);
-            host::set_config("logcat_verbosity", &value);
+            host::set_config("logcat_verbosity", &value)
         }
         "guardTemp" => {
-            host::set_config("thermal_guard_temp", &format!("{:.0}", values.guard_temp));
+            host::set_config("thermal_guard_temp", &format!("{:.0}", values.guard_temp))
         }
-        "guardBattery" => {
-            host::set_config(
-                "thermal_guard_battery",
-                &format!("{:.0}", values.guard_battery),
-            );
-        }
-        "boostDuration" => {
-            host::set_config(
-                "launch_boost_duration",
-                &format!("{:.0}", values.boost_duration),
-            );
-        }
+        "guardBattery" => host::set_config(
+            "thermal_guard_battery",
+            &format!("{:.0}", values.guard_battery),
+        ),
+        "boostDuration" => host::set_config(
+            "launch_boost_duration",
+            &format!("{:.0}", values.boost_duration),
+        ),
         _ if is_pref_toggle(key) => {
             let on = toggle_on(values, key);
-            app.push_toggle(key, on);
+            app.push_toggle(key, on)
+        }
+        _ => true,
+    }
+}
+
+/// Undoes the config write for a logging key whose `ApplyLogTuning` pass
+/// failed, so config.json stays equal to the switch state.
+fn rollback_log_config(key: &str, before: &PrefValues) {
+    match key {
+        "prefDisableTracing" => {
+            let _ = host::set_config_bool("disable_trace", toggle_on(before, key));
+        }
+        "prefDisableSystemLogging" => {
+            let _ = host::set_config_bool("kill_logd", toggle_on(before, key));
+        }
+        "prefDisableAuditd" => {
+            let _ = host::set_config_bool("disable_auditd", toggle_on(before, key));
+        }
+        "prefDisablePrintk" => {
+            let _ = host::set_config_bool("disable_printk", toggle_on(before, key));
+        }
+        "logcatBuffer" => {
+            let _ = host::set_config(
+                "logcat_buffer",
+                &sanitize_logcat_buffer(&before.logcat_buffer),
+            );
+        }
+        "logcatVerbosity" => {
+            let _ = host::set_config(
+                "logcat_verbosity",
+                &sanitize_logcat_verbosity(&before.logcat_verbosity),
+            );
+        }
+        _ => {}
+    }
+}
+
+/// Restores one failed key in the prospective snapshot so the UI mirror, the
+/// pending verification list and the Undo snapshot never keep a change the
+/// device rejected.
+fn restore_pref_key(target: &mut PrefValues, source: &PrefValues, key: &str) {
+    match key {
+        "gpuPowerCap" => target.gpu_power_cap = source.gpu_power_cap.clone(),
+        "cpuBigCap" => target.cpu_big_cap = source.cpu_big_cap.clone(),
+        "cpuLittleCap" => target.cpu_little_cap = source.cpu_little_cap.clone(),
+        "guardTemp" => target.guard_temp = source.guard_temp,
+        "guardBattery" => target.guard_battery = source.guard_battery,
+        "boostDuration" => target.boost_duration = source.boost_duration,
+        "logcatBuffer" => target.logcat_buffer = source.logcat_buffer.clone(),
+        "logcatVerbosity" => target.logcat_verbosity = source.logcat_verbosity.clone(),
+        _ if is_pref_toggle(key) => {
+            if let Some(value) = source.toggles.get(key) {
+                target.toggles.insert(key.to_string(), *value);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Puts one failed scalar preference back into the live UI mirror.
+fn restore_parity_key(app: &mut App, source: &PrefValues, key: &str) {
+    match key {
+        "gpuPowerCap" => app.parity.gpu_power_cap = source.gpu_power_cap.clone(),
+        "cpuBigCap" => app.parity.cpu_big_cap = source.cpu_big_cap.clone(),
+        "cpuLittleCap" => app.parity.cpu_little_cap = source.cpu_little_cap.clone(),
+        "guardTemp" => app.parity.guard_temp = source.guard_temp,
+        "guardBattery" => app.parity.guard_battery = source.guard_battery,
+        "boostDuration" => app.parity.boost_duration = source.boost_duration,
+        "logcatBuffer" => app.parity.logcat_buffer = source.logcat_buffer.clone(),
+        "logcatVerbosity" => app.parity.logcat_verbosity = source.logcat_verbosity.clone(),
+        _ if is_pref_toggle(key) => {
+            if let Some(value) = source.toggles.get(key) {
+                app.parity.toggles.insert(key.to_string(), *value);
+            }
         }
         _ => {}
     }
@@ -855,25 +954,47 @@ fn commit_inner(
     } else {
         Vec::new()
     };
-    let changed = diff_keys(&before, after);
-    if changed.is_empty() {
-        return CommitOutcome { changed, notes };
+    let candidates = diff_keys(&before, after);
+    if candidates.is_empty() {
+        return CommitOutcome::default();
     }
-    for key in &changed {
+    for key in &candidates {
         app.prefs_failed.remove(key);
         app.prefs_failed_expected.remove(key);
     }
     apply_pref_values(app, after);
-    for key in &changed {
-        push_pref_key(app, key, after);
+    let mut changed: Vec<String> = Vec::new();
+    let mut failed: Vec<String> = Vec::new();
+    for key in &candidates {
+        if push_pref_key(app, key, after, &before) {
+            changed.push(key.clone());
+        } else {
+            failed.push(key.clone());
+            restore_pref_key(after, &before, key);
+            restore_parity_key(app, &before, key);
+        }
     }
     // Run the logging pass once per commit after every config key is written,
     // so a preset that changes several logging fields only spawns one helper.
-    if app.host.connected && changed.iter().any(|key| is_log_tuning_key(key)) {
-        host::profilesettings("ApplyLogTuning", "");
-        app.apply_logging_status(host::logging_status());
+    let log_keys: Vec<String> = changed
+        .iter()
+        .filter(|key| is_log_tuning_key(key))
+        .cloned()
+        .collect();
+    if app.host.connected && !log_keys.is_empty() {
+        if host::profilesettings("ApplyLogTuning", "") {
+            app.apply_logging_status(host::logging_status());
+        } else {
+            for key in &log_keys {
+                rollback_log_config(key, &before);
+                restore_pref_key(after, &before, key);
+                restore_parity_key(app, &before, key);
+                failed.push(key.clone());
+            }
+            changed.retain(|key| !is_log_tuning_key(key));
+        }
     }
-    if app.host.connected {
+    if app.host.connected && !changed.is_empty() {
         let entries: BTreeMap<String, Expected> = changed
             .iter()
             .map(|key| (key.clone(), expected_for(key, after)))
@@ -894,11 +1015,13 @@ fn commit_inner(
         }
         schedule_prefs_verify(app);
     }
-    app.prefs_undo = Some(PrefsUndo {
-        before,
-        after: after.clone(),
-        label: label.to_string(),
-    });
+    if !changed.is_empty() {
+        app.prefs_undo = Some(PrefsUndo {
+            before,
+            after: after.clone(),
+            label: label.to_string(),
+        });
+    }
     app.render_prefs_ui();
     app.render_guard_controls();
     app.sync_switches();
@@ -906,7 +1029,11 @@ fn commit_inner(
     if changed.iter().any(|key| key == "gameLaunchBoost") {
         app.render_game_space();
     }
-    CommitOutcome { changed, notes }
+    CommitOutcome {
+        changed,
+        notes,
+        failed,
+    }
 }
 
 /// Applies a user-initiated transition: resolves conflicts, pushes only the
@@ -922,6 +1049,19 @@ pub fn commit_pref_values(
 }
 
 fn finish_pref_outcome(app: &mut App, outcome: CommitOutcome, label: &str) {
+    if !outcome.failed.is_empty() {
+        let names: Vec<String> = outcome.failed.iter().map(|key| self::label(key)).collect();
+        let mut message = format!("Could not apply {}", names.join(", "));
+        if !outcome.notes.is_empty() {
+            message = format!("{} · {}", message, outcome.notes.join(" · "));
+        }
+        if outcome.changed.is_empty() {
+            app.toast(&message, "alert");
+        } else {
+            app.toast_action(&message, "alert", "Undo", "prefs-undo", 6_000);
+        }
+        return;
+    }
     if outcome.changed.is_empty() {
         if !outcome.notes.is_empty() {
             app.toast(&outcome.notes.join(" · "), "info");
@@ -939,6 +1079,36 @@ fn finish_pref_outcome(app: &mut App, outcome: CommitOutcome, label: &str) {
         "info"
     };
     app.toast_action(&message, icon, "Undo", "prefs-undo", 6_000);
+}
+
+/// Shows the toast for a choice-style Preferences commit (GPU/CPU caps and
+/// logcat rows), reporting a device rejection instead of a false success.
+pub fn finish_choice_outcome(
+    app: &mut App,
+    outcome: &CommitOutcome,
+    action: &str,
+    icon: &str,
+    note: Option<&str>,
+) {
+    if !outcome.failed.is_empty() {
+        let names: Vec<String> = outcome.failed.iter().map(|key| label(key)).collect();
+        app.toast(&format!("Could not apply {}", names.join(", ")), "alert");
+        return;
+    }
+    let message = match note {
+        Some(note) if !note.is_empty() => format!("{action} · {note}"),
+        _ => action.to_string(),
+    };
+    let icon = if message.contains("conflicts") {
+        "info"
+    } else {
+        icon
+    };
+    if outcome.changed.is_empty() {
+        app.toast(&message, icon);
+    } else {
+        app.toast_action(&message, icon, "Undo", "prefs-undo", 6_000);
+    }
 }
 
 /// Values that should match the daemon config after a write.
@@ -1193,7 +1363,7 @@ impl App {
         after.logcat_buffer = "64 KB".to_string();
         after.logcat_verbosity = "Silent".to_string();
         let outcome = commit_pref_values(self, before, &mut after, "All logging disabled");
-        if outcome.changed.is_empty() {
+        if outcome.changed.is_empty() && outcome.failed.is_empty() {
             self.toast("All logging already disabled", "info");
         } else {
             finish_pref_outcome(self, outcome, "All logging disabled");
@@ -1278,7 +1448,13 @@ impl App {
             false,
         );
         self.prefs_undo = None;
-        if outcome.changed.is_empty() {
+        if !outcome.failed.is_empty() {
+            let names: Vec<String> = outcome.failed.iter().map(|key| label(key)).collect();
+            self.toast(
+                &format!("Could not apply {}", names.join(", ")),
+                "alert",
+            );
+        } else if outcome.changed.is_empty() {
             self.toast("Nothing to undo", "info");
         } else {
             self.toast(&format!("Undone · {}", undo.label), "undo");
@@ -2125,11 +2301,13 @@ mod tests {
         assert_eq!(defaults.boost_duration, 25.0);
         assert_eq!(defaults.logcat_buffer, "Default");
         assert_eq!(defaults.logcat_verbosity, "Default");
-        assert_eq!(defaults.toggles.get("prefSchedulerTuning"), Some(&true));
+        assert_eq!(defaults.toggles.get("prefSchedulerTuning"), Some(&false));
         assert_eq!(defaults.toggles.get("walttunes"), Some(&false));
         assert_eq!(defaults.toggles.get("thermalGuard"), Some(&true));
-        assert_eq!(defaults.toggles.get("prefExternalThermal"), Some(&true));
-        assert_eq!(defaults.toggles.get("prefDynamicGpuCap"), Some(&true));
+        assert_eq!(defaults.toggles.get("prefExternalThermal"), Some(&false));
+        assert_eq!(defaults.toggles.get("prefDynamicGpuCap"), Some(&false));
+        assert_eq!(defaults.toggles.get("prefSurfaceFlingerLatency"), Some(&false));
+        assert_eq!(defaults.toggles.get("prefGpuScheduling"), Some(&false));
         assert!(changed_keys(&defaults).is_empty());
     }
 
@@ -2142,7 +2320,7 @@ mod tests {
         let clean = normalize_values(partial);
         assert_eq!(clean.toggles.len(), 25);
         assert_eq!(clean.toggles.get("walttunes"), Some(&true));
-        assert_eq!(clean.toggles.get("prefSchedulerTuning"), Some(&true));
+        assert_eq!(clean.toggles.get("prefSchedulerTuning"), Some(&false));
         assert_eq!(clean.gpu_power_cap, "900 MHz");
         assert_eq!(clean.cpu_big_cap, "2000000");
         assert_eq!(clean.cpu_little_cap, "Disabled");
@@ -2280,13 +2458,17 @@ mod tests {
             ("thermalGuard", false),
         ]);
         let mut after = default_pref_values();
+        after.toggles.insert("prefExternalThermal".into(), true);
+        after.toggles.insert("thermalGuard".into(), true);
         let notes = resolve_transition_conflicts(&before, &mut after);
         assert_eq!(after.toggles.get("prefExternalThermal"), Some(&true));
         assert_eq!(after.toggles.get("thermalGuard"), Some(&false));
         assert!(notes.iter().any(|note| note.contains("conflicts")));
 
         // A pre-existing thermal overlap is left alone when an unrelated key flips.
-        let before = default_pref_values();
+        let mut before = default_pref_values();
+        before.toggles.insert("prefExternalThermal".into(), true);
+        before.toggles.insert("thermalGuard".into(), true);
         let mut after = before.clone();
         after.toggles.insert("prefKsm".into(), true);
         let notes = resolve_transition_conflicts(&before, &mut after);

@@ -94,26 +94,41 @@ pub fn unhide_val(path_str: &str) {
     }
 }
 
-pub fn write_unlock_core(value: &str, path_str: &str, lock: bool) {
+/// Writes a sysfs/procfs node and reports whether the kernel accepted it.
+/// Returns false when the node is absent or unwritable; callers that need an
+/// honest apply result must not treat that as success.
+pub fn write_unlock_core(value: &str, path_str: &str, lock: bool) -> bool {
     let path = Path::new(path_str);
     let parent_name = path.parent().and_then(|p| p.file_name()).unwrap_or_default().to_string_lossy();
     let file_name = path.file_name().unwrap_or_default().to_string_lossy();
     let pathname = if parent_name.is_empty() { file_name.into_owned() } else { format!("{}/{}", parent_name, file_name) };
 
-    if !path.exists() { return; }
+    if !path.exists() {
+        log_debug("prop", &format!("skip missing node /{}", pathname));
+        return false;
+    }
 
     chmod(path_str, 0o644);
 
     let val_with_newline = format!("{}\n", value);
-    
-    if fs::write(path, val_with_newline).is_err() {
-        log_warn("prop", &format!("write failed path=/{} reason=permission_denied", pathname));
+    let mut written = fs::write(path, &val_with_newline);
+
+    // Some vendor nodes keep 0400/0444 ownership across namespaces; a second
+    // attempt after a broader chmod recovers those without hiding failures.
+    if written.is_err() {
+        chmod(path_str, 0o666);
+        written = fs::write(path, &val_with_newline);
+    }
+
+    if let Err(err) = written {
+        log_warn("prop", &format!("write failed path=/{} error={}", pathname, err));
         if lock { chmod(path_str, 0o444); }
-        return;
+        return false;
     }
 
     log_debug("prop", &format!("set path=/{} value={}", pathname, value));
     if lock { chmod(path_str, 0o444); }
+    true
 }
 
 pub fn write_unlock(value: &str, path_str: &str) {

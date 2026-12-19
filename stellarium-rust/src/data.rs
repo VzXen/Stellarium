@@ -239,55 +239,57 @@ pub fn banner_font_stack(value: &str) -> Option<&'static str> {
     }
 }
 
+/// Default switch values. Kept in lockstep with `archconfig::AZenithConfig`'s
+/// `Default` impl so a sparse or missing config.json never lights a switch for
+/// a feature the daemon has off by default.
 pub fn default_toggles() -> HashMap<String, bool> {
     let mut map = HashMap::new();
-    let entries: [(&str, bool); 46] = [
-        ("performanceLite", false),
-        ("gamePreloading", true),
-        ("memoryCleaner", false),
-        ("appPriorityControl", true),
-        ("dndGaming", false),
-        ("filesystemTrim", true),
-        ("thermalCore", true),
-        ("toastNotifications", true),
-        ("profileNotifications", true),
-        ("disableAutoMode", false),
-        ("disableTweaks", false),
-        ("profileTimeout", false),
-        ("showAppIcon", true),
-        ("verboseLogging", false),
-        ("fpsgoEnabled", true),
-        ("fpsgoGed", false),
-        ("bypassEnabled", true),
-        ("autoCutOff", true),
-        ("bypassUseThreshold", true),
-        ("prefSchedulerTuning", true),
-        ("walttunes", false),
-        ("prefSurfaceFlingerLatency", true),
-        ("prefSurfaceFlingerImage", false),
-        ("prefHighTouchPolling", false),
-        ("prefJitCompilation", true),
-        ("prefDisableTracing", true),
-        ("prefDisableSystemLogging", true),
-        ("prefDisableAuditd", false),
-        ("prefDisablePrintk", false),
-        ("prefGpuScheduling", true),
-        ("prefSustainedGaming", false),
-        ("prefDynamicGpuCap", true),
-        ("prefUe4ThreadAffinity", false),
-        ("prefDisableAnisotropic", true),
-        ("prefKsm", false),
-        ("prefGameMemoryPreset", false),
-        ("prefGameIoPreset", false),
-        ("prefDisableThermal", false),
-        ("prefExternalThermal", true),
-        ("gameSpaceShortcut", false),
-        ("sidePanel", false),
-        ("thermalGuard", true),
-        ("gameLaunchBoost", true),
-        ("launchMemoryBoost", true),
-        ("gameSessionSummary", true),
-        ("bypassUseThreshold", true),
+    let entries: [(&str, bool); 45] = [
+        ("performanceLite", false),      // cpu_limit
+        ("gamePreloading", false),       // app_preload
+        ("memoryCleaner", false),        // clear_bg
+        ("appPriorityControl", true),    // app_priority
+        ("dndGaming", false),            // dnd
+        ("filesystemTrim", false),       // fstrim
+        ("thermalCore", false),          // thermalcore
+        ("toastNotifications", false),   // show_toast
+        ("profileNotifications", true),  // profile_notifications
+        ("disableAutoMode", false),      // !auto_mode
+        ("disableTweaks", false),        // disable_tweak
+        ("profileTimeout", false),       // drop_foreground
+        ("showAppIcon", true),           // app-local
+        ("verboseLogging", false),       // debug_mode
+        ("fpsgoEnabled", false),         // use_fpsgo
+        ("fpsgoGed", false),             // fpsged
+        ("bypassEnabled", false),        // bypass_chg
+        ("autoCutOff", false),           // auto_cutoff_charging
+        ("bypassUseThreshold", true),    // bypass_chg_threshold_enabled
+        ("prefSchedulerTuning", false),  // schedtunes
+        ("walttunes", false),            // walttunes
+        ("prefSurfaceFlingerLatency", false), // sfl
+        ("prefSurfaceFlingerImage", false),   // sf_image
+        ("prefHighTouchPolling", false),      // touch_rate
+        ("prefJitCompilation", false),        // justintime
+        ("prefDisableTracing", false),        // disable_trace
+        ("prefDisableSystemLogging", false),  // kill_logd
+        ("prefDisableAuditd", false),         // disable_auditd
+        ("prefDisablePrintk", false),         // disable_printk
+        ("prefGpuScheduling", false),         // mali_sched
+        ("prefSustainedGaming", false),       // sustained_gaming
+        ("prefDynamicGpuCap", false),         // dynamic_gpu_cap
+        ("prefUe4ThreadAffinity", false),     // ue4_affinity
+        ("prefDisableAnisotropic", false),    // ged_aniso
+        ("prefKsm", false),                   // ksm
+        ("prefGameMemoryPreset", false),      // gaming_memory
+        ("prefGameIoPreset", false),          // gaming_io
+        ("prefDisableThermal", false),        // disable_thermal
+        ("prefExternalThermal", false),       // external_thermal
+        ("gameSpaceShortcut", false),         // app-local
+        ("sidePanel", false),                 // force_sidepanel
+        ("thermalGuard", true),               // thermal_guard
+        ("gameLaunchBoost", true),            // launch_boost
+        ("launchMemoryBoost", true),          // launch_mem_io
+        ("gameSessionSummary", true),         // session_summary
     ];
     for (key, value) in entries {
         map.insert(key.to_string(), value);

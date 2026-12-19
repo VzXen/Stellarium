@@ -31,8 +31,233 @@ fn resetprop(key: &str, val: &str) {
 }
 
 /// Thin adapter over the profiler's sysfs writer.
-fn write_val(value: &str, path: &str, lock: bool) {
-    write_unlock_core(value, path, lock);
+fn write_val(value: &str, path: &str, lock: bool) -> bool {
+    write_unlock_core(value, path, lock)
+}
+
+const PREF_RESTORE_DIR: &str = "/data/adb/.config/AZenith/pref_restore";
+
+fn restore_state_path(feature: &str, node: &str) -> String {
+    let safe: String = node
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("{PREF_RESTORE_DIR}/{feature}__{safe}")
+}
+
+fn remember_original(feature: &str, node: &str) {
+    if !std::path::Path::new(node).exists() {
+        return;
+    }
+    let state = restore_state_path(feature, node);
+    if std::path::Path::new(&state).exists() {
+        return;
+    }
+    let Ok(raw) = std::fs::read_to_string(node) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(PREF_RESTORE_DIR);
+    let _ = std::fs::write(&state, raw.trim().to_string());
+}
+
+fn saved_original(feature: &str, node: &str) -> Option<String> {
+    std::fs::read_to_string(restore_state_path(feature, node))
+        .ok()
+        .map(|value| value.trim().to_string())
+}
+
+fn forget_original(feature: &str, node: &str) {
+    let _ = std::fs::remove_file(restore_state_path(feature, node));
+}
+
+fn write_verified(value: &str, node: &str) -> bool {
+    if !write_val(value, node, true) {
+        return false;
+    }
+    match std::fs::read_to_string(node) {
+        Ok(raw) => {
+            let got = raw.trim();
+            let tokens = value.split_whitespace().count();
+            got.is_empty()
+                || got == value
+                || (tokens > 1 && got.split_whitespace().eq(value.split_whitespace()))
+        }
+        Err(_) => true,
+    }
+}
+
+/// Writes one optional sysfs node. Returns `None` when the node is absent so
+/// callers can tell "not present on this kernel" from "write failed".
+fn set_if_present(feature: &str, node: &str, value: &str) -> Option<bool> {
+    if !std::path::Path::new(node).exists() {
+        return None;
+    }
+    remember_original(feature, node);
+    let ok = write_verified(value, node);
+    if !ok {
+        log_warn(&format!(
+            "{feature}: node {} rejected value '{}'",
+            node, value
+        ));
+    }
+    Some(ok)
+}
+
+fn restore_saved_nodes(feature: &str, nodes: &[String]) -> bool {
+    let mut failed = 0usize;
+    for node in nodes {
+        if !std::path::Path::new(node).exists() {
+            forget_original(feature, node);
+            continue;
+        }
+        let Some(original) = saved_original(feature, node) else {
+            continue;
+        };
+        if write_verified(&original, node) {
+            forget_original(feature, node);
+        } else {
+            log_warn(&format!(
+                "{feature}: failed to restore {} to '{}'",
+                node, original
+            ));
+            failed += 1;
+        }
+    }
+    failed == 0
+}
+
+/// Aggregates optional node writes; success means at least one node existed
+/// and every present node accepted the value.
+struct NodeApply {
+    attempted: usize,
+    failed: usize,
+}
+
+impl NodeApply {
+    fn new() -> Self {
+        Self {
+            attempted: 0,
+            failed: 0,
+        }
+    }
+
+    fn set(&mut self, feature: &str, node: &str, value: &str) {
+        if let Some(ok) = set_if_present(feature, node, value) {
+            self.attempted += 1;
+            if !ok {
+                self.failed += 1;
+            }
+        }
+    }
+
+    fn ok(&self, feature: &str) -> bool {
+        if self.attempted == 0 {
+            log_warn(&format!("{feature}: no supported sysfs node found"));
+            return false;
+        }
+        self.failed == 0
+    }
+}
+
+fn prop_value(key: &str) -> String {
+    crate::utils::getprop(key).trim().to_string()
+}
+
+fn apply_prop(key: &str, value: &str) -> bool {
+    if value.is_empty() {
+        let _ = Command::new("resetprop")
+            .args(["--delete", key])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        return prop_value(key).is_empty();
+    }
+    let attempts: [Vec<&str>; 2] = [vec!["-n", key, value], vec![key, value]];
+    for args in attempts {
+        let status = Command::new("resetprop")
+            .args(&args)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if status.map(|s| s.success()).unwrap_or(false) && prop_value(key) == value {
+            return true;
+        }
+        if prop_value(key) == value {
+            return true;
+        }
+    }
+    crate::utils::setprop(key, value);
+    for _ in 0..5 {
+        if prop_value(key) == value {
+            return true;
+        }
+        thread::sleep(std::time::Duration::from_millis(20));
+    }
+    log_warn(&format!(
+        "Property {} not applied: wanted='{}' got='{}'",
+        key,
+        value,
+        prop_value(key)
+    ));
+    false
+}
+
+fn props_state_path(feature: &str) -> String {
+    format!("{PREF_RESTORE_DIR}/{feature}.props")
+}
+
+fn save_prop_originals(feature: &str, keys: &[&str]) {
+    let state = props_state_path(feature);
+    if std::path::Path::new(&state).exists() {
+        return;
+    }
+    let mut out = String::new();
+    for key in keys {
+        let value = prop_value(key).replace('\n', " ");
+        out.push_str(&format!("{key}={value}\n"));
+    }
+    let _ = std::fs::create_dir_all(PREF_RESTORE_DIR);
+    // Write through a temp file + rename so a concurrent restore never reads a
+    // half-written snapshot and mistakes it for the real original values.
+    let tmp = format!("{state}.tmp");
+    if std::fs::write(&tmp, out).is_ok() {
+        if let Err(err) = std::fs::rename(&tmp, &state) {
+            let _ = std::fs::remove_file(&tmp);
+            log_warn(&format!("sfl: could not save prop snapshot: {err}"));
+        }
+    }
+}
+
+fn restore_prop_originals(feature: &str, keys: &[&str]) -> bool {
+    let state = props_state_path(feature);
+    let Ok(raw) = std::fs::read_to_string(&state) else {
+        // Nothing was saved (feature was never enabled); the device is at its
+        // original state already.
+        return true;
+    };
+    let mut saved = std::collections::HashMap::new();
+    for line in raw.lines() {
+        if let Some((key, value)) = line.split_once('=') {
+            saved.insert(key.to_string(), value.to_string());
+        }
+    }
+    let mut failed = 0usize;
+    for key in keys {
+        let value = saved.get(*key).cloned().unwrap_or_default();
+        if !apply_prop(key, &value) {
+            log_warn(&format!(
+                "{feature}: failed to restore property {}='{}'",
+                key, value
+            ));
+            failed += 1;
+        }
+    }
+    if failed == 0 {
+        let _ = std::fs::remove_file(state);
+        true
+    } else {
+        false
+    }
 }
 
 fn chmod_glob(pattern: &str, mode: u32) {
@@ -120,7 +345,24 @@ fn apply_jit() {
     }
 }
 
-fn settunes(policy_path: &str) {
+fn schedtunes_nodes(policy_path: &str) -> Vec<String> {
+    let schedhorizon = format!("{}/schedhorizon", policy_path);
+    let schedutil = format!("{}/schedutil", policy_path);
+    let mut nodes = vec![
+        format!("{}/up_delay", schedhorizon),
+        format!("{}/efficient_freq", schedhorizon),
+        format!("{}/up_rate_limit_us", schedhorizon),
+        format!("{}/rate_limit_us", schedhorizon),
+        format!("{}/down_rate_limit_us", schedhorizon),
+        format!("{}/up_rate_limit_us", schedutil),
+        format!("{}/rate_limit_us", schedutil),
+        format!("{}/down_rate_limit_us", schedutil),
+    ];
+    nodes.retain(|node| std::path::Path::new(node).exists());
+    nodes
+}
+
+fn settunes(policy_path: &str, state: &mut NodeApply) {
     if !std::path::Path::new(policy_path).is_dir() {
         return;
     }
@@ -148,48 +390,108 @@ fn settunes(policy_path: &str) {
 
     let schedhorizon = format!("{}/schedhorizon", policy_path);
     if std::path::Path::new(&schedhorizon).is_dir() {
-        write_val(&up_delay, &format!("{}/up_delay", schedhorizon), true);
-        write_val(&selected_str, &format!("{}/efficient_freq", schedhorizon), true);
+        state.set("schedtunes", &format!("{}/up_delay", schedhorizon), &up_delay);
+        state.set("schedtunes", &format!("{}/efficient_freq", schedhorizon), &selected_str);
 
         if std::path::Path::new(&format!("{}/up_rate_limit_us", schedhorizon)).exists() {
-            write_val(&up_rate.to_string(), &format!("{}/up_rate_limit_us", schedhorizon), true);
+            state.set(
+                "schedtunes",
+                &format!("{}/up_rate_limit_us", schedhorizon),
+                &up_rate.to_string(),
+            );
         } else if std::path::Path::new(&format!("{}/rate_limit_us", schedhorizon)).exists() {
-            write_val(&rate_limit.to_string(), &format!("{}/rate_limit_us", schedhorizon), true);
+            state.set(
+                "schedtunes",
+                &format!("{}/rate_limit_us", schedhorizon),
+                &rate_limit.to_string(),
+            );
         }
 
         if std::path::Path::new(&format!("{}/down_rate_limit_us", schedhorizon)).exists() {
-            write_val(&down_rate.to_string(), &format!("{}/down_rate_limit_us", schedhorizon), true);
+            state.set(
+                "schedtunes",
+                &format!("{}/down_rate_limit_us", schedhorizon),
+                &down_rate.to_string(),
+            );
         }
     }
 
     let schedutil = format!("{}/schedutil", policy_path);
     if std::path::Path::new(&schedutil).is_dir() {
         if std::path::Path::new(&format!("{}/up_rate_limit_us", schedutil)).exists() {
-            write_val(&up_rate.to_string(), &format!("{}/up_rate_limit_us", schedutil), true);
+            state.set(
+                "schedtunes",
+                &format!("{}/up_rate_limit_us", schedutil),
+                &up_rate.to_string(),
+            );
         } else if std::path::Path::new(&format!("{}/rate_limit_us", schedutil)).exists() {
-            write_val(&rate_limit.to_string(), &format!("{}/rate_limit_us", schedutil), true);
+            state.set(
+                "schedtunes",
+                &format!("{}/rate_limit_us", schedutil),
+                &rate_limit.to_string(),
+            );
         }
 
         if std::path::Path::new(&format!("{}/down_rate_limit_us", schedutil)).exists() {
-            write_val(&down_rate.to_string(), &format!("{}/down_rate_limit_us", schedutil), true);
+            state.set(
+                "schedtunes",
+                &format!("{}/down_rate_limit_us", schedutil),
+                &down_rate.to_string(),
+            );
         }
     }
 }
 
-fn apply_schedtunes() {
-    log_info("Applying Schedtunes for Schedutil and Schedhorizon");
+pub fn apply_schedtunes(override_value: Option<&str>) -> bool {
+    let enabled = override_value
+        .and_then(parse_pref_flag)
+        .unwrap_or_else(|| cfg().schedtunes);
+    let policies: Vec<String> = match glob::glob("/sys/devices/system/cpu/cpufreq/policy*") {
+        Ok(paths) => paths
+            .flatten()
+            .filter_map(|p| p.to_str().map(str::to_string))
+            .collect(),
+        Err(_) => Vec::new(),
+    };
 
-    if let Ok(paths) = glob::glob("/sys/devices/system/cpu/cpufreq/policy*") {
-        for path in paths.flatten() {
-            if let Some(p_str) = path.to_str() {
-                settunes(p_str);
+    if !enabled {
+        log_info("Restoring Scheduler tuning");
+        let mut all_ok = true;
+        for policy in &policies {
+            let nodes = schedtunes_nodes(policy);
+            if !restore_saved_nodes("schedtunes", &nodes) {
+                all_ok = false;
             }
         }
+        return all_ok;
     }
+
+    log_info("Applying Schedtunes for Schedutil and Schedhorizon");
+    let mut state = NodeApply::new();
+    for policy in &policies {
+        settunes(policy, &mut state);
+    }
+    state.ok("schedtunes")
 }
 
-#[allow(clippy::too_many_arguments)]
-fn setwalt(policy_path: &str, params: &WaltParams) {
+fn walt_nodes(policy_path: &str) -> Vec<String> {
+    let walt = format!("{}/walt", policy_path);
+    [
+        "hispeed_load",
+        "hispeed_freq",
+        "rtg_boost_freq",
+        "target_loads",
+        "efficient_freq",
+        "up_rate_limit_us",
+        "down_rate_limit_us",
+    ]
+    .iter()
+    .map(|name| format!("{}/{}", walt, name))
+    .filter(|node| std::path::Path::new(node).exists())
+    .collect()
+}
+
+fn setwalt(policy_path: &str, params: &WaltParams, state: &mut NodeApply) {
     let walt = format!("{}/walt", policy_path);
     let walt_path = std::path::Path::new(&walt);
     if !walt_path.is_dir() {
@@ -240,13 +542,13 @@ fn setwalt(policy_path: &str, params: &WaltParams) {
     }
     let tloads_str = tloads.join(" ");
 
-    write_val(&params.wl_hi.to_string(), &format!("{}/hispeed_load", walt), true);
-    write_val(&second.to_string(), &format!("{}/hispeed_freq", walt), true);
-    write_val(&highest.to_string(), &format!("{}/rtg_boost_freq", walt), true);
-    write_val(&tloads_str, &format!("{}/target_loads", walt), true);
-    write_val(&selected_str, &format!("{}/efficient_freq", walt), true);
-    write_val(&params.wr_up.to_string(), &format!("{}/up_rate_limit_us", walt), true);
-    write_val(&params.wr_dn.to_string(), &format!("{}/down_rate_limit_us", walt), true);
+    state.set("walt", &format!("{}/hispeed_load", walt), &params.wl_hi.to_string());
+    state.set("walt", &format!("{}/hispeed_freq", walt), &second.to_string());
+    state.set("walt", &format!("{}/rtg_boost_freq", walt), &highest.to_string());
+    state.set("walt", &format!("{}/target_loads", walt), &tloads_str);
+    state.set("walt", &format!("{}/efficient_freq", walt), &selected_str);
+    state.set("walt", &format!("{}/up_rate_limit_us", walt), &params.wr_up.to_string());
+    state.set("walt", &format!("{}/down_rate_limit_us", walt), &params.wr_dn.to_string());
 
     log_info(&format!("WALT Tuning Applied on {}", policy_path.rsplit('/').next().unwrap_or(policy_path)));
 }
@@ -260,9 +562,31 @@ struct WaltParams {
     wt_sp: i64,
 }
 
-fn apply_walt() {
-    log_info("Applying WALT governor tuning");
+pub fn apply_walt(override_value: Option<&str>) -> bool {
+    let enabled = override_value
+        .and_then(parse_pref_flag)
+        .unwrap_or_else(|| cfg().walttunes);
+    let policies: Vec<String> = match glob::glob("/sys/devices/system/cpu/cpufreq/policy*") {
+        Ok(paths) => paths
+            .flatten()
+            .filter_map(|p| p.to_str().map(str::to_string))
+            .collect(),
+        Err(_) => Vec::new(),
+    };
 
+    if !enabled {
+        log_info("Restoring WALT governor tuning");
+        let mut all_ok = true;
+        for policy in &policies {
+            let nodes = walt_nodes(policy);
+            if !restore_saved_nodes("walt", &nodes) {
+                all_ok = false;
+            }
+        }
+        return all_ok;
+    }
+
+    log_info("Applying WALT governor tuning");
     let params = WaltParams {
         wr_up: 8000,
         wr_dn: 12000,
@@ -272,80 +596,128 @@ fn apply_walt() {
         wt_sp: 8,
     };
 
-    if let Ok(paths) = glob::glob("/sys/devices/system/cpu/cpufreq/policy*") {
-        for path in paths.flatten() {
-            if let Some(p_str) = path.to_str() {
-                setwalt(p_str, &params);
+    let mut state = NodeApply::new();
+    for policy in &policies {
+        setwalt(policy, &params, &mut state);
+    }
+    if state.attempted == 0 {
+        log_warn("walt: no WALT governor node found on this kernel");
+    }
+    state.ok("walt")
+}
+
+fn fpsged_params() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("/sys/module/ged/parameters/ged_smart_boost", "1"),
+        ("/sys/module/ged/parameters/boost_upper_bound", "100"),
+        ("/sys/module/ged/parameters/enable_gpu_boost", "1"),
+        ("/sys/module/ged/parameters/enable_cpu_boost", "1"),
+        ("/sys/module/ged/parameters/ged_boost_enable", "1"),
+        ("/sys/module/ged/parameters/boost_gpu_enable", "1"),
+        ("/sys/module/ged/parameters/gpu_dvfs_enable", "1"),
+        ("/sys/module/ged/parameters/gx_frc_mode", "1"),
+        ("/sys/module/ged/parameters/gx_dfps", "1"),
+        ("/sys/module/ged/parameters/gx_force_cpu_boost", "1"),
+        ("/sys/module/ged/parameters/gx_boost_on", "1"),
+        ("/sys/module/ged/parameters/gx_game_mode", "1"),
+        ("/sys/module/ged/parameters/gx_3D_benchmark_on", "1"),
+        ("/sys/module/ged/parameters/gpu_loading", "0"),
+        ("/sys/module/ged/parameters/cpu_boost_policy", "1"),
+        ("/sys/module/ged/parameters/boost_extra", "1"),
+        ("/sys/module/ged/parameters/is_GED_KPI_enabled", "0"),
+        ("/sys/kernel/fpsgo/fbt/boost_ta", "0"),
+        ("/sys/kernel/fpsgo/fbt/enable_switch_down_throttle", "1"),
+        ("/sys/kernel/fpsgo/fstb/adopt_low_fps", "1"),
+        ("/sys/kernel/fpsgo/fstb/fstb_self_ctrl_fps_enable", "1"),
+        ("/sys/kernel/fpsgo/fstb/boost_ta", "0"),
+        ("/sys/kernel/fpsgo/fstb/enable_switch_sync_flag", "1"),
+        ("/sys/kernel/fpsgo/fbt/boost_VIP", "0"),
+        ("/sys/kernel/fpsgo/fstb/gpu_slowdown_check", "1"),
+        ("/sys/kernel/fpsgo/fbt/thrm_limit_cpu", "1"),
+        ("/sys/kernel/fpsgo/fbt/thrm_temp_th", "0"),
+        ("/sys/kernel/fpsgo/fbt/llf_task_policy", "0"),
+        ("/sys/module/mtk_fpsgo/parameters/uboost_enhance_f", "100"),
+        ("/sys/module/mtk_fpsgo/parameters/isolation_limit_cap", "0"),
+        ("/sys/pnpmgr/fpsgo_boost/boost_enable", "1"),
+        ("/sys/pnpmgr/fpsgo_boost/boost_mode", "1"),
+        ("/sys/pnpmgr/install", "1"),
+        ("/sys/kernel/ged/hal/gpu_boost_level", "100"),
+    ]
+}
+
+pub fn apply_fpsged(override_value: Option<&str>) -> bool {
+    let enabled = override_value
+        .and_then(parse_pref_flag)
+        .unwrap_or_else(|| cfg().fpsged);
+    let params = fpsged_params();
+
+    if !enabled {
+        log_info("Restoring FPSGO Parameters");
+        let nodes: Vec<String> = params.iter().map(|(node, _)| (*node).to_string()).collect();
+        return restore_saved_nodes("fpsged", &nodes);
+    }
+
+    log_info("Applying FPSGO Parameters");
+    let mut state = NodeApply::new();
+    for (node, value) in &params {
+        state.set("fpsged", node, value);
+    }
+    if state.attempted == 0 {
+        log_warn("fpsged: no MediaTek FPSGO/GED parameter node found on this kernel");
+    }
+    state.ok("fpsged")
+}
+
+fn mali_sched_nodes(pattern_list: &[&str]) -> Vec<String> {
+    let mut nodes: Vec<String> = Vec::new();
+    for pattern in pattern_list {
+        if let Ok(paths) = glob::glob(pattern) {
+            for path in paths.flatten() {
+                if let Some(p) = path.to_str() {
+                    nodes.push(p.to_string());
+                }
             }
         }
     }
+    nodes.sort();
+    nodes.dedup();
+    nodes
 }
 
-fn apply_fpsged() {
-    log_info("Applying FPSGO Parameters");
+pub fn apply_mali_sched(override_value: Option<&str>) -> bool {
+    let enabled = override_value
+        .and_then(parse_pref_flag)
+        .unwrap_or_else(|| cfg().mali_sched);
+    let serialize = mali_sched_nodes(&[
+        "/sys/devices/platform/soc/*mali*/scheduling/serialize_jobs",
+        "/sys/class/misc/mali0/scheduling/serialize_jobs",
+        "/sys/class/misc/mali0/device/scheduling/serialize_jobs",
+    ]);
+    let ctx = mali_sched_nodes(&[
+        "/sys/devices/platform/soc/*mali*/js_ctx_scheduling_mode",
+        "/sys/class/misc/mali0/js_ctx_scheduling_mode",
+        "/sys/class/misc/mali0/device/js_ctx_scheduling_mode",
+    ]);
 
-    let ged_params = [
-        ("ged_smart_boost", "1"),
-        ("boost_upper_bound", "100"),
-        ("enable_gpu_boost", "1"),
-        ("enable_cpu_boost", "1"),
-        ("ged_boost_enable", "1"),
-        ("boost_gpu_enable", "1"),
-        ("gpu_dvfs_enable", "1"),
-        ("gx_frc_mode", "1"),
-        ("gx_dfps", "1"),
-        ("gx_force_cpu_boost", "1"),
-        ("gx_boost_on", "1"),
-        ("gx_game_mode", "1"),
-        ("gx_3D_benchmark_on", "1"),
-        ("gpu_loading", "0"),
-        ("cpu_boost_policy", "1"),
-        ("boost_extra", "1"),
-        ("is_GED_KPI_enabled", "0"),
-    ];
-
-    for (name, value) in ged_params {
-        write_val(value, &format!("/sys/module/ged/parameters/{}", name), true);
+    if !enabled {
+        log_info("Restoring GPU Mali Sched");
+        let mut all_nodes = serialize.clone();
+        all_nodes.extend(ctx.iter().cloned());
+        return restore_saved_nodes("mali_sched", &all_nodes);
     }
 
-    let fpsgo_dir = "/sys/kernel/fpsgo";
-    write_val("0", &format!("{}/fbt/boost_ta", fpsgo_dir), true);
-    write_val("1", &format!("{}/fbt/enable_switch_down_throttle", fpsgo_dir), true);
-    write_val("1", &format!("{}/fstb/adopt_low_fps", fpsgo_dir), true);
-    write_val("1", &format!("{}/fstb/fstb_self_ctrl_fps_enable", fpsgo_dir), true);
-    write_val("0", &format!("{}/fstb/boost_ta", fpsgo_dir), true);
-    write_val("1", &format!("{}/fstb/enable_switch_sync_flag", fpsgo_dir), true);
-    write_val("0", &format!("{}/fbt/boost_VIP", fpsgo_dir), true);
-    write_val("1", &format!("{}/fstb/gpu_slowdown_check", fpsgo_dir), true);
-    write_val("1", &format!("{}/fbt/thrm_limit_cpu", fpsgo_dir), true);
-    write_val("0", &format!("{}/fbt/thrm_temp_th", fpsgo_dir), true);
-    write_val("0", &format!("{}/fbt/llf_task_policy", fpsgo_dir), true);
-
-    write_val("100", "/sys/module/mtk_fpsgo/parameters/uboost_enhance_f", true);
-    write_val("0", "/sys/module/mtk_fpsgo/parameters/isolation_limit_cap", true);
-    write_val("1", "/sys/pnpmgr/fpsgo_boost/boost_enable", true);
-    write_val("1", "/sys/pnpmgr/fpsgo_boost/boost_mode", true);
-    write_val("1", "/sys/pnpmgr/install", true);
-    write_val("100", "/sys/kernel/ged/hal/gpu_boost_level", true);
-}
-
-fn apply_mali_sched() {
     log_info("Applying GPU Mali Sched");
-
-    let m_sched = glob::glob("/sys/devices/platform/soc/*mali*/scheduling")
-        .ok()
-        .and_then(|mut paths| paths.find_map(Result::ok).map(|p| p.to_string_lossy().into_owned()));
-
-    let m_base = glob::glob("/sys/devices/platform/soc/*mali*")
-        .ok()
-        .and_then(|mut paths| paths.find_map(Result::ok).map(|p| p.to_string_lossy().into_owned()));
-
-    if let Some(sched) = m_sched {
-        write_val("full", &format!("{}/serialize_jobs", sched), true);
+    let mut state = NodeApply::new();
+    for node in &serialize {
+        state.set("mali_sched", node, "full");
     }
-    if let Some(base) = m_base {
-        write_val("1", &format!("{}/js_ctx_scheduling_mode", base), true);
+    for node in &ctx {
+        state.set("mali_sched", node, "1");
     }
+    if state.attempted == 0 {
+        log_warn("mali_sched: no Mali scheduling node found on this kernel");
+    }
+    state.ok("mali_sched")
 }
 
 fn get_stable_refresh_rate() -> u64 {
@@ -421,7 +793,74 @@ fn get_cpu_load() -> f64 {
     0.0
 }
 
-fn apply_surfaceflinger() {
+const SFL_PROP_KEYS: [&str; 56] = [
+    "debug.sf.early.app.duration",
+    "debug.sf.earlyGl.app.duration",
+    "debug.sf.late.app.duration",
+    "debug.sf.early.sf.duration",
+    "debug.sf.earlyGl.sf.duration",
+    "debug.sf.late.sf.duration",
+    "debug.sf.early_app_phase_offset_ns",
+    "debug.sf.high_fps_early_app_phase_offset_ns",
+    "debug.sf.high_fps_late_app_phase_offset_ns",
+    "debug.sf.early_phase_offset_ns",
+    "debug.sf.high_fps_early_phase_offset_ns",
+    "debug.sf.high_fps_late_sf_phase_offset_ns",
+    "debug.sf.phase_offset_threshold_for_next_vsync_ns",
+    "debug.sf.enable_advanced_sf_phase_offset",
+    "debug.sf.predict_hwc_composition_strategy",
+    "debug.sf.use_phase_offsets_as_durations",
+    "debug.sf.disable_hwc_vds",
+    "debug.sf.show_refresh_rate_overlay_spinner",
+    "debug.sf.show_refresh_rate_overlay_render_rate",
+    "debug.sf.show_refresh_rate_overlay_in_middle",
+    "debug.sf.kernel_idle_timer_update_overlay",
+    "debug.sf.dump.enable",
+    "debug.sf.dump.external",
+    "debug.sf.dump.primary",
+    "debug.sf.treat_170m_as_sRGB",
+    "debug.sf.luma_sampling",
+    "debug.sf.showupdates",
+    "debug.sf.disable_client_composition_cache",
+    "debug.sf.treble_testing_override",
+    "debug.sf.enable_layer_caching",
+    "debug.sf.enable_cached_set_render_scheduling",
+    "debug.sf.layer_history_trace",
+    "debug.sf.edge_extension_shader",
+    "debug.sf.enable_egl_image_tracker",
+    "debug.sf.layer_caching_highlight",
+    "debug.sf.enable_hwc_vds",
+    "debug.sf.vsp_trace",
+    "debug.sf.enable_transaction_tracing",
+    "debug.hwui.filter_test_overhead",
+    "debug.hwui.show_layers_updates",
+    "debug.hwui.capture_skp_enabled",
+    "debug.hwui.trace_gpu_resources",
+    "debug.hwui.skia_tracing_enabled",
+    "debug.hwui.nv_profiling",
+    "debug.hwui.skia_use_perfetto_track_events",
+    "debug.hwui.show_dirty_regions",
+    "debug.hwui.profile",
+    "debug.hwui.overdraw",
+    "debug.hwui.show_non_rect_clip",
+    "debug.hwui.webview_overlays_enabled",
+    "debug.hwui.skip_empty_damage",
+    "debug.hwui.use_gpu_pixel_buffers",
+    "debug.hwui.use_buffer_age",
+    "debug.hwui.use_partial_updates",
+    "debug.hwui.skip_eglmanager_telemetry",
+    "debug.hwui.level",
+];
+
+pub fn apply_surfaceflinger(override_value: Option<&str>) -> bool {
+    let enabled = override_value
+        .and_then(parse_pref_flag)
+        .unwrap_or_else(|| cfg().sfl);
+    if !enabled {
+        log_info("Restoring SurfaceFlinger Latency");
+        return restore_prop_originals("sfl", &SFL_PROP_KEYS);
+    }
+
     log_info("Applying SurfaceFlinger Latency");
 
     let refresh_rate = get_stable_refresh_rate();
@@ -470,21 +909,6 @@ fn apply_surfaceflinger() {
     let app_phase_str = app_phase_offset_ns.to_string();
     let sf_phase_str = sf_phase_offset_ns.to_string();
 
-    resetprop("debug.sf.early.app.duration", &app_duration_str);
-    resetprop("debug.sf.earlyGl.app.duration", &app_duration_str);
-    resetprop("debug.sf.late.app.duration", &app_duration_str);
-
-    resetprop("debug.sf.early.sf.duration", &sf_duration_str);
-    resetprop("debug.sf.earlyGl.sf.duration", &sf_duration_str);
-    resetprop("debug.sf.late.sf.duration", &sf_duration_str);
-
-    resetprop("debug.sf.early_app_phase_offset_ns", &app_phase_str);
-    resetprop("debug.sf.high_fps_early_app_phase_offset_ns", &app_phase_str);
-    resetprop("debug.sf.high_fps_late_app_phase_offset_ns", &app_phase_str);
-    resetprop("debug.sf.early_phase_offset_ns", &sf_phase_str);
-    resetprop("debug.sf.high_fps_early_phase_offset_ns", &sf_phase_str);
-    resetprop("debug.sf.high_fps_late_sf_phase_offset_ns", &sf_phase_str);
-
     let threshold_ratio = match refresh_rate {
         r if r >= 120 => 0.28,
         r if r >= 90 => 0.32,
@@ -502,55 +926,82 @@ fn apply_surfaceflinger() {
         phase_offset_threshold_ns = min_threshold;
     }
 
-    resetprop(
-        "debug.sf.phase_offset_threshold_for_next_vsync_ns",
-        &phase_offset_threshold_ns.to_string(),
-    );
+    let threshold_str = phase_offset_threshold_ns.to_string();
+    let props: Vec<(&'static str, String)> = vec![
+        ("debug.sf.early.app.duration", app_duration_str.clone()),
+        ("debug.sf.earlyGl.app.duration", app_duration_str.clone()),
+        ("debug.sf.late.app.duration", app_duration_str.clone()),
+        ("debug.sf.early.sf.duration", sf_duration_str.clone()),
+        ("debug.sf.earlyGl.sf.duration", sf_duration_str.clone()),
+        ("debug.sf.late.sf.duration", sf_duration_str.clone()),
+        ("debug.sf.early_app_phase_offset_ns", app_phase_str.clone()),
+        ("debug.sf.high_fps_early_app_phase_offset_ns", app_phase_str.clone()),
+        ("debug.sf.high_fps_late_app_phase_offset_ns", app_phase_str.clone()),
+        ("debug.sf.early_phase_offset_ns", sf_phase_str.clone()),
+        ("debug.sf.high_fps_early_phase_offset_ns", sf_phase_str.clone()),
+        ("debug.sf.high_fps_late_sf_phase_offset_ns", sf_phase_str.clone()),
+        ("debug.sf.phase_offset_threshold_for_next_vsync_ns", threshold_str),
+        ("debug.sf.enable_advanced_sf_phase_offset", "1".into()),
+        ("debug.sf.predict_hwc_composition_strategy", "1".into()),
+        ("debug.sf.use_phase_offsets_as_durations", "false".into()),
+        ("debug.sf.disable_hwc_vds", "1".into()),
+        ("debug.sf.show_refresh_rate_overlay_spinner", "0".into()),
+        ("debug.sf.show_refresh_rate_overlay_render_rate", "0".into()),
+        ("debug.sf.show_refresh_rate_overlay_in_middle", "0".into()),
+        ("debug.sf.kernel_idle_timer_update_overlay", "0".into()),
+        ("debug.sf.dump.enable", "0".into()),
+        ("debug.sf.dump.external", "0".into()),
+        ("debug.sf.dump.primary", "0".into()),
+        ("debug.sf.treat_170m_as_sRGB", "0".into()),
+        ("debug.sf.luma_sampling", "0".into()),
+        ("debug.sf.showupdates", "0".into()),
+        ("debug.sf.disable_client_composition_cache", "0".into()),
+        ("debug.sf.treble_testing_override", "false".into()),
+        ("debug.sf.enable_layer_caching", "false".into()),
+        ("debug.sf.enable_cached_set_render_scheduling", "true".into()),
+        ("debug.sf.layer_history_trace", "false".into()),
+        ("debug.sf.edge_extension_shader", "false".into()),
+        ("debug.sf.enable_egl_image_tracker", "false".into()),
+        ("debug.sf.layer_caching_highlight", "false".into()),
+        ("debug.sf.enable_hwc_vds", "false".into()),
+        ("debug.sf.vsp_trace", "false".into()),
+        ("debug.sf.enable_transaction_tracing", "false".into()),
+        ("debug.hwui.filter_test_overhead", "false".into()),
+        ("debug.hwui.show_layers_updates", "false".into()),
+        ("debug.hwui.capture_skp_enabled", "false".into()),
+        ("debug.hwui.trace_gpu_resources", "false".into()),
+        ("debug.hwui.skia_tracing_enabled", "false".into()),
+        ("debug.hwui.nv_profiling", "false".into()),
+        ("debug.hwui.skia_use_perfetto_track_events", "false".into()),
+        ("debug.hwui.show_dirty_regions", "false".into()),
+        ("debug.hwui.profile", "false".into()),
+        ("debug.hwui.overdraw", "false".into()),
+        ("debug.hwui.show_non_rect_clip", "hide".into()),
+        ("debug.hwui.webview_overlays_enabled", "false".into()),
+        ("debug.hwui.skip_empty_damage", "true".into()),
+        ("debug.hwui.use_gpu_pixel_buffers", "true".into()),
+        ("debug.hwui.use_buffer_age", "true".into()),
+        ("debug.hwui.use_partial_updates", "true".into()),
+        ("debug.hwui.skip_eglmanager_telemetry", "true".into()),
+        ("debug.hwui.level", "0".into()),
+    ];
 
-    resetprop("debug.sf.enable_advanced_sf_phase_offset", "1");
-    resetprop("debug.sf.predict_hwc_composition_strategy", "1");
-    resetprop("debug.sf.use_phase_offsets_as_durations", "1");
-    resetprop("debug.sf.disable_hwc_vds", "1");
-    resetprop("debug.sf.show_refresh_rate_overlay_spinner", "0");
-    resetprop("debug.sf.show_refresh_rate_overlay_render_rate", "0");
-    resetprop("debug.sf.show_refresh_rate_overlay_in_middle", "0");
-    resetprop("debug.sf.kernel_idle_timer_update_overlay", "0");
-    resetprop("debug.sf.dump.enable", "0");
-    resetprop("debug.sf.dump.external", "0");
-    resetprop("debug.sf.dump.primary", "0");
-    resetprop("debug.sf.treat_170m_as_sRGB", "0");
-    resetprop("debug.sf.luma_sampling", "0");
-    resetprop("debug.sf.showupdates", "0");
-    resetprop("debug.sf.disable_client_composition_cache", "0");
-    resetprop("debug.sf.treble_testing_override", "false");
-    resetprop("debug.sf.enable_layer_caching", "false");
-    resetprop("debug.sf.enable_cached_set_render_scheduling", "true");
-    resetprop("debug.sf.layer_history_trace", "false");
-    resetprop("debug.sf.edge_extension_shader", "false");
-    resetprop("debug.sf.enable_egl_image_tracker", "false");
-    resetprop("debug.sf.use_phase_offsets_as_durations", "false");
-    resetprop("debug.sf.layer_caching_highlight", "false");
-    resetprop("debug.sf.enable_hwc_vds", "false");
-    resetprop("debug.sf.vsp_trace", "false");
-    resetprop("debug.sf.enable_transaction_tracing", "false");
-    resetprop("debug.hwui.filter_test_overhead", "false");
-    resetprop("debug.hwui.show_layers_updates", "false");
-    resetprop("debug.hwui.capture_skp_enabled", "false");
-    resetprop("debug.hwui.trace_gpu_resources", "false");
-    resetprop("debug.hwui.skia_tracing_enabled", "false");
-    resetprop("debug.hwui.nv_profiling", "false");
-    resetprop("debug.hwui.skia_use_perfetto_track_events", "false");
-    resetprop("debug.hwui.show_dirty_regions", "false");
-    resetprop("debug.hwui.profile", "false");
-    resetprop("debug.hwui.overdraw", "false");
-    resetprop("debug.hwui.show_non_rect_clip", "hide");
-    resetprop("debug.hwui.webview_overlays_enabled", "false");
-    resetprop("debug.hwui.skip_empty_damage", "true");
-    resetprop("debug.hwui.use_gpu_pixel_buffers", "true");
-    resetprop("debug.hwui.use_buffer_age", "true");
-    resetprop("debug.hwui.use_partial_updates", "true");
-    resetprop("debug.hwui.skip_eglmanager_telemetry", "true");
-    resetprop("debug.hwui.level", "0");
+    let keys: Vec<&str> = props.iter().map(|(key, _)| *key).collect();
+    save_prop_originals("sfl", &keys);
+    let mut failed = 0usize;
+    for (key, value) in &props {
+        if !apply_prop(key, value) {
+            failed += 1;
+        }
+    }
+    if failed > 0 {
+        log_warn(&format!(
+            "sfl: {} of {} SurfaceFlinger properties were not applied",
+            failed,
+            props.len()
+        ));
+    }
+    failed == 0
 }
 
 fn find_thermal_init_services() -> Vec<String> {
@@ -734,9 +1185,14 @@ fn truncate_tracing_files(dir: &std::path::Path) {
     }
 }
 
-fn apply_disable_trace() {
+const TRACE_MARKER: &str = "/data/adb/.config/AZenith/.trace_disabled";
+
+fn apply_disable_trace() -> bool {
     log_info("Applying disable trace");
 
+    if !write_marker(TRACE_MARKER, "1\n") {
+        log_warn("Tracing options applied but restore marker could not be saved");
+    }
     truncate_tracing_files(std::path::Path::new("/sys/kernel/tracing"));
 
     write_val("0", "/sys/kernel/tracing/options/overwrite", true);
@@ -756,6 +1212,31 @@ fn apply_disable_trace() {
     for args in &trace_cmds {
         cmd_split(args);
     }
+    true
+}
+
+/// Restores the tracing kernel options this feature quieted, but only when the
+/// marker shows it actually applied them before.
+fn restore_trace() -> bool {
+    if !std::path::Path::new(TRACE_MARKER).exists() {
+        return true;
+    }
+    log_info("Restoring tracing options");
+    let mut ok = true;
+    for option in ["overwrite", "record-tgids"] {
+        for root in ["/sys/kernel/tracing", "/sys/kernel/debug/tracing"] {
+            let node = format!("{}/options/{}", root, option);
+            if std::path::Path::new(&node).exists() && !write_val("1", &node, true) {
+                ok = false;
+            }
+        }
+    }
+    if ok {
+        let _ = std::fs::remove_file(TRACE_MARKER);
+    } else {
+        log_warn("Tracing options could not be fully restored; keeping restore marker");
+    }
+    ok
 }
 
 fn apply_logd(kill_logd: bool) {
@@ -841,7 +1322,7 @@ fn run_auditctl(args: &[&str]) -> Option<bool> {
 /// ROMs without `auditctl` the kernel audit state is left unchanged and the
 /// limitation is logged. `auditctl -e 2` (locked) failures keep the restore
 /// marker so the next attempt can retry instead of pretending it worked.
-fn apply_auditd(disabled: bool) {
+fn apply_auditd(disabled: bool) -> bool {
     if disabled {
         let state = getprop_trim("init.svc.auditd");
         if matches!(state.as_str(), "running" | "restarting") {
@@ -864,11 +1345,11 @@ fn apply_auditd(disabled: bool) {
         if !write_marker(AUDITD_MARKER, "1\n") {
             log_warn("auditd will be stopped but may return after reboot (marker not saved)");
         }
-        return;
+        return true;
     }
 
     if !std::path::Path::new(AUDITD_MARKER).exists() {
-        return;
+        return true;
     }
     let state = getprop_trim("init.svc.auditd");
     let restored = match run_auditctl(&["-e", "1"]) {
@@ -896,6 +1377,7 @@ fn apply_auditd(disabled: bool) {
     if restored {
         let _ = std::fs::remove_file(AUDITD_MARKER);
     }
+    restored
 }
 
 /// Quiet kernel console printk (`0 0 0 0`) and restrict dmesg to root (`1`)
@@ -905,7 +1387,7 @@ fn apply_auditd(disabled: bool) {
 ///
 /// Safety: only `/proc/sys/kernel/printk` and `dmesg_restrict` are written.
 /// Thermal, logd, tracing and auditd are never touched here.
-fn apply_printk(disabled: bool) {
+fn apply_printk(disabled: bool) -> bool {
     if disabled {
         if !std::path::Path::new(PRINTK_SAVED).exists() {
             let current_printk = read_sysctl(KERNEL_PRINTK);
@@ -934,11 +1416,11 @@ fn apply_printk(disabled: bool) {
                 printk_ok, dmesg_ok
             ));
         }
-        return;
+        return printk_ok && dmesg_ok;
     }
 
     if !std::path::Path::new(PRINTK_SAVED).exists() {
-        return;
+        return true;
     }
     let saved = std::fs::read_to_string(PRINTK_SAVED).unwrap_or_default();
     let mut lines = saved.lines().map(str::trim).filter(|line| !line.is_empty());
@@ -951,23 +1433,35 @@ fn apply_printk(disabled: bool) {
         log_info(&format!(
             "Kernel printk/dmesg restored (printk='{printk}' dmesg_restrict='{dmesg}')"
         ));
+        true
     } else {
         log_warn("Kernel printk/dmesg restore failed; keeping restore state for the next attempt");
+        false
     }
 }
 
 /// Applies every runtime Logging & Debug option: logcat buffer/verbosity,
 /// system log services, tracing disable, auditd and kernel printk/dmesg.
 /// Called from the Logging & Debug controls and from boot (`prefsettings`).
-pub fn apply_log_tuning() {
+pub fn apply_log_tuning() -> bool {
     let c = cfg();
-    apply_logcat_tuning();
+    let mut ok = apply_logcat_tuning();
     apply_logd(c.kill_logd);
-    if c.disable_trace {
-        apply_disable_trace();
+    let trace_ok = if c.disable_trace {
+        apply_disable_trace()
+    } else {
+        restore_trace()
+    };
+    if !trace_ok {
+        ok = false;
     }
-    apply_auditd(c.disable_auditd);
-    apply_printk(c.disable_printk);
+    if !apply_auditd(c.disable_auditd) {
+        ok = false;
+    }
+    if !apply_printk(c.disable_printk) {
+        ok = false;
+    }
+    ok
 }
 
 fn getprop_trim(key: &str) -> String {
@@ -1026,7 +1520,7 @@ fn reinit_logd() -> bool {
 /// persistent properties are written and no `logcat`/init runtime command is
 /// run. When logd is not running, runtime commands are skipped as well.
 /// Tracing, auditd, printk, dmesg and thermal nodes are never touched here.
-pub fn apply_logcat_tuning() {
+pub fn apply_logcat_tuning() -> bool {
     let c = cfg();
 
     let buffer_arg = logcat_buffer_size_arg(&c.logcat_buffer);
@@ -1066,7 +1560,7 @@ pub fn apply_logcat_tuning() {
                 c.logcat_buffer, c.logcat_verbosity
             ));
         }
-        return;
+        return size_ok && verbosity_ok;
     }
 
     if getprop_trim("init.svc.logd") != "running" {
@@ -1076,7 +1570,7 @@ pub fn apply_logcat_tuning() {
                 c.logcat_buffer, c.logcat_verbosity
             ));
         }
-        return;
+        return size_ok && verbosity_ok;
     }
 
     // Only touch the running logd when the persisted buffer choice actually
@@ -1120,6 +1614,7 @@ pub fn apply_logcat_tuning() {
             if desired_tag.is_empty() { "<unset>" } else { desired_tag }
         ));
     }
+    size_ok && verbosity_ok
 }
 
 fn parse_pref_flag(raw: &str) -> Option<bool> {
@@ -1133,7 +1628,7 @@ fn parse_pref_flag(raw: &str) -> Option<bool> {
 /// SurfaceFlinger composition/render pipeline tuning. `apply_surfaceflinger`
 /// owns the phase-offset (latency) keys, so this only touches keys it does not
 /// write. Safe to call on every boot and on toggle.
-pub fn apply_sf_image(override_value: Option<&str>) {
+pub fn apply_sf_image(override_value: Option<&str>) -> bool {
     let enabled = override_value
         .and_then(parse_pref_flag)
         .unwrap_or_else(|| cfg().sf_image);
@@ -1145,8 +1640,9 @@ pub fn apply_sf_image(override_value: Option<&str>) {
     if !sf_running {
         if enabled {
             log_info("SurfaceFlinger is not running, skipping image pipeline");
+            return false;
         }
-        return;
+        return true;
     }
 
     log_info(if enabled {
@@ -1158,17 +1654,25 @@ pub fn apply_sf_image(override_value: Option<&str>) {
     // Opt-in: unsynchronized buffer latching lowers present latency at the
     // cost of a small tearing risk in rare cases.
     let latch = if enabled { "1" } else { "0" };
-    resetprop("debug.sf.latch_unsignaled", latch);
-    resetprop("debug.sf.auto_latch_unsignaled", latch);
-    // Re-assert the stock GPU-composition backpressure and hint manager so a
-    // previous experiment cannot leak into the next boot.
-    resetprop("debug.sf.enable_gl_backpressure", "1");
-    resetprop("debug.hwui.use_hint_manager", "true");
+    let mut ok = true;
+    for (key, value) in [
+        ("debug.sf.latch_unsignaled", latch),
+        ("debug.sf.auto_latch_unsignaled", latch),
+        // Re-assert the stock GPU-composition backpressure and hint manager so
+        // a previous experiment cannot leak into the next boot.
+        ("debug.sf.enable_gl_backpressure", "1"),
+        ("debug.hwui.use_hint_manager", "true"),
+    ] {
+        if !apply_prop(key, value) {
+            ok = false;
+        }
+    }
+    ok
 }
 
 /// Transsion/MediaTek high touch polling rate. The knob is a Settings row, not
 /// a sysfs node, so guard on the row existing and only write on change.
-pub fn apply_touch_rate(override_value: Option<&str>) {
+pub fn apply_touch_rate(override_value: Option<&str>) -> bool {
     let enabled = override_value
         .and_then(parse_pref_flag)
         .unwrap_or_else(|| cfg().touch_rate);
@@ -1180,8 +1684,9 @@ pub fn apply_touch_rate(override_value: Option<&str>) {
         Err(_) => {
             if enabled {
                 log_info("High touch polling rate is not available on this device");
+                return false;
             }
-            return;
+            return true;
         }
     };
 
@@ -1189,13 +1694,14 @@ pub fn apply_touch_rate(override_value: Option<&str>) {
     if current.is_empty() || current == "null" {
         if enabled {
             log_info("High touch polling rate is not available on this device");
+            return false;
         }
-        return;
+        return true;
     }
 
     let target = if enabled { "1" } else { "0" };
     if current == target {
-        return;
+        return true;
     }
 
     log_info(if enabled {
@@ -1203,55 +1709,84 @@ pub fn apply_touch_rate(override_value: Option<&str>) {
     } else {
         "Restoring high touch polling rate"
     });
-    let _ = Command::new("settings")
+    let put_ok = Command::new("settings")
         .args(["put", "system", "high_touch_polling_rate_enable", target])
-        .status();
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !put_ok {
+        log_warn("High touch polling rate settings put failed");
+        return false;
+    }
+    let readback = Command::new("settings")
+        .args(["get", "system", "high_touch_polling_rate_enable"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if readback != target {
+        log_warn(&format!(
+            "High touch polling rate readback mismatch: wanted '{}' got '{}'",
+            target, readback
+        ));
+        return false;
+    }
+    true
 }
 
 pub fn prefsettings() -> bool {
     let c = cfg();
+    let mut ok = true;
 
     if c.justintime {
         apply_jit();
     }
 
-    if c.schedtunes {
-        apply_schedtunes();
+    if !apply_schedtunes(None) {
+        ok = false;
     }
-
-    if c.walttunes {
-        apply_walt();
+    if !apply_walt(None) {
+        ok = false;
     }
-
-    if c.fpsged {
-        apply_fpsged();
+    if !apply_fpsged(None) {
+        ok = false;
     }
-
-    if c.mali_sched {
-        apply_mali_sched();
+    if !apply_mali_sched(None) {
+        ok = false;
     }
-
-    if c.sfl {
-        apply_surfaceflinger();
+    if !apply_surfaceflinger(None) {
+        ok = false;
     }
-
-    apply_sf_image(None);
-    apply_touch_rate(None);
+    if !apply_sf_image(None) {
+        ok = false;
+    }
+    if !apply_touch_rate(None) {
+        ok = false;
+    }
 
     if c.disable_thermal && !c.external_thermal {
         apply_disable_thermal();
     }
 
-    if c.ksm {
-        crate::utility::set_ksm("1");
+    // While the game memory preset is active it owns KSM (paused); otherwise
+    // KSM follows the configured switch, including restoring it to off.
+    if !c.gaming_memory {
+        let want = if c.ksm { "1" } else { "0" };
+        if !crate::utility::set_ksm(want) {
+            ok = false;
+        }
     }
 
-    // Restore the GED default when disabled; the helper is a no-op on kernels
-    // without the MediaTek gpu_tuner node. A session override for the running
-    // game wins over the global toggle.
-    crate::utility::set_ged_aniso(if crate::utils::effective_ged_aniso() { "1" } else { "0" });
+    // Restore the GED default when disabled; the helper reports false only
+    // when an enable was requested and the node is missing or unwritable. A
+    // session override for the running game wins over the global toggle.
+    if !crate::utility::set_ged_aniso(if crate::utils::effective_ged_aniso() { "1" } else { "0" })
+    {
+        ok = false;
+    }
 
-    apply_log_tuning();
+    if !apply_log_tuning() {
+        ok = false;
+    }
 
-    true
+    ok
 }

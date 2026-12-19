@@ -632,7 +632,7 @@ pub fn mediatek_apply_gpu_cap(value: &str) {
 /// Enabling hands the OPP index to ThermalCore and publishes the current
 /// ceiling. Disabling removes the coordination file and restores the static
 /// cap right away so the GPU cannot stay at a ThermalCore-chosen index.
-pub fn mediatek_apply_dynamic_gpu_cap(value: &str) {
+pub fn mediatek_apply_dynamic_gpu_cap(value: &str) -> bool {
     // `default` re-resolves the active global config (or the session override
     // written by archdaemon for the running game). Explicit values still lose
     // to a session override, which is the effective per-game setting.
@@ -654,15 +654,17 @@ pub fn mediatek_apply_dynamic_gpu_cap(value: &str) {
             if get_curprofile() == "1" {
                 publish_gpu_ceiling(performance_gpu_cap());
             }
-        } else {
-            // No ThermalCore or no gpufreqv2 table: keep the static cap so the
-            // toggle cannot silently disable GPU limiting.
-            restore_static_gpu_cap();
+            return true;
         }
-        return;
+        // No ThermalCore or no gpufreqv2 table: keep the static cap so the
+        // toggle cannot silently disable GPU limiting, and report that the
+        // dynamic cap could not be engaged instead of lighting a dead switch.
+        restore_static_gpu_cap();
+        return false;
     }
     let _ = fs::remove_file(GPU_CEILING_PATH);
     restore_static_gpu_cap();
+    true
 }
 
 /// Re-apply the static GPU cap in the Performance profile, bypassing the

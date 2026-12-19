@@ -1634,20 +1634,13 @@ impl App {
                 let outcome =
                     crate::prefs::commit_pref_values(self, before, &mut after, &action);
                 let note = self.pending_choice_note.take();
-                let message = match note {
-                    Some(note) => format!("{action} · {note}"),
-                    None => action.clone(),
-                };
-                let icon = if message.contains("conflicts") {
-                    "info"
-                } else {
-                    "check"
-                };
-                if outcome.changed.is_empty() {
-                    self.toast(&message, icon);
-                } else {
-                    self.toast_action(&message, icon, "Undo", "prefs-undo", 6_000);
-                }
+                crate::prefs::finish_choice_outcome(
+                    self,
+                    &outcome,
+                    &action,
+                    "check",
+                    note.as_deref(),
+                );
             }
             "cpuBigCap" | "cpuLittleCap" => {
                 let before = crate::prefs::pref_values(self);
@@ -1663,11 +1656,7 @@ impl App {
                     host::cpu_cap_label(value)
                 );
                 let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
-                if outcome.changed.is_empty() {
-                    self.toast(&action, "check");
-                } else {
-                    self.toast_action(&action, "check", "Undo", "prefs-undo", 6_000);
-                }
+                crate::prefs::finish_choice_outcome(self, &outcome, &action, "check", None);
             }
             "logcatBuffer" => {
                 let before = crate::prefs::pref_values(self);
@@ -1675,11 +1664,7 @@ impl App {
                 after.logcat_buffer = crate::prefs::sanitize_logcat_buffer(value);
                 let action = format!("{} · {}", crate::prefs::label(key), after.logcat_buffer);
                 let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
-                if outcome.changed.is_empty() {
-                    self.toast(&action, "check");
-                } else {
-                    self.toast_action(&action, "check", "Undo", "prefs-undo", 6_000);
-                }
+                crate::prefs::finish_choice_outcome(self, &outcome, &action, "check", None);
             }
             "logcatVerbosity" => {
                 let before = crate::prefs::pref_values(self);
@@ -1691,11 +1676,7 @@ impl App {
                     after.logcat_verbosity
                 );
                 let outcome = crate::prefs::commit_pref_values(self, before, &mut after, &action);
-                if outcome.changed.is_empty() {
-                    self.toast(&action, "check");
-                } else {
-                    self.toast_action(&action, "check", "Undo", "prefs-undo", 6_000);
-                }
+                crate::prefs::finish_choice_outcome(self, &outcome, &action, "check", None);
             }
             "preloadBudget" => {
                 self.parity.preload_budget = value.into();
@@ -1758,7 +1739,7 @@ mod tests {
             override_hint_text(&parity, &host, &tweaks, "performanceLite"),
             "Global: Off"
         );
-        assert_eq!(override_hint_text(&parity, &host, &tweaks, "preload"), "Global: On");
+        assert_eq!(override_hint_text(&parity, &host, &tweaks, "preload"), "Global: Off");
         assert_eq!(override_hint_text(&parity, &host, &tweaks, "priority"), "Global: On");
         assert_eq!(override_hint_text(&parity, &host, &tweaks, "dnd"), "Global: Off");
         assert_eq!(override_hint_text(&parity, &host, &tweaks, "refresh"), "Global: Auto");
@@ -1777,14 +1758,14 @@ mod tests {
             ("gpuCap", "Global: Disabled"),
             ("cpuBigCap", "Global: Disabled"),
             ("cpuLittleCap", "Global: Disabled"),
-            ("fpsgo", "Global: On"),
-            ("bypass", "Global: On"),
+            ("fpsgo", "Global: Off"),
+            ("bypass", "Global: Off"),
             ("launchBoost", "Global: On"),
             ("boostDuration", "Global: 25s"),
             ("memBoost", "Global: On"),
             ("sustainedGaming", "Global: Off"),
-            ("dynamicGpuCap", "Global: On"),
-            ("disableAniso", "Global: On"),
+            ("dynamicGpuCap", "Global: Off"),
+            ("disableAniso", "Global: Off"),
         ] {
             assert_eq!(override_hint_text(&parity, &host, &tweaks, key), expected, "{key}");
         }

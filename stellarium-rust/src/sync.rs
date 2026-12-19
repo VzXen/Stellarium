@@ -414,6 +414,22 @@ impl App {
                 if let Some(value) = text(features.get("bypassPath")) {
                     self.parity.bypass_node = value;
                 }
+                // KSM is applied straight to the kernel, so its switch follows
+                // the real /sys/kernel/mm/ksm/run state when the bridge
+                // reported it (falling back to the honest unsupported state).
+                let memory_paused = self
+                    .parity
+                    .toggles
+                    .get("prefGameMemoryPreset")
+                    .copied()
+                    .unwrap_or(false);
+                if let Some(on) = features.get("ksmOn").and_then(Value::as_bool) {
+                    if !memory_paused {
+                        self.parity.toggles.insert("prefKsm".into(), on);
+                    }
+                } else if matches!(features.get("ksm"), Some(Value::Bool(false))) {
+                    self.parity.toggles.insert("prefKsm".into(), false);
+                }
             }
             if let Some(engine) = snapshot.get("engine") {
                 if let Some(value) = text(engine.get("version")) {
@@ -720,6 +736,14 @@ impl App {
     /* ------------------------------------------------------------------ */
 
     fn load_host_config(&mut self, config: Option<&Value>) {
+        // Start from the daemon's own defaults so a sparse config.json (or a
+        // config file the daemon has not created yet) never leaves a switch lit
+        // for a feature the daemon has off.
+        for (ui, default_on) in data::default_toggles() {
+            if host::toggle_key(&ui).is_some() {
+                self.parity.toggles.insert(ui, default_on);
+            }
+        }
         let Some(Value::Object(config)) = config else {
             return;
         };
@@ -1014,12 +1038,9 @@ impl App {
         // them here so the theme, palette, navigation and colour engine also
         // survive a cold start when root is unavailable.
         self.apply_appearance();
-        // A full host snapshot can merge mirrored `ui.hideCards.*` keys after
-        // the boot render, so re-sync the per-page flat layout here too.
-        self.apply_cards_visibility();
-        // Hidden Tweaks rows/sections follow the same mirrored preference
-        // store and must also survive a late host snapshot merge.
-        self.apply_tweak_layout();
+        // Hidden Tweaks and Settings rows/sections follow the mirrored
+        // preference store and must survive a late host snapshot merge.
+        self.apply_layout_visibility();
     }
 
     fn load_host_color(&mut self, raw: &str) {
@@ -1908,16 +1929,32 @@ impl App {
     /* UI to daemon pushes                                                 */
     /* ------------------------------------------------------------------ */
 
-    pub fn push_toggle(&self, ui: &str, on: bool) {
+    /// Pushes a toggle to the daemon and its immediate apply/restore command.
+    /// Returns false when either the config write or the device apply failed
+    /// so callers can keep the switch at its real state instead of lighting a
+    /// change the device rejected.
+    pub fn push_toggle(&self, ui: &str, on: bool) -> bool {
+        let Some((key, inverted)) = host::toggle_key(ui) else {
+            // App-local switch (launcher icon, shortcut, …): nothing to push.
+            return true;
+        };
         if !self.host.connected {
-            return;
+            return true;
         }
-        if let Some((key, inverted)) = host::toggle_key(ui) {
-            host::set_config_bool(key, if inverted { !on } else { on });
+        if !host::set_config_bool(key, if inverted { !on } else { on }) {
+            return false;
         }
         if let Some(command) = host::toggle_command(ui) {
-            host::profilesettings(command, if on { "1" } else { "0" });
+            if !host::profilesettings(command, if on { "1" } else { "0" }) {
+                // The device rejected the apply. Callers only push keys whose
+                // value changed, so the previous value is the opposite of the
+                // requested one; roll config.json back so it stays truthful.
+                let previous = !on;
+                let _ = host::set_config_bool(key, if inverted { !previous } else { previous });
+                return false;
+            }
         }
+        true
     }
 
     pub fn push_app_resolution(&self) {

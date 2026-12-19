@@ -120,27 +120,40 @@ pub fn sets_mali_gov(gov: &str) {
     }
 }
 
-pub fn setthermalcore(state: &str) {
+pub fn setthermalcore(state: &str) -> bool {
     if state == "1" {
         if systemv("sys.azenith-rianixiathermalcore &") != 0 {
             log_error("thermal", "spawn failed");
-            return;
+            return false;
         }
         thread::sleep(Duration::from_secs(1));
 
         if let Some(pid) = execute_command("pgrep -f sys.azenith-rianixiathermalcore") {
             if !pid.is_empty() {
                 log_info("thermal", &format!("started pid={}", pid));
-            } else {
-                log_warn("thermal", "started but pid not found");
+                return true;
             }
-        } else {
-            log_error("thermal", "pgrep failed");
+            log_warn("thermal", "started but pid not found");
+            return false;
         }
+        log_error("thermal", "pgrep failed");
+        false
     } else if systemv("pkill -9 -f sys.azenith-rianixiathermalcore") != 0 {
-        log_error("thermal", "stop failed");
+        // `pkill` also exits non-zero when no matching process is running, so
+        // confirm with pgrep whether ThermalCore is really still alive.
+        let still_running = execute_command("pgrep -f sys.azenith-rianixiathermalcore")
+            .map(|pid| !pid.is_empty())
+            .unwrap_or(false);
+        if still_running {
+            log_error("thermal", "stop failed");
+            false
+        } else {
+            log_info("thermal", "stopped (no running process)");
+            true
+        }
     } else {
         log_info("thermal", "stopped");
+        true
     }
 }
 
@@ -340,25 +353,45 @@ pub fn check_mali_path() {
 /// Kernel Samepage Merging (KSM). Opt-in memory page deduplication for
 /// RAM-constrained devices. The node is absent on kernels built without KSM,
 /// so every write is guarded.
-pub fn set_ksm(mode: &str) {
+pub fn set_ksm(mode: &str) -> bool {
     let base = "/sys/kernel/mm/ksm";
-    if !Path::new(&format!("{base}/run")).exists() {
+    let run_path = format!("{base}/run");
+    let enable = matches!(mode.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
+    if !Path::new(&run_path).exists() {
         log_debug("ksm", "KSM is not available on this kernel");
-        return;
+        // A kernel without KSM already has KSM off: asking to keep it off is
+        // already satisfied, asking to turn it on is an honest failure.
+        return !enable;
     }
 
-    let enable = matches!(mode.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
     if enable {
         // Conservative scan rate: enough to reclaim duplicate pages without
         // keeping a CPU core busy.
         write_unlock("512", &format!("{base}/pages_to_scan"));
         write_unlock("100", &format!("{base}/sleep_millisecs"));
-        write_unlock("1", &format!("{base}/run"));
-        log_info("ksm", "enabled");
-    } else {
-        write_unlock("0", &format!("{base}/run"));
-        log_info("ksm", "disabled");
+        if !crate::utils::write_unlock_core("1", &run_path, false) {
+            log_warn("ksm", "failed to write /sys/kernel/mm/ksm/run=1");
+            return false;
+        }
+    } else if !crate::utils::write_unlock_core("0", &run_path, false) {
+        log_warn("ksm", "failed to write /sys/kernel/mm/ksm/run=0");
+        return false;
     }
+
+    let want = if enable { "1" } else { "0" };
+    for _ in 0..10 {
+        if fs::read_to_string(&run_path).map(|v| v.trim() == want).unwrap_or(false) {
+            log_info("ksm", if enable { "enabled" } else { "disabled" });
+            return true;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let got = fs::read_to_string(&run_path).unwrap_or_default();
+    log_warn(
+        "ksm",
+        &format!("readback mismatch wanted={} got={}", want, got.trim()),
+    );
+    false
 }
 
 /// MediaTek GED GPU tuner: toggle anisotropic filtering.
@@ -366,13 +399,8 @@ pub fn set_ksm(mode: &str) {
 /// `-1` targets every process; `1` disables the filter (higher fill rate in
 /// games, softer textures), `0` restores the kernel default. The node only
 /// exists on kernels that ship `ged/gpu_tuner`.
-pub fn set_ged_aniso(mode: &str) {
+pub fn set_ged_aniso(mode: &str) -> bool {
     let node = "/sys/kernel/ged/gpu_tuner/custom_hint_set";
-    if !Path::new(node).exists() {
-        log_debug("ged_aniso", "GED gpu_tuner custom_hint_set is not available");
-        return;
-    }
-
     let raw = mode.trim();
     let enable = if raw.is_empty() || raw.eq_ignore_ascii_case("default") {
         effective_ged_aniso()
@@ -380,9 +408,18 @@ pub fn set_ged_aniso(mode: &str) {
         let explicit = matches!(raw.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
         effective_flag("ged_aniso", explicit)
     };
+    if !Path::new(node).exists() {
+        log_debug("ged_aniso", "GED gpu_tuner custom_hint_set is not available");
+        return !enable;
+    }
+
     let value = if enable { "1" } else { "0" };
-    write_unlock(&format!("-1 anisotropic_disable {value}"), node);
+    if !crate::utils::write_unlock_core(&format!("-1 anisotropic_disable {value}"), node, false) {
+        log_warn("ged_aniso", "failed to write GED gpu_tuner custom_hint_set");
+        return false;
+    }
     log_info("ged_aniso", if enable { "enabled" } else { "disabled" });
+    true
 }
 
 /// Per-game / global FPSGO override.
@@ -391,26 +428,73 @@ pub fn set_ged_aniso(mode: &str) {
 /// its free/auto mode, `off` forces it off. The numeric values match the
 /// profile code: `2` = free (FPSGO active), `0` = disabled. The node is only
 /// present on MediaTek kernels that ship FPSGO.
-pub fn set_fpsgo(mode: &str) {
-    let node = "/sys/kernel/fpsgo/common/force_onoff";
-    if !Path::new(node).exists() {
-        log_debug("fpsgo", "FPSGO force_onoff node is not available");
-        return;
-    }
-
-    let value = match mode.trim().to_ascii_lowercase().as_str() {
-        "1" | "true" | "yes" | "on" => "2",
-        "0" | "false" | "no" | "off" => "0",
-        _ => {
-            if cfg().use_fpsgo {
-                "2"
-            } else {
-                "0"
-            }
-        }
+pub fn set_fpsgo(mode: &str) -> bool {
+    let enable = match mode.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => true,
+        "0" | "false" | "no" | "off" => false,
+        _ => cfg().use_fpsgo,
     };
-    write_unlock(value, node);
-    log_info("fpsgo", &format!("force_onoff={value}"));
+    // Match the bridge's fallback list: MediaTek exposes the switch under
+    // several paths and some are plain 1/0 booleans instead of 2/0.
+    const FPSGO_NODES: [&str; 7] = [
+        "/sys/kernel/fpsgo/common/force_onoff",
+        "/sys/kernel/debug/fpsgo/common/force_onoff",
+        "/sys/module/mtk_fpsgo/parameters/force_onoff",
+        "/proc/fpsgo/force_onoff",
+        "/sys/kernel/fpsgo/fstb/force_onoff",
+        "/sys/kernel/fpsgo/common/fpsgo_enable",
+        "/sys/pnpmgr/fpsgo_boost/boost_enable",
+    ];
+    let mut attempted = 0usize;
+    let mut applied = 0usize;
+    for node in FPSGO_NODES {
+        if !Path::new(node).exists() {
+            continue;
+        }
+        let force_node = node.contains("force_onoff");
+        let value = if enable {
+            if force_node { "2" } else { "1" }
+        } else {
+            "0"
+        };
+        attempted += 1;
+        if !crate::utils::write_unlock_core(value, node, false) {
+            log_warn("fpsgo", &format!("write failed node={} value={}", node, value));
+            continue;
+        }
+        match fs::read_to_string(node) {
+            Ok(raw) => {
+                let got = raw.trim();
+                if got.is_empty() || got == value {
+                    applied += 1;
+                } else {
+                    log_warn(
+                        "fpsgo",
+                        &format!("readback mismatch node={} wrote={} read={}", node, value, got),
+                    );
+                }
+            }
+            Err(_) => applied += 1,
+        }
+    }
+    if attempted == 0 {
+        log_debug("fpsgo", "FPSGO force node is not available");
+        return !enable;
+    }
+    if applied == 0 {
+        log_warn("fpsgo", "no FPSGO node accepted the requested value");
+        return false;
+    }
+    log_info(
+        "fpsgo",
+        &format!(
+            "force_onoff={} nodes={}/{}",
+            if enable { "2" } else { "0" },
+            applied,
+            attempted
+        ),
+    );
+    true
 }
 
 const GAMING_MEMORY_STATE: &str = "/data/adb/.config/AZenith/gaming_memory.state";
@@ -450,9 +534,7 @@ pub fn set_gaming_memory(mode: &str) {
         write_unlock("32768", extra_free);
 
         // KSM costs CPU while a game is running; pause it and restore later.
-        if Path::new("/sys/kernel/mm/ksm/run").exists() {
-            write_unlock("0", "/sys/kernel/mm/ksm/run");
-        }
+        let _ = set_ksm("0");
         log_info("gaming_memory", "game memory preset enabled");
     } else {
         if let Ok(raw) = fs::read_to_string(GAMING_MEMORY_STATE) {
@@ -464,7 +546,7 @@ pub fn set_gaming_memory(mode: &str) {
             let _ = fs::remove_file(GAMING_MEMORY_STATE);
         }
         if cfg().ksm {
-            set_ksm("1");
+            let _ = set_ksm("1");
         }
         log_info("gaming_memory", "game memory preset disabled");
     }
