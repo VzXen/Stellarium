@@ -483,7 +483,7 @@ pub fn set_game_space_shortcut(enabled: bool) -> bool {
 /// localStorage mirror of the host preferences. The Android SharedPreferences
 /// file and this mirror are written together, and either one can restore the
 /// UI after the WebView is recreated.
-pub const PREF_MIRROR_PREFIX: &str = "stellarium.pref.";
+pub const PREF_MIRROR_PREFIX: &str = storage_key!("pref.");
 
 pub fn remember_pref(key: &str, value: Option<&str>) {
     let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
@@ -539,7 +539,7 @@ pub fn set_pref(key: &str, value: &str) -> bool {
 /// localStorage key for the app-side automation rules. These rules are
 /// evaluated by the WebView while Stellarium is open; the daemon scheduler is
 /// not modified.
-pub const AUTOMATION_RULES_KEY: &str = "stellarium.automationRules";
+pub const AUTOMATION_RULES_KEY: &str = storage_key!("automationRules");
 
 pub fn save_automation_rules(rules: &[crate::state::AutomationRule]) -> bool {
     let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
@@ -570,7 +570,7 @@ pub fn load_automation_rules() -> Vec<crate::state::AutomationRule> {
 /// The photo is a blob rather than a setting (and far beyond the host's
 /// 256-character preference limit), so it lives in its own storage key that
 /// the WebView keeps across launches.
-pub const BANNER_PHOTO_KEY: &str = "stellarium.bannerPhoto";
+pub const BANNER_PHOTO_KEY: &str = storage_key!("bannerPhoto");
 
 /// Persists the banner photo data URL. Returns false when storage rejects it
 /// (quota exceeded or storage disabled), so the UI can say it was not saved.
@@ -604,7 +604,7 @@ pub fn clear_banner_photo() {
 
 /// localStorage key holding the last-known Home snapshot and telemetry
 /// window, so reopening the app paints real data while the bridge warms up.
-pub const HOME_CACHE_KEY: &str = "stellarium.hostCache";
+pub const HOME_CACHE_KEY: &str = storage_key!("hostCache");
 const MAX_HOME_CACHE_CHARS: usize = 262_144;
 
 pub fn load_home_cache_raw() -> Option<String> {
@@ -638,7 +638,7 @@ pub fn clear_home_cache() {
 
 /// localStorage key holding the user's saved theme presets. Small JSON, but
 /// still too long for the 256-character host preference limit.
-pub const THEME_PACKS_KEY: &str = "stellarium.customThemePack";
+pub const THEME_PACKS_KEY: &str = storage_key!("customThemePack");
 const MAX_THEME_PACKS_CHARS: usize = 32_768;
 
 pub fn load_theme_packs_raw() -> Option<String> {
@@ -669,7 +669,7 @@ pub fn clear_theme_packs() {
 }
 
 /// localStorage key holding the user's saved Preferences presets.
-pub const PREFS_PRESETS_KEY: &str = "stellarium.prefsPresets";
+pub const PREFS_PRESETS_KEY: &str = storage_key!("prefsPresets");
 const MAX_PREFS_PRESETS_CHARS: usize = 16_384;
 
 pub fn load_prefs_presets_raw() -> Option<String> {
@@ -702,8 +702,9 @@ pub fn clear_prefs_presets() {
 /// localStorage key holding the banner element layout (positions, visibility,
 /// opacity and z-order). Kept apart from the 256-character host preference
 /// mirror because the full layout is larger.
-pub const BANNER_LAYOUT_KEY: &str = "stellarium.bannerLayout";
-const MAX_BANNER_LAYOUT_CHARS: usize = 4_096;
+pub const BANNER_LAYOUT_KEY: &str = storage_key!("bannerLayout");
+// Pages keeps bounded custom labels and type settings with the layout.
+const MAX_BANNER_LAYOUT_CHARS: usize = if cfg!(feature = "pages") { 32_768 } else { 4_096 };
 
 pub fn load_banner_layout_raw() -> Option<String> {
     let storage = web_sys::window()?.local_storage().ok().flatten()?;

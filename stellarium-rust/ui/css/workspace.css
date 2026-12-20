@@ -1,0 +1,144 @@
+/* Apps */
+#screen-apps .searchbox {
+  background: var(--surface);
+  height: 52px;
+  padding: 0 18px;
+  gap: 12px;
+  border-color: var(--line);
+  border-radius: var(--radius-panel);
+}
+#screen-apps .searchbox input { font-size: 16px; }
+#screen-apps .searchbox:focus-within { border-color: var(--accent); }
+#screen-apps .searchbox input:focus-visible { outline: none; }
+.device .filter-row { gap: 8px; margin-top: 16px; }
+.device .filter-chip {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: var(--radius-pill);
+  padding: 0 16px;
+  gap: 8px;
+}
+.device .filter-chip span { font-size: 11px; }
+.device .filter-chip.is-active { color: var(--accent-ink); background: var(--accent); }
+.device .filter-chip:not(.is-active):hover { border-color: var(--accent-line); background: var(--surface-2); }
+.device .list-meta { margin: 16px 0 8px; }
+.device .list-count, .device .sort-btn {
+  font: 500 14px var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.device .sort-btn { gap: 10px; padding-inline: 16px; border: 1px solid var(--line); }
+.device .sort-btn .i { width: 18px; height: 18px; }
+#appList:empty { display: none; }
+#appList .app-row { gap: 16px; }
+#appList .app-icon { width: 48px; height: 48px; font-size: 15px; }
+#appList .row-title { font-size: calc(16px * var(--dens)); }
+#appList .pkg { font: 400 12px/1.5 var(--font-body); color: var(--text-3); }
+#appList .row-chips { gap: 6px; margin-top: 6px; }
+.device .empty-state { font-size: 15px; padding: 48px 20px; }
+@media (min-width: 760px) {
+  #appList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    overflow: visible;
+  }
+  #appList .app-row {
+    background: var(--panel-fill);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    padding: 20px;
+    box-shadow: var(--shadow-card);
+  }
+  #appList .app-row:hover, .device .sort-btn:hover { border-color: var(--accent-line); background: var(--surface-2); }
+  #appList .app-row::before { display: none; }
+}
+
+/* System tools and settings keep each heading with its group of controls. */
+.device .reset-btn, .device .layout-btn { min-height: 44px; font-size: 13px; }
+.device .layout-edit-bar { background-color: var(--surface); font-size: 14px; }
+.device .layout-btn.primary { background: var(--accent); color: var(--accent-ink); }
+.device .governor-card { gap: 16px; padding: 20px; border-color: var(--accent-line); }
+.device .governor-glow { display: none; }
+.device .governor-icon { box-shadow: none; border-radius: var(--radius-inner); }
+.device .governor-copy strong { font: 600 19px var(--font-heading); }
+.device .governor-copy small { font-size: 13px; }
+.device .governor-kicker { font-size: 10px; }
+.device .governor-chip { padding: 5px 9px; font-size: 11px; }
+.device .governor-chip i { font-size: 10px; }
+.device .identity-card { background: linear-gradient(120deg, var(--accent-soft), transparent), var(--surface); padding: 20px; }
+.device .identity-card .avatar { width: 52px; height: 52px; }
+.device .identity-name { font: 600 20px/1.3 var(--font-heading); }
+.device .identity-sub { font: 400 13px var(--font-body); }
+.device .settings-meta { margin-top: var(--gap); }
+.device .settings-meta-cell { padding: 14px 18px; gap: 4px; }
+.device .settings-meta-cell > span { font-size: 10px; }
+.device .settings-meta-cell b { font-size: 14px; }
+.device .settings-meta-cell .meta-fork, .device .settings-meta-cell .meta-fork span { font-size: 10px; }
+.device .settings-meta-cell .meta-fork { margin: 0; }
+.device .layout-section, .device .tweak-section { break-inside: avoid-column; display: flow-root; }
+.device .danger-group { break-inside: avoid-column; }
+.device .setting-hit { scroll-margin-block: 64px; }
+.device .so-title, .device .card-title { font-size: calc(16px * var(--dens)); }
+.device .so-sub, .device .modal-list li, .device .control-note, .device .sheet-foot { font-size: calc(13px * var(--dens)); }
+.device .sheet-option { flex-shrink: 0; padding: 14px; }
+.device .sheet-options { gap: 8px; }
+.device .so-radio { border-color: var(--text-3); }
+.device .sheet-option.is-selected .so-radio { border-color: var(--accent-text); }
+.device .sheet-option.is-selected .so-radio::after { background: var(--accent-text); }
+.device .modal-actions .btn, .device .modal .btn { font-size: 14px; }
+.device .search-filter { min-height: 44px; }
+.device .search-group { font-size: 11px; }
+.device .search-esc, .device .search-foot { font-size: 11px; }
+.device .sheet-head > .icon-btn { flex-shrink: 0; }
+.device .search-result { min-height: 52px; }
+.device .search-empty { font-size: 14px; }
+.device .search-empty b { font-size: 16px; }
+.device .detail-body .footnote, .device .sheet-head .sheet-sub { font-size: 13px; }
+.device .detail-body .seg-btn { font-size: 12px; }
+.device .detail-body .slider-value { font-size: 14px; }
+.device .detail-body .studio-frame { max-width: 480px; margin-inline: auto; }
+.device .detail-body .app-hero { padding-block: 24px; }
+.device .detail-body .app-hero-name { font-size: 24px; }
+.device .detail-body .app-hero-pkg { font-size: 12px; }
+@media (min-width: 640px) {
+  .device .sheet-grab { display: none; }
+}
+@media (min-width: 860px) and (max-width:959px), (min-width: 1120px) {
+  :is(#screen-tweaks, #screen-more) .page-body {
+    columns: 2;
+    column-gap: calc(var(--gap) + 4px);
+  }
+  :is(#screen-tweaks, #screen-more) .page-body > :is(.top-head, .layout-edit-bar, .info-note,
+    .identity-card, .settings-meta, .footnote, .screen-foot) { column-span: all; }
+  .device .tweaks-note { margin-bottom: 0; }
+  .device .filter-chip-override { margin-inline-start: auto; }
+}
+@media (max-width: 639px) {
+  #appList .app-row { padding: 14px; gap: 12px; }
+  #appList .app-icon { width: 42px; height: 42px; }
+  .device .filter-chip { font-size: 13px; padding-inline: 12px; }
+  .device .settings-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .device .settings-meta-cell { padding: 12px; }
+  .device .settings-meta-cell b { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+  .device .governor-card { gap: 10px; padding: 14px; }
+  .device .governor-copy strong { font-size: 16px; }
+  .device .governor-copy small { font-size: 12px; }
+  .device .governor-chip { font-size: 10px; }
+  .device .governor-icon { width: 40px; height: 40px; }
+  .device .section-head-tools .layout-btn { font-size: 11px; }
+  .device .layout-edit-bar { font-size: 12px; }
+}
+@media (max-height: 520px) {
+  .device .overlay-layer .sheet, .device .overlay-layer .modal { max-height: 96%; overflow: auto; }
+  .device .overlay-layer .sheet-options { overflow: visible; flex: none; }
+  .device .search-layer { padding-top: 8px; }
+  .device .search-panel { max-height: calc(100% - 16px); }
+}

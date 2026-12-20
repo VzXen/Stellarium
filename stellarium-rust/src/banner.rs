@@ -69,6 +69,16 @@ pub fn decode_banner_layout(raw: &str) -> Option<HashMap<String, BannerConf>> {
     Some(sanitize_banner_layout(&parsed))
 }
 
+/// The preview uses the same validation as imported Banner Studio backups.
+/// The original layout-only format is still readable.
+#[cfg(feature = "pages")]
+fn decode_preview_banner(raw: &str) -> Option<BannerSnapshot> {
+    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    value.get("layout")?.as_object()?;
+    let (snapshot, _) = crate::backup::sanitize_backup_banner(&value).ok()?;
+    (snapshot.text_seq < u32::MAX).then_some(snapshot)
+}
+
 /// Alignment and distribution actions available in Banner Studio.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BannerAlign {
@@ -269,6 +279,7 @@ impl App {
         let theme = self.current_banner_theme(hour as i32);
         if let Some(device) = dom::by_id("device") {
             let _ = device.set_attribute("data-banner-theme", &theme);
+            dom::toggle_class(&device, "banner-automatic", self.banner_follows_clock());
         }
         self.sync_banner_theme_controls(&theme);
         theme
@@ -394,6 +405,15 @@ impl App {
     }
 
     pub fn apply_banner_text_styles(&self) {
+        if let Some(device) = dom::by_id("device") {
+            // A hand-positioned layout needs the full canvas. Move the
+            // profile controls below it, including during live type edits.
+            let look = &self.appearance;
+            let composed = look.banner_layout != data::default_banner_layout()
+                || !look.banner_custom_texts.is_empty()
+                || !look.banner_text_styles.is_empty();
+            dom::toggle_class(&device, "banner-composed", composed);
+        }
         for el in dom::qsa("[data-banner-el], [data-banner-custom]") {
             let key = dom::get_attr_el(&el, "data-banner-el")
                 .or_else(|| dom::get_attr_el(&el, "data-banner-custom"))
@@ -759,6 +779,7 @@ impl App {
         let photo = look.banner_photo.clone();
         if let Some(device) = dom::by_id("device") {
             dom::toggle_class(&device, "has-banner-photo", !photo.is_empty());
+            dom::toggle_class(&device, "banner-automatic", self.banner_follows_clock());
         }
         for layer in dom::qsa("[data-banner-photo]") {
             if photo.is_empty() {
@@ -793,6 +814,13 @@ impl App {
         let Some(raw) = host::load_banner_layout_raw() else {
             return;
         };
+        #[cfg(feature = "pages")]
+        if let Some(snapshot) = decode_preview_banner(&raw) {
+            self.set_banner_snapshot(snapshot);
+            self.render_banner_custom_list();
+            self.render_banner_type_options(None);
+            return;
+        }
         if let Some(layout) = decode_banner_layout(&raw) {
             self.appearance.banner_layout = layout;
         }
@@ -801,10 +829,12 @@ impl App {
     /// Persists the element positions, visibility, opacity and z-order as a
     /// small JSON map. Returns false when local storage rejects the write.
     pub fn persist_banner_layout(&self) -> bool {
-        let Some(raw) = encode_banner_layout(&self.appearance.banner_layout) else {
-            return false;
+        let encoded = if cfg!(feature = "pages") {
+            serde_json::to_string(&self.banner_snapshot()).ok()
+        } else {
+            encode_banner_layout(&self.appearance.banner_layout)
         };
-        host::save_banner_layout_raw(&raw)
+        encoded.is_some_and(|raw| host::save_banner_layout_raw(&raw))
     }
 
     /// Layout entry for a built-in or custom banner element. Custom labels
@@ -1595,6 +1625,12 @@ impl App {
     /// undo/redo buttons. No-op edits are ignored.
     pub fn commit_banner_edit(&mut self, before: BannerSnapshot) {
         let after = self.banner_snapshot();
+        // Position and visibility edits already save as they are applied.
+        // Adding a label or changing typography can leave the map unchanged.
+        #[cfg(feature = "pages")]
+        if before.layout == after.layout && before != after {
+            let _ = self.persist_banner_layout();
+        }
         if self.banner_history.record(before, after) {
             self.sync_banner_history_controls();
         }
@@ -1630,11 +1666,15 @@ impl App {
         }
     }
 
-    pub fn restore_banner_snapshot(&mut self, snapshot: BannerSnapshot) -> bool {
+    fn set_banner_snapshot(&mut self, snapshot: BannerSnapshot) {
         self.appearance.banner_layout = snapshot.layout;
         self.appearance.banner_custom_texts = snapshot.custom_texts;
         self.appearance.banner_text_styles = snapshot.text_styles;
         self.banner_text_seq = snapshot.text_seq;
+    }
+
+    pub fn restore_banner_snapshot(&mut self, snapshot: BannerSnapshot) -> bool {
+        self.set_banner_snapshot(snapshot);
         self.banner_drag = None;
         self.banner_slider_before = None;
         self.set_banner_guides(None, None);
@@ -1794,6 +1834,28 @@ impl App {
 mod tests {
     use super::*;
     use crate::state::BannerHistory;
+
+    #[cfg(feature = "pages")]
+    #[test]
+    fn preview_restores_labels_and_type_without_trusting_storage() {
+        let mut snapshot = BannerSnapshot::default();
+        snapshot.custom_texts.push(CustomText {
+            id: "label-2".into(), text: "Starlight".into(),
+            x: 150.0, y: 25.0, base_x: 50.0, base_y: 25.0,
+        });
+        snapshot.text_styles.insert(
+            "label-2".into(),
+            TextStyle { font: "default".into(), size: 130.0 },
+        );
+        let raw = serde_json::to_string(&snapshot).unwrap();
+        let restored = decode_preview_banner(&raw).unwrap();
+        assert_eq!(restored.custom_texts[0].text, "Starlight");
+        assert_eq!(restored.custom_texts[0].x, 100.0);
+        assert_eq!(restored.text_styles["label-2"].size, 130.0);
+        assert_eq!(restored.text_seq, 2);
+        assert!(decode_preview_banner(&encode_banner_layout(&snapshot.layout).unwrap()).is_none());
+        assert!(decode_preview_banner("invalid").is_none());
+    }
 
     #[test]
     fn sanitize_banner_conf_clamps_opacity_z_and_position() {

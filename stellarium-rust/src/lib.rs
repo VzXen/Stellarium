@@ -1,3 +1,14 @@
+// Keep the preview's preferences separate even if opened with ?app=1.
+macro_rules! storage_key {
+    ($key:literal) => {
+        if cfg!(feature = "pages") {
+            concat!("stellarium.preview.", $key)
+        } else {
+            concat!("stellarium.", $key)
+        }
+    };
+}
+
 mod backup;
 mod banner;
 mod choices;
@@ -11,6 +22,7 @@ mod modals;
 mod onboard;
 mod photo;
 mod prefs;
+mod preview;
 mod render;
 mod search;
 mod session;
@@ -69,10 +81,10 @@ pub fn start() -> Result<(), JsValue> {
         .ok_or_else(|| JsValue::from_str("no window"))?
         .document()
         .ok_or_else(|| JsValue::from_str("no document"))?;
+    with_app_mut(|app| app.boot());
     if let Some(root) = document.document_element() {
         let _ = root.class_list().add_1("rust-ready");
     }
-    with_app_mut(|app| app.boot());
     Ok(())
 }
 
@@ -101,20 +113,24 @@ impl App {
             crate::extras::sanitize_loaded_rules(host::load_automation_rules());
         self.search_history = crate::search::load_search_history();
         self.load_home_cache();
+        if preview::active() {
+            self.init_preview();
+        }
         self.render_everything();
         if host::present() {
             self.render_host_telemetry();
         }
-        self.update_update_card();
         self.update_egg_badges();
         self.update_clock();
         self.update_uptime();
-        self.fit_stage();
         let query = dom::window().location().search().unwrap_or_default();
-        self.go(if query.contains("screen=gamespace") {
+        let initial = dom::by_id("app")
+            .and_then(|el| el.get_attribute("data-start"))
+            .unwrap_or_else(|| "home".into());
+        self.go_rail(if query.contains("screen=gamespace") {
             "gamespace"
         } else {
-            "home"
+            &initial
         });
         self.init_onboard();
 
@@ -249,9 +265,7 @@ impl App {
                 with_app_mut(|app| app.handle_keydown(keyboard));
             }
         });
-        dom::on_window("resize", |_event| {
-            with_app_mut(|app| app.fit_stage());
-        });
+        dom::on_window("pageshow", |_| with_app_mut(|app| app.update_clock()));
     }
 
     fn handle_click(&mut self, event: &Event) {
@@ -664,6 +678,17 @@ impl App {
         };
         let action = dom::get_attr_el(&action_el, "data-action").unwrap_or_default();
         match action.as_str() {
+            "preview-info" => self.show_preview_info(),
+            "refresh-readings" => {
+                if host::present() {
+                    self.refresh_host(false);
+                } else if !onboard::app_mode() {
+                    self.next_preview_sample();
+                    self.toast("Demo readings refreshed", "refresh");
+                } else {
+                    self.toast("No device connected", "alert");
+                }
+            }
             "power" => self.open_power_menu(),
             "profile-choose" => {
                 if self.auto_mode() {
@@ -1396,6 +1421,11 @@ impl App {
         for rail in dom::qsa(".rail-item") {
             let active = dom::get_attr_el(&rail, "data-rail").as_deref() == Some(screen_id);
             dom::toggle_class(&rail, "is-active", active);
+            if active {
+                dom::set_attr_el(&rail, "aria-current", "page");
+            } else {
+                let _ = rail.remove_attribute("aria-current");
+            }
         }
         if let Some(screen) = dom::by_id(&format!("screen-{screen_id}")) {
             screen.set_scroll_top(0);
@@ -1655,7 +1685,6 @@ impl App {
         let now = js_sys::Date::new_0();
         let hour = now.get_hours();
         let time = format!("{:02}:{:02}", hour, now.get_minutes());
-        dom::set_text("#statusTime", &time);
         dom::set_text("#previewTime", &time);
         dom::set_text("#gsTime", &time);
         if self.appearance.theme == "auto" {
@@ -1740,21 +1769,6 @@ impl App {
         dom::set_text("#homeGreeting", greeting);
         dom::set_text("#previewGreeting", &format!("Good {},", greeting.to_lowercase()));
         dom::set_text("#homeUserName", &self.more.display_name);
-    }
-
-    fn fit_stage(&self) {
-        let Some(space) = dom::qs(".device-space") else {
-            return;
-        };
-        let window = dom::window();
-        let width = window.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(390.0);
-        let height = window.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(844.0);
-        let chrome = if width <= 720.0 { 140.0 } else { 176.0 };
-        let scale = 1.0_f64
-            .min((width - 30.0) / 410.0)
-            .min((height - chrome) / 864.0)
-            .max(0.42);
-        dom::set_style(&space, "--s", &format!("{scale:.3}"));
     }
 
     pub fn layer_open(&self, id: &str) -> bool {

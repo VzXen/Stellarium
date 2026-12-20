@@ -190,7 +190,7 @@ impl Default for Appearance {
             photo_palette_fp: None,
             corners: "rounded".into(),
             nav_style: "floating".into(),
-            tab_labels: "selected".into(),
+            tab_labels: "always".into(),
             nav_radius: 20.0,
             nav_spacing: 100.0,
             nav_size: 100.0,

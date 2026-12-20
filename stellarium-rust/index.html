@@ -36,18 +36,43 @@
     }
   })();
 </script>
-<title>Stellarium — MoonShot UI study</title>
+<title>Stellarium · Device dashboard</title>
+<meta name="theme-color" content="#0d0e15">
+<meta name="description" content="Explore Stellarium’s Android performance profiles, app overrides and system controls in an interactive browser preview.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link data-trunk rel="copy-file" href="favicon.svg">
 <link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types">
 <link data-trunk rel="css" href="styles.css">
 <link data-trunk rel="css" href="gamespace.css">
 <link data-trunk rel="copy-dir" href="fonts">
+<link data-trunk rel="copy-dir" href="ui">
+<link rel="stylesheet" href="ui/css/foundation.css">
+<link rel="stylesheet" href="ui/css/shared.css">
+<link rel="stylesheet" href="ui/css/dashboard.css">
+<link rel="stylesheet" href="ui/css/workspace.css">
+<script defer src="ui/js/app.js"></script>
 </head>
 <body>
 
 <!-- ============================== ICON SPRITE ============================== -->
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="orbit" viewBox="0 0 44 44">
+    <defs>
+      <linearGradient id="saturn" x1="0" y1="0" x2=".7" y2="1">
+        <stop stop-color="#efeaff"/><stop offset="1" stop-color="#9172fc"/>
+      </linearGradient>
+      <mask id="equator"><rect width="44" height="44" fill="white"/><path d="M5 28Q17 31 39 12" stroke="black" stroke-width="3.5" fill="none"/></mask>
+    </defs>
+    <circle cx="21" cy="23" r="14.8" fill="url(#saturn)" mask="url(#equator)"/>
+    <path d="M8 23C-6 36 13 35 31 23C46 13 43 9 34 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path fill="currentColor" d="M33 0q.6 5.4 6 6-5.4.6-6 6-.6-5.4-6-6 5.4-.6 6-6Z"/>
+  </symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3 .4-1h3.2l.7 2.4 2.4 1.4 2.5-.6 1.6 2.9-1.7 1.8v3.8l1.7 2-1.6 2.9-2.5-.6-2.4 1.4-.7 2.6h-3.2l-.7-2.6L7.3 18l-2.5.6-1.6-2.9 1.7-2V9.9L3.2 8l1.6-2.8 2.5.6 2.4-1.4Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8m-4-4v4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v5h5M3.7 9a8.6 8.6 0 1 1 .5 7M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-frequency" viewBox="0 0 24 24"><path d="M2 12h4l3.5-9 5 18 3-9H22"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v10H2V6a1 1 0 0 1 1-1ZM6 9v3m4-3v3m4-3v3m4-3v3M5 16v3m3.5-3v3m3.5-3v3m3.5-3v3m3.5-3v3"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20.5 3C17 6 7 3 4.7 11a6.9 6.9 0 0 0 8.7 8.4C20.7 17.5 21 9 20.5 3ZM3 21 15 10"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.7A8.3 8.3 0 0 1 9.3 3.8 8.5 8.5 0 1 0 20.2 14.7Z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 10.5 8.5-7 8.5 7"/><path d="M5.5 9.2V20a1 1 0 0 0 1 1h3.3v-5.8h4.4V21h3.3a1 1 0 0 0 1-1V9.2"/></symbol>
   <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
@@ -242,73 +267,53 @@
   </symbol>
 </svg>
 
-<div class="shell-glow" aria-hidden="true"></div>
-
-<!-- ============================== PRESENTATION CHROME ============================== -->
-<header class="shell-head">
-  <div class="brand">
-    <span class="brand-mark"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
-    <span class="brand-copy">
-      <span class="brand-name">Stellarium</span>
-      <span class="brand-sub">MoonShot UI study</span>
-    </span>
-  </div>
-  <div class="shell-meta">
-    <span class="live-pill"><span class="dot"></span> Live prototype</span>
-    <span class="shell-dim">390 × 844 · v1.0 full</span>
-  </div>
-</header>
-
-<aside class="screen-rail" aria-label="Prototype screens">
-  <div class="rail-head">Screens</div>
-  <button class="rail-item is-active" data-rail="home"><span class="rail-num">01</span><span class="rail-label">Home</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="apps"><span class="rail-num">02</span><span class="rail-label">Apps</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="tweaks"><span class="rail-num">03</span><span class="rail-label">Tweaks</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="more"><span class="rail-num">04</span><span class="rail-label">Settings</span><span class="rail-line"></span></button>
-  <div class="rail-head rail-head-spaced">Detail views</div>
-  <button class="rail-item" data-rail="app"><span class="rail-num">05</span><span class="rail-label">App settings</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="advanced"><span class="rail-num">06</span><span class="rail-label">Advanced</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="appearance"><span class="rail-num">07</span><span class="rail-label">Personalization</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="about"><span class="rail-num">08</span><span class="rail-label">About</span><span class="rail-line"></span></button>
-  <div class="rail-head rail-head-spaced">Tools</div>
-  <button class="rail-item" data-rail="fpsgo"><span class="rail-num">09</span><span class="rail-label">FPSGO</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="governor"><span class="rail-num">10</span><span class="rail-label">Governors</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="bypass"><span class="rail-num">11</span><span class="rail-label">Bypass charging</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="color"><span class="rail-num">12</span><span class="rail-label">Color scheme</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="preferences"><span class="rail-num">13</span><span class="rail-label">Preferences</span><span class="rail-line"></span></button>
-  <button class="rail-item" data-rail="experimental"><span class="rail-num">14</span><span class="rail-label">Experimental</span><span class="rail-line"></span></button>
-  <div class="rail-hint"><b>Tip</b>Open a screen, or tap inside the phone. Every control is live.</div>
-</aside>
-
-<main class="stage">
+<main class="stage" data-ai-id="workspace">
   <div class="device-space">
     <div class="device" id="device" data-theme="dark" data-tab-labels="always" data-banner-theme="night">
       <div class="device-screen">
 
-        <div class="statusbar" aria-hidden="true">
-          <span class="status-time" id="statusTime">21:40</span>
-          <span class="status-camera"></span>
-          <span class="status-icons">
-            <svg class="i"><use href="#i-signal"/></svg>
-            <svg class="i"><use href="#i-wifi"/></svg>
-            <span class="status-battery"><span></span></span>
-          </span>
-        </div>
-
         <div class="app" id="app">
+          <nav class="sidebar" aria-label="Workspace navigation" data-ai-id="sidebar">
+            <button class="wordmark" data-egg="quiet-moon" aria-label="Stellarium brand mark"><svg aria-hidden="true"><use href="#orbit"/></svg>Stellarium</button>
+            <div class="side-group">
+              <button class="rail-item is-active" data-rail="home" aria-current="page"><svg class="i"><use href="#i-home"/></svg>Overview</button>
+              <button class="rail-item" data-rail="apps"><svg class="i"><use href="#i-apps"/></svg>Apps</button>
+              <button class="rail-item" data-rail="tweaks"><svg class="i"><use href="#i-sliders"/></svg>Tweaks</button>
+              <button class="rail-item" data-rail="more"><svg class="i"><use href="#i-settings"/></svg>Settings</button>
+            </div>
+            <div class="side-group">
+              <p class="side-label">Tools</p>
+              <button class="rail-item" data-rail="gamespace"><svg class="i"><use href="#i-gamepad"/></svg>Game Space</button>
+              <button class="rail-item" data-rail="governor"><svg class="i"><use href="#i-gauge"/></svg>Governors</button>
+              <button class="rail-item" data-rail="preferences"><svg class="i"><use href="#i-wrench"/></svg>Preferences</button>
+              <button class="rail-item" data-rail="history"><svg class="i"><use href="#i-history"/></svg>Session history</button>
+            </div>
+            <div class="side-group side-footer">
+              <button class="rail-item" data-rail="appearance"><svg class="i"><use href="#i-palette"/></svg>Personalization</button>
+              <button class="rail-item" data-rail="about"><svg class="i"><use href="#i-info"/></svg>About</button>
+            </div>
+            <button class="side-preview demo-only" data-action="preview-info">
+              <span class="preview-glyph"><svg class="i"><use href="#i-monitor"/></svg></span>
+              <span>Web preview<small>Simulated device</small></span>
+              <svg class="i sm"><use href="#i-info"/></svg>
+            </button>
+          </nav>
 
           <!-- ============================== HOME ============================== -->
-          <section class="screen is-active" id="screen-home" data-screen="home" aria-label="Home">
+          <section class="screen is-active" id="screen-home" data-screen="home" aria-label="Home" data-ai-id="overview">
             <div class="page-body">
-              <header class="top-head">
+              <header class="top-head" data-ai-id="overview-header">
                 <div class="head-row">
-                  <div>
-                    <button class="eyebrow" type="button" data-egg="quiet-moon" aria-label="Stellarium brand mark"><span class="eyebrow-dot"></span> Stellarium</button>
-                    <h1 class="display head-title home-title"><span id="homeGreeting">Evening</span>,<br><span id="homeUserName" class="home-user-name">Rina</span>.</h1>
-                  </div>
+                  <button class="wordmark" data-egg="quiet-moon" aria-label="Stellarium brand mark"><svg aria-hidden="true"><use href="#orbit"/></svg>Stellarium</button>
+                  <h1 class="display head-title home-title">Good <span id="homeGreeting">Evening</span>, <span id="homeUserName">Rina</span></h1>
                   <div class="head-actions">
+                    <button class="icon-btn omni" data-action="search" aria-label="Search apps and settings" title="Search (Ctrl K)">
+                      <svg class="i"><use href="#i-search"/></svg><span>Search</span><kbd>Ctrl K</kbd>
+                    </button>
+                    <button class="icon-btn light-choice" data-theme-choice="light" aria-label="Switch to light theme" title="Light theme"><svg class="i"><use href="#i-sun"/></svg></button>
+                    <button class="icon-btn dark-choice" data-theme-choice="dark" aria-label="Switch to dark theme" title="Dark theme"><svg class="i"><use href="#i-moon"/></svg></button>
                     <button class="icon-btn power" data-action="power" aria-label="Power menu" title="Power menu"><svg class="i"><use href="#i-power"/></svg></button>
-                    <button class="avatar-btn" data-nav="more" aria-label="Open profile and More">
+                    <button class="avatar-btn" data-nav="more" aria-label="Open settings">
                       <span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></span>
                     </button>
                   </div>
@@ -330,7 +335,16 @@
                 </div>
               </section>
 
-              <section class="hero-banner" data-action="banner-menu" data-egg-press="wish-star" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="bannerMenuLayer" aria-label="MoonShot active profile · open banner menu">
+              <section class="profile-panel" aria-labelledby="homeProfileKicker" data-ai-id="profile-banner">
+              <div class="profile-info">
+                <div class="profile-kicker"><svg class="i"><use href="#i-gauge"/></svg><span id="homeProfileKicker">Current profile</span></div>
+                <h2 id="homeProfileValue" aria-live="polite">Balanced</h2>
+                <button class="change-profile" id="homeProfileCard" data-action="profile-choose" aria-haspopup="dialog">
+                  <span>Change profile</span><svg class="i"><use href="#i-chevron-down"/></svg>
+                </button>
+              </div>
+              <section class="hero-banner" data-action="banner-menu" data-egg-press="wish-star" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="bannerMenuLayer" aria-label="Edit banner" title="Edit banner">
+                <span class="edit-banner"><svg class="i"><use href="#i-edit"/></svg></span>
                 <svg class="banner-art" viewBox="0 0 354 196" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                   <defs>
                     <linearGradient id="planetFill" x1="15%" y1="5%" x2="85%" y2="95%">
@@ -483,51 +497,53 @@
                 </div>
                 <div class="banner-whisper-layer" id="bannerWhisperLayer" aria-hidden="true"></div>
               </section>
+              </section>
 
-              <button class="update-card" id="updateCard" data-action="update" aria-label="Check for updates on GitHub">
-                <span class="icon-tile accent"><svg class="i"><use href="#i-github"/></svg></span>
-                <span class="update-copy"><strong>Check for updates</strong><span>Builds from GitHub Actions</span></span>
-                <svg class="chev"><use href="#i-chevron-right"/></svg>
-              </button>
-
-              <div class="telemetry" aria-label="Device telemetry">
+              <section aria-labelledby="monitorTitle" class="monitor" data-ai-id="system-monitor">
+              <div class="panel-head">
+                <h2 id="monitorTitle">System monitor</h2>
+                <div class="monitor-actions">
+                  <span id="homeTelemetrySamples"></span>
+                  <button class="data-source demo-only" data-action="preview-info"><span class="dot"></span>Demo data</button>
+                  <button class="icon-btn refresh-readings" data-action="refresh-readings" aria-label="Refresh readings" title="Refresh readings"><svg class="i"><use href="#i-refresh"/></svg></button>
+                </div>
+              </div>
+              <div class="telemetry">
                 <div class="metric" data-metric="cpu">
-                  <span class="metric-top"><svg class="i"><use href="#i-cpu"/></svg>CPU</span>
+                  <span class="metric-top"><svg class="i"><use href="#i-cpu"/></svg>CPU usage</span>
                   <b id="homeCpuValue">—</b>
+                  <small id="homeCpuSub">Waiting for device</small>
                   <svg class="spark is-empty" id="homeCpuSpark" viewBox="0 0 64 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                     <path class="spark-area" id="homeCpuSparkArea" d=""></path>
                     <path class="spark-line" id="homeCpuSparkLine" d=""></path>
                   </svg>
-                  <small id="homeCpuSub">Waiting for device</small>
                 </div>
                 <div class="metric" data-metric="temp">
-                  <span class="metric-top"><svg class="i"><use href="#i-thermometer"/></svg>Temp</span>
+                  <span class="metric-top"><svg class="i"><use href="#i-thermometer"/></svg>Temperature</span>
                   <b id="homeTempValue">—</b>
+                  <small id="homeTempSub">Waiting for device</small>
                   <svg class="spark is-empty" id="homeTempSpark" viewBox="0 0 64 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                     <path class="spark-area" id="homeTempSparkArea" d=""></path>
                     <path class="spark-line" id="homeTempSparkLine" d=""></path>
                   </svg>
-                  <small id="homeTempSub">Waiting for device</small>
                 </div>
                 <div class="metric" data-metric="ram">
-                  <span class="metric-top"><svg class="i"><use href="#i-layers"/></svg>RAM</span>
+                  <span class="metric-top"><svg class="i"><use href="#i-memory"/></svg>Memory</span>
                   <b id="homeRamValue">—</b>
+                  <small id="homeRamSub">Waiting for device</small>
                   <svg class="spark is-empty" id="homeRamSpark" viewBox="0 0 64 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                     <path class="spark-area" id="homeRamSparkArea" d=""></path>
                     <path class="spark-line" id="homeRamSparkLine" d=""></path>
                   </svg>
-                  <small id="homeRamSub">Waiting for device</small>
                 </div>
-                <div class="telemetry-foot">
-                  <span class="telemetry-battery" id="homeBattery" data-state="unknown">
-                    <svg class="i" aria-hidden="true"><use href="#i-battery"/></svg>
-                    <span class="battery-label">Battery</span>
-                    <span class="battery-meter" aria-hidden="true"><span id="homeBatteryFill"></span></span>
-                    <b id="homeBatteryValue">—</b>
-                  </span>
-                  <span class="telemetry-samples" id="homeTelemetrySamples"></span>
+                <div class="metric" data-metric="battery" id="homeBattery" data-state="unknown">
+                  <span class="metric-top"><svg class="i"><use href="#i-battery"/></svg>Battery</span>
+                  <b id="homeBatteryValue">—</b>
+                  <small id="homeBatterySub">Charge level</small>
+                  <span class="charge-meter" aria-hidden="true"><span id="homeBatteryFill"></span></span>
                 </div>
               </div>
+              </section>
 
               <button class="game-space-card" id="gameSpaceShortcut" data-action="enter-game-space" aria-label="Open Game Space" hidden>
                 <span class="gs-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
@@ -539,58 +555,67 @@
                 <svg class="chev"><use href="#i-chevron-right"/></svg>
               </button>
 
-              <div class="split-cards">
-                <button class="profile-card" id="homeProfileCard" data-action="profile-choose">
-                  <span class="profile-top">
-                    <span>
-                      <span class="card-kicker" id="homeProfileKicker">Current profile</span>
-                      <span class="profile-value" id="homeProfileValue">Balanced</span>
-                      <span class="profile-sub" id="homeProfileSub">Schedutil</span>
-                    </span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </span>
-                </button>
-                <button class="root-card" data-nav="advanced">
-                  <span class="profile-top">
-                    <span>
-                      <span class="card-kicker">Root access</span>
-                      <span class="root-value" id="homeRootManager">Checking root</span>
-                      <span class="profile-sub" id="homeRootSub">Android —</span>
-                    </span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </span>
-                </button>
-              </div>
-
-              <section class="card device-card">
-                <div class="device-head">
-                  <div>
-                    <p class="card-title" id="homeDeviceName">Detecting device</p>
+              <div class="overview-columns">
+                <section aria-labelledby="quickTitle" data-ai-id="quick-controls">
+                  <div class="panel-head">
+                    <h2 id="quickTitle">Quick controls</h2>
+                    <button class="panel-link" data-tab="tweaks">All tweaks<svg class="i"><use href="#i-chevron-right"/></svg></button>
                   </div>
-                  <span class="chip chip-dim" id="homeServiceChip"><span class="dot"></span> Checking root</span>
-                </div>
-                <div class="device-grid">
-                  <div class="device-cell"><span>SoC</span><b id="homeSocValue">—</b><small id="homeSocSub">Detecting</small></div>
-                  <div class="device-cell"><span>Display</span><b id="homeDisplayValue">—</b><small id="homeDisplaySub">Detecting</small></div>
-                  <div class="device-cell"><span>Refresh rate</span><b id="homeRefreshValue">—</b><small id="homeRefreshSub">Detecting</small></div>
-                  <div class="device-cell"><span>Kernel</span><b id="homeKernelValue">—</b><small id="homeKernelSub">Detecting</small></div>
-                </div>
-              </section>
-
-              <button class="card learn-card" data-nav="about">
-                <span class="icon-tile accent"><svg class="i"><use href="#i-book"/></svg></span>
-                <span class="learn-copy">
-                  <strong>Learn more</strong>
-                  <span>Release notes, source code, licenses and support links — all in About.</span>
-                </span>
-                <svg class="chev"><use href="#i-chevron-right"/></svg>
-              </button>
+                  <div class="group quick-list">
+                    <button class="row" data-nav="governor">
+                      <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
+                      <span class="row-title">CPU governor</span><span class="quick-value" id="homeProfileSub">Schedutil</span>
+                      <svg class="chev"><use href="#i-chevron-right"/></svg>
+                    </button>
+                    <button class="row" data-choice="refresh">
+                      <span class="row-icon"><svg class="i"><use href="#i-frequency"/></svg></span>
+                      <span class="row-title">Refresh rate</span><span class="quick-value" id="homeRefreshValue">—</span>
+                      <svg class="chev"><use href="#i-chevron-right"/></svg>
+                    </button>
+                    <div class="row">
+                      <span class="row-icon"><svg class="i"><use href="#i-leaf"/></svg></span>
+                      <span class="row-title">Battery saver</span>
+                      <button class="switch" role="switch" data-toggle="batterySaver" aria-label="Battery saver" aria-checked="false">
+                        <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                      </button>
+                    </div>
+                    <button class="row" data-nav="bypass">
+                      <span class="row-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                      <span class="row-title">Bypass charging</span>
+                      <svg class="chev"><use href="#i-chevron-right"/></svg>
+                    </button>
+                  </div>
+                </section>
+                <section aria-labelledby="deviceTitle" data-ai-id="device-details">
+                  <div class="panel-head">
+                    <h2 id="deviceTitle">Device info</h2>
+                    <button class="panel-link" data-action="device-info">Details<svg class="i"><use href="#i-chevron-right"/></svg></button>
+                  </div>
+                  <div class="card specs">
+                    <div class="hardware-title">
+                      <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                      <div><h3 id="homeDeviceName">Detecting device</h3><span id="homeRootSub">Android —</span></div>
+                      <span class="chip" id="homeServiceChip">Checking root</span>
+                    </div>
+                    <dl>
+                      <div><dt>Processor</dt><dd id="homeSocValue">—</dd></div>
+                      <div><dt>Display</dt><dd id="homeDisplayValue">—</dd></div>
+                      <div><dt>Kernel</dt><dd id="homeKernelValue">—</dd></div>
+                    </dl>
+                    <button class="root-link" data-nav="advanced">Root access<span id="homeRootManager">Checking root</span><svg class="chev"><use href="#i-chevron-right"/></svg></button>
+                  </div>
+                </section>
+              </div>
+              <div class="more-links">
+                <button id="updateCard" data-action="update"><svg class="i"><use href="#i-github"/></svg>Check for updates</button>
+                <button class="learn-card" data-nav="about"><svg class="i"><use href="#i-info"/></svg>About Stellarium<span class="screen-reader">Release notes, source code, licenses and support links</span></button>
+              </div>
 
             </div>
           </section>
 
           <!-- ============================== APPS ============================== -->
-          <section class="screen" id="screen-apps" data-screen="apps" aria-label="Apps">
+          <section class="screen" id="screen-apps" data-screen="apps" aria-label="Apps" data-ai-id="apps">
             <div class="page-body">
               <header class="top-head">
                 <div class="head-row">
@@ -942,7 +967,7 @@
           </section>
 
           <!-- ============================== TWEAKS ============================== -->
-          <section class="screen" id="screen-tweaks" data-screen="tweaks" aria-label="Tweaks">
+          <section class="screen" id="screen-tweaks" data-screen="tweaks" aria-label="Tweaks" data-ai-id="tweaks">
             <div class="page-body">
               <header class="top-head">
                 <div class="head-row">
@@ -1233,7 +1258,7 @@
           </section>
 
           <!-- ============================== SETTINGS ============================== -->
-          <section class="screen" id="screen-more" data-screen="more" aria-label="Settings">
+          <section class="screen" id="screen-more" data-screen="more" aria-label="Settings" data-ai-id="settings">
             <div class="page-body">
               <header class="top-head">
                 <div class="head-row">
@@ -4127,7 +4152,7 @@
           </section>
 
           <!-- ============================== BOTTOM TABS ============================== -->
-          <nav class="tabbar" id="tabbar" aria-label="Primary navigation">
+          <nav class="tabbar" id="tabbar" aria-label="Primary navigation" data-ai-id="bottom-navigation">
             <button class="tab-item is-active" data-tab="home" aria-current="page">
               <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-home"/></svg></span><span class="tab-label">Home</span>
             </button>
@@ -4138,7 +4163,7 @@
               <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-sliders"/></svg></span><span class="tab-label">Tweaks</span>
             </button>
             <button class="tab-item" data-tab="more">
-              <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-more"/></svg></span><span class="tab-label">Settings</span>
+              <span class="tab-icon-wrap"><svg class="i tab-icon"><use href="#i-settings"/></svg></span><span class="tab-label">Settings</span>
             </button>
           </nav>
 
@@ -4494,8 +4519,13 @@
       </div><!-- /device-screen -->
     </div><!-- /device -->
   </div><!-- /device-space -->
-  <p class="stage-caption"><b>Stellarium</b> · prototype</p>
 </main>
+<noscript><style>.startup,.stage{display:none}</style>Enable JavaScript to open Stellarium.</noscript>
+<div class="startup" role="status">
+  <svg aria-hidden="true"><use href="#orbit"/></svg>
+  <span>Loading Stellarium…</span>
+  <a href="./" hidden>Try again</a>
+</div>
 
 </body>
 </html>

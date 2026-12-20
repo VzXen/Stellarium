@@ -1389,7 +1389,6 @@ impl App {
             ("#homeRamValue", "—"),
             ("#homeRamSub", "Waiting for host"),
             ("#homeRefreshValue", "—"),
-            ("#homeRefreshSub", "Waiting for host"),
         ] {
             dom::set_text(selector, value);
         }
@@ -1462,7 +1461,6 @@ impl App {
                 ("#homeRamValue", "—"),
                 ("#homeRamSub", "Root access required"),
                 ("#homeRefreshValue", "—"),
-                ("#homeRefreshSub", "—"),
             ] {
                 dom::set_text(selector, value);
             }
@@ -1489,6 +1487,14 @@ impl App {
             return;
         }
 
+        self.render_monitor(cached, &cached_age);
+        self.render_host_gate();
+    }
+
+    /// The web preview supplies its own history. No synthetic sample ever
+    /// goes through the host sync, cache, connection or capability checks.
+    pub(crate) fn render_monitor(&self, cached: bool, cached_age: &str) {
+        let host = &self.host;
         dom::set_text("#homeCpuValue", &format!("{}%", host.cpu.max(0)));
         dom::set_text(
             "#homeCpuSub",
@@ -1509,7 +1515,7 @@ impl App {
         dom::set_text(
             "#homeTempValue",
             &if host.temperature > 0.0 {
-                format!("{:.0}°", host.temperature)
+                format!("{:.0}°C", host.temperature)
             } else {
                 "—".into()
             },
@@ -1617,13 +1623,6 @@ impl App {
                 },
             );
         }
-        if host.battery >= 0 {
-            dom::set_style_sel(
-                ".status-battery span",
-                "width",
-                &format!("{}%", host.battery.clamp(0, 100)),
-            );
-        }
         if let Some(battery) = dom::by_id("homeBattery") {
             let state = if host.battery < 0 {
                 "unknown"
@@ -1650,11 +1649,12 @@ impl App {
             &format!("{}%", host.battery.clamp(0, 100)),
         );
         if host.refresh > 0 {
-            dom::set_text("#homeRefreshValue", &format!("{} Hz · active", host.refresh));
-            dom::set_text("#homeRefreshSub", "Current display mode");
+            dom::set_text("#homeRefreshValue", &format!("{} Hz", host.refresh));
         } else {
             dom::set_text("#homeRefreshValue", "—");
-            dom::set_text("#homeRefreshSub", "Refresh rate unavailable");
+        }
+        if !host.connected {
+            return;
         }
         if cached {
             dom::set_html(
@@ -1715,13 +1715,12 @@ impl App {
                 },
             );
         }
-        self.render_host_gate();
     }
 
     /// Device identity and version strings come from the shell, not from the
     /// demo markup. Without this the app keeps showing the values it shipped
     /// with, which makes a working install look stale.
-    fn render_host_identity(&self) {
+    pub(crate) fn render_host_identity(&self) {
         if self.host_pending() {
             dom::set_text("#homeRootManager", "Checking root");
             dom::set_text("#homeRootSub", "Waiting for host");
@@ -1736,7 +1735,6 @@ impl App {
                 host.soc_model.as_str()
             },
         );
-        dom::set_text("#homeSocSub", &format!("{} cores", host.cores));
         dom::set_text(
             "#homeDisplayValue",
             if host.display.is_empty() {
@@ -1746,27 +1744,11 @@ impl App {
             },
         );
         dom::set_text(
-            "#homeDisplaySub",
-            &if host.refresh > 0 {
-                format!("{} Hz", host.refresh)
-            } else {
-                "Refresh rate unavailable".to_string()
-            },
-        );
-        dom::set_text(
             "#homeKernelValue",
             if host.kernel.is_empty() {
                 "—"
             } else {
                 host.kernel.as_str()
-            },
-        );
-        dom::set_text(
-            "#homeKernelSub",
-            if host.root_manager.is_empty() {
-                "Root manager unknown"
-            } else {
-                host.root_manager.as_str()
             },
         );
         let manager = host.root_manager.trim();
@@ -2101,6 +2083,9 @@ impl App {
         self.render_tweaks();
         self.render_parity_summaries();
         self.render_game_space();
+        if crate::preview::active() {
+            self.next_preview_sample();
+        }
         self.sync_status_notification();
         applied
     }

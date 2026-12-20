@@ -87,11 +87,11 @@ pub fn palette(key: &str) -> Palette {
         "gold" => Palette::builtin("Gold", "#f4d68c", "#dfb95c", "#2e2409", "#8a6414", "#f4d68c"),
         _ => Palette::builtin(
             "Periwinkle",
-            "#bcc7ff",
-            "#8e9dff",
-            "#20264a",
-            "#4d5bc9",
-            "#bcc7ff",
+            "#b5a2ff",
+            "#957cf4",
+            "#211539",
+            "#6042ae",
+            "#b5a2ff",
         ),
     }
 }

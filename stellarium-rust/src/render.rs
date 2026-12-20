@@ -358,6 +358,10 @@ impl App {
         };
         dom::set_text("#homeProfileSub", &data::tweak_display("cpu", active_cpu).0);
         let auto_profile = self.auto_mode();
+        dom::set_text(
+            "#homeProfileCard span",
+            if auto_profile { "Auto mode" } else { "Change profile" },
+        );
         if let Some(card) = dom::by_id("homeProfileCard") {
             dom::toggle_class(&card, "is-auto", auto_profile);
             dom::set_attr_el(
@@ -1603,17 +1607,6 @@ impl App {
             .map(|el| el.text_content().unwrap_or_default())
             .unwrap_or_else(|| engine.to_string());
         self.toast(&format!("Color engine · {}", label.trim()), "palette");
-    }
-
-    pub fn update_update_card(&self) {
-        if let Some(card) = dom::by_id("updateCard") {
-            card.set_inner_html(
-                r##"<span class="icon-tile accent"><svg class="i"><use href="#i-github"></use></svg></span>
-      <span class="update-copy"><strong>Check for updates</strong><span>Builds from GitHub Actions</span></span>
-      <svg class="chev"><use href="#i-chevron-right"></use></svg>"##,
-            );
-            let _ = card.set_attribute("aria-label", "Check for updates on GitHub");
-        }
     }
 
     pub fn apply_heavy_preset(&mut self) {

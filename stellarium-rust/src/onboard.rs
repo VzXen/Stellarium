@@ -12,7 +12,7 @@ use crate::host;
 use crate::state::App;
 use crate::with_app_mut;
 
-const STORAGE_KEY: &str = "stellarium.onboarded";
+const STORAGE_KEY: &str = storage_key!("onboarded");
 const LAST_STEP: u8 = 3;
 
 pub fn app_mode() -> bool {

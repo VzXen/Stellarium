@@ -463,6 +463,16 @@ impl App {
                     ("battery", "Battery first", "Lower clocks · quieter games"),
                 ]),
             },
+            "profile" if crate::preview::active() => ChoiceSpec {
+                title: "Change profile".into(),
+                subtitle: "Try a performance profile in the web preview.".into(),
+                foot: "The preview uses simulated readings. Your device stays unchanged.".into(),
+                options: opts(&[
+                    ("performance", "Performance", "Prioritize frame rate and responsiveness"),
+                    ("balanced", "Balanced", "Balance performance and battery life"),
+                    ("battery", "Eco", "Limit power use for longer sessions"),
+                ]),
+            },
             "profile" => ChoiceSpec {
                 title: "Stellarium profile".into(),
                 subtitle: "The daemon applies the same three profiles as AZenith.".into(),
@@ -1576,7 +1586,12 @@ impl App {
             "refresh" => {
                 self.tweaks.refresh = value.into();
                 if let Ok(hz) = value.parse::<u32>() {
-                    host::set_refresh_rate(hz);
+                    if crate::preview::active() {
+                        self.host.refresh = hz;
+                        dom::set_text("#homeRefreshValue", &format!("{hz} Hz"));
+                    } else {
+                        host::set_refresh_rate(hz);
+                    }
                 }
                 self.render_tweaks();
             }

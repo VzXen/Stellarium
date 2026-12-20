@@ -546,10 +546,14 @@ impl App {
         let android = if host.android.is_empty() {
             "Android version unavailable".to_string()
         } else {
-            host.android.clone()
+            format!("Android {}", host.android)
         };
         let mut options = ModalOptions::new(&model);
-        options.body = "Read-only device details reported by the current kernel.".into();
+        options.body = if crate::preview::active() {
+            "Sample device for the web preview. Stellarium has no access to your hardware.".into()
+        } else {
+            "Read-only device details reported by the current kernel.".into()
+        };
         options.icon = "i-smartphone".into();
         options.tone = "neutral".into();
         options.confirm_label = "Copy report".into();
@@ -819,7 +823,7 @@ impl App {
         self.set_banner_guides(None, None);
         self.save_ui_text("corners", "rounded");
         self.save_ui_text("navStyle", "floating");
-        self.save_ui_text("tabLabels", "selected");
+        self.save_ui_text("tabLabels", "always");
         self.save_ui_num("navRadius", 20.0);
         self.save_ui_num("navSpacing", 100.0);
         self.save_ui_num("navSize", 100.0);

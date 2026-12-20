@@ -6,7 +6,7 @@ use crate::data;
 use crate::dom;
 use crate::state::{App, SearchEntry, SearchKind};
 
-const HISTORY_KEY: &str = "stellarium.searchHistory";
+const HISTORY_KEY: &str = storage_key!("searchHistory");
 const HISTORY_LIMIT: usize = 5;
 const HISTORY_QUERY_MAX: usize = 60;
 
