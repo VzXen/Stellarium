@@ -302,6 +302,7 @@ body::before, body::after, .device::before, .device::after { display: none; }
   }
   .sidebar .rail-item {
     display: flex;
+    text-decoration: none;
     align-items: center;
     text-align: left;
     gap: 14px;

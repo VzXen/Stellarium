@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10111a">
+  <title>Phone preview · Stellarium</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="../ui/css/foundation.css">
+  <link rel="stylesheet" href="frame.css">
+  <script defer src="frame.js"></script>
+</head>
+<body>
+  <header data-ai-id="phone-toolbar">
+    <h1><img src="../favicon.svg" alt="" width="36" height="36">Stellarium <span>Phone preview</span></h1>
+    <div class="tools" role="group" aria-label="Phone preview controls">
+      <label>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18.5h2"/></svg>
+        <select id="size" aria-label="Screen size in pixels">
+          <option value="360x800">360 × 800</option>
+          <option value="390x844" selected>390 × 844</option>
+          <option value="430x932">430 × 932</option>
+        </select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </label>
+      <button id="rotate" aria-label="Landscape orientation" aria-pressed="false" title="Rotate phone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="10" height="16" rx="2" transform="rotate(-42 12 12)"/><path d="M14 2a10 10 0 0 1 8 8m0-4v4h-4M10 22a10 10 0 0 1-8-8m0 4v-4h4"/></svg>
+      </button>
+      <button id="zoom" aria-label="Show at actual size" title="Show at actual size">100%</button>
+    </div>
+    <a href="../" aria-label="Return to full view" title="Return to full view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6M4 4v6m0-6 7 7m9-1V4h-6m6 16-7-7m7 1v6h-6M4 14v6h6"/></svg>
+      <span>Full view</span>
+    </a>
+  </header>
+  <main id="canvas" data-ai-id="phone-canvas">
+    <div id="slot">
+      <div id="handset" data-ai-id="phone-frame">
+        <div class="glass">
+          <div class="status" aria-hidden="true">
+            <time></time>
+            <span class="lens"></span>
+            <svg viewBox="0 0 58 16">
+              <path d="M2 13V11m4 2V8m4 5V5m4 8V2M20 5a10 10 0 0 1 14 0M23 8a6 6 0 0 1 8 0m-5 3q1-1 2 0"/>
+              <rect x="38" y="3" width="17" height="10" rx="2"/><path d="M57 7v2"/>
+              <rect x="40" y="5" width="10" height="6" rx="1" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <iframe title="Stellarium interactive phone preview" src="../" allow="fullscreen"></iframe>
+        </div>
+      </div>
+    </div>
+  </main>
+  <noscript>Enable JavaScript to use the phone preview.</noscript>
+</body>
+</html>

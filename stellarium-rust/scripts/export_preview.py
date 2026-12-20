@@ -62,7 +62,7 @@ def export_pages(build, site):
         raise ValueError("Remap user paths with --remap-path-prefix before packaging")
     assets = ["index.html", "favicon.svg", "ui/sky.webp", "ui/js/app.js",
               "ui/css/foundation.css", "ui/css/shared.css", "ui/css/dashboard.css",
-              "ui/css/workspace.css"]
+              "ui/css/workspace.css", "phone/index.html", "phone/frame.css", "phone/frame.js"]
     for pattern in ("stellarium-*.js", "stellarium-*.wasm", "styles-*.css",
                     "gamespace-*.css", "fonts/*.woff2"):
         required = list(build.glob(pattern))
@@ -88,6 +88,8 @@ def export_screens(site, design):
     # Preserve the complete application for each entry so search, settings
     # and back navigation still work. Share the binary and all other assets.
     source = (site / "index.html").read_text(encoding="utf-8")
+    # These entries already provide dedicated phone and desktop views.
+    source = re.sub(r'<a [^>]*href="phone/">.*?</a>', '', source)
     screens = re.findall(r'data-screen="([\w-]+)"', source)
     platforms = ["mobile", "desktop"]
     source = source.replace('href="favicon.svg"', 'href="../favicon.svg"')
@@ -114,7 +116,7 @@ def export_screens(site, design):
 <script defer src="../js/app.js"></script>""")
     source = re.sub(r"(['\"])\./(stellarium-[^'\"]+\.(js|wasm))", r"\1../js/\2", source)
     for path in site.rglob("*"):
-        if path.is_dir() or path.name in {"index.html", ".nojekyll"} or path.suffix == ".css":
+        if path.is_dir() or path.name in {"index.html", ".nojekyll"} or path.suffix == ".css" or path.parent == site / "phone":
             continue
         name = path.relative_to(site)
         if name.parts[0] == "ui":
