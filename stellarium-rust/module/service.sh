@@ -89,8 +89,19 @@ notify_watchdog() {
         --es notifytitle "$1" --es notifytext "$2" >/dev/null 2>&1 || true
 }
 
+ensure_companion() {
+    if /system/bin/toybox pidof sys.azenith-appmonitoring >/dev/null 2>&1 \
+        || pidof sys.azenith-appmonitoring >/dev/null 2>&1; then
+        return 0
+    fi
+    echo "$(date '+%Y-%m-%d %H:%M:%S') companion missing; starting appmonitoring" >> "$WATCHDOG_LOG"
+    "$BIN_MON"
+    sleep 1
+}
+
 start_daemon() {
     [ -f "$WATCHDOG_STOP" ] && return 1
+    ensure_companion
     attempts=$(cat "$ATTEMPTS_FILE" 2>/dev/null)
     case "$attempts" in
         ''|*[!0-9]*) attempts=0 ;;

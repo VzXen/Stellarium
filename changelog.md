@@ -67,6 +67,7 @@
 - Telegram build captions for both topics now always read the root changelog.md (the Stellarium App workflow was diffing its own stellarium-rust/changelog.md and repeating the same six old bullets), so each post's top Changelog shows the new bullet from that commit
 - Stellarium App module zips now carry freshly built arm64-v8a AZenith daemons (archdaemon, thermalcore, binprofiles and sysdaemon are compiled in the Stellarium App workflow) and the updated watchdog service.sh with restart and rollback notifications, so the Stellarium App download includes the safety commands and never ships stale prebuilt binaries again
 - Stellarium Doctor now compares the module and app on their semantic version, so the pinned `5.7.1 (2847-...)` module.prop matches the `5.7.1` app instead of warning about a false mismatch
+- The module watchdog now also supervises the app monitoring companion: if it exits after an ActivityManager restart it is launched again before the daemon restarts, so the daemon no longer loops with "java companion absent" after a framework restart
 
 ## Stellarium 5.7.0
 ### • Changelog
