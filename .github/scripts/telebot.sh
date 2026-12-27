@@ -1,8 +1,6 @@
 #!/bin/env bash
 
 # Send the build document to Telegram with the newest changelog entry.
-# When a push does not add a changelog.md bullet, the caption falls back to the
-# commit subjects from that push so the top Changelog section changes per build.
 # CHAT_ID selects the channel; TOPIC_ID (optional) selects a forum topic in it.
 set -uo pipefail
 
@@ -49,7 +47,6 @@ print(data.get("after") or (data.get("head_commit") or {}).get("id") or "")
 fi
 
 new_changelog=""
-commit_log=""
 if [ -f "$changelog_file" ] && [ -n "$repo_root" ]; then
 	changelog_rel="$(git -C "$workspace" rev-parse --show-prefix 2>/dev/null || true)changelog.md"
 	diff_after="${event_after:-$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)}"
@@ -68,9 +65,6 @@ if [ -f "$changelog_file" ] && [ -n "$repo_root" ]; then
 		new_changelog=$(git -C "$repo_root" diff --unified=0 --no-color "$diff_before" "$diff_after" -- "$changelog_rel" 2>/dev/null \
 			| tr -d '\r' \
 			| awk '/^\+\+\+ / { next } /^\+/ { line = substr($0, 2); if (line ~ /^[[:space:]]*[-*][[:space:]]+/) print line }')
-		commit_log=$(git -C "$repo_root" log --reverse --no-color --format='- %s' "$diff_before..$diff_after" 2>/dev/null \
-			| tr -d '\r' \
-			| head -n 12)
 	fi
 fi
 
@@ -82,10 +76,6 @@ if [ -f "$changelog_file" ]; then
 	' "$changelog_file" | tr -d '\r')
 	if [ -n "$new_changelog" ]; then
 		changelog="$new_changelog"
-	elif [ -n "$commit_log" ]; then
-		# No changelog.md bullet in this push: show the push commits so the
-		# top section keeps changing along with the commit message below.
-		changelog="$commit_log"
 	else
 		# New bullets are appended to the section, so the tail holds the newest.
 		changelog=$(printf '%s\n' "$section" \
