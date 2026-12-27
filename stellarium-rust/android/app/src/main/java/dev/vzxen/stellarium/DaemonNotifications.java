@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.PowerManager;
 
@@ -241,12 +242,23 @@ final class DaemonNotifications {
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setColor(0xFF6C8CFF);
+                .setColor(0xFF6C8CFF)
+                .addAction(profileAction(context, 1, "Performance"))
+                .addAction(profileAction(context, 2, "Balanced"))
+                .addAction(profileAction(context, 3, "Eco"));
         try {
             manager.notify(NOTIFICATION_ID, builder.build());
             lastTitle = title;
             lastText = detail;
         } catch (Exception ignored) {
         }
+    }
+
+    private static Notification.Action profileAction(
+            Context context, int profile, String label) {
+        return new Notification.Action.Builder(
+                Icon.createWithResource(context, R.drawable.ic_zenith_notification),
+                label,
+                AutomationActions.pendingProfile(context, profile)).build();
     }
 }

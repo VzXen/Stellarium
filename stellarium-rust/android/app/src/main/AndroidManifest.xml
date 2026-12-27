@@ -9,6 +9,13 @@
     <!-- Ongoing AZenith daemon/profile status card (Android 13+ runtime). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Normal permission requested by automation apps (Tasker, MacroDroid) to
+         send profile/recorder/status broadcasts to Stellarium. -->
+    <permission
+        android:name="dev.vzxen.stellarium.permission.AUTOMATION"
+        android:protectionLevel="normal" />
+    <uses-permission android:name="dev.vzxen.stellarium.permission.AUTOMATION" />
+
     <application
         android:name=".StellariumApp"
         android:allowBackup="true"
@@ -26,7 +33,23 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stellarium" android:host="profile" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stellarium" android:host="recorder" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
 
         <!-- The launcher entry is an alias so Settings can hide or restore the
              icon without disabling MainActivity. The KSU Action launches the
@@ -148,6 +171,32 @@
             <intent-filter>
                 <action android:name="android.os.action.POWER_SAVE_MODE_CHANGED" />
             </intent-filter>
+        </receiver>
+
+        <!-- Broadcast API for automation apps; guarded by the custom normal
+             permission above. Also receives pending intents from the app's
+             notification actions and widget. -->
+        <receiver
+            android:name=".AutomationReceiver"
+            android:exported="true"
+            android:permission="dev.vzxen.stellarium.permission.AUTOMATION">
+            <intent-filter>
+                <action android:name="dev.vzxen.stellarium.action.SET_PROFILE" />
+                <action android:name="dev.vzxen.stellarium.action.RECORDER" />
+                <action android:name="dev.vzxen.stellarium.action.QUERY_STATUS" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".ProfileWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/profile_widget_info" />
         </receiver>
     </application>
 </manifest>

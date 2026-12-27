@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -57,9 +58,35 @@ public class MainActivity extends Activity {
         try {
             startShell();
             requestNotificationPermission();
+            handleAutomationIntent(getIntent());
         } catch (Throwable error) {
             showFatal(error);
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleAutomationIntent(intent);
+    }
+
+    /** Applies stellarium:// deep links without blocking the WebView UI thread. */
+    private void handleAutomationIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return;
+        }
+        final Uri uri = intent.getData();
+        if (uri == null || !"stellarium".equalsIgnoreCase(uri.getScheme())) {
+            return;
+        }
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            String message = AutomationActions.handleUri(app, uri);
+            if (message != null && !message.isEmpty() && ProfileToasts.enabled(app)) {
+                ProfileToasts.showText(app, message);
+            }
+        }, "stellarium-deep-link").start();
     }
 
     @SuppressLint("SetJavaScriptEnabled")

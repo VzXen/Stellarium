@@ -8,4 +8,13 @@
 <string name="tile_game_space_name">Game Space</string>
 <string name="tile_boost_name">Boost now</string>
 <string name="tile_panic_name">Panic restore</string>
+    <string name="shortcut_performance">Performance</string>
+    <string name="shortcut_performance_long">Switch to Performance mode</string>
+    <string name="shortcut_balanced">Balanced</string>
+    <string name="shortcut_balanced_long">Switch to Balanced mode</string>
+    <string name="shortcut_eco">Eco</string>
+    <string name="shortcut_eco_long">Switch to Eco mode</string>
+    <string name="shortcut_record">Start recording</string>
+    <string name="shortcut_record_long">Start FPS recording</string>
+    <string name="widget_label">Stellarium controls</string>
 </resources>
