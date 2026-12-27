@@ -62,6 +62,7 @@
 - AZenith CI no longer uploads the signed manager APK as a public Actions artifact; the package job builds the APK in place and only the final zip delivered to Telegram carries it, while all older APK artifacts were removed
 - Telegram build delivery is now split by topic: Stellarium App builds post to the Stellarium App topic and AZenith builds to the Azenith Web topic, leaving General untouched
 - Telegram build captions always source the Changelog section from the real changelog.md entries for each action, never from the commit message block below
+- Telegram build captions now summarise the Changelog bullets as complete lines that fit the caption limit, instead of cutting the last bullet mid-sentence with an ellipsis
 
 ## Stellarium 5.7.0
 ### • Changelog

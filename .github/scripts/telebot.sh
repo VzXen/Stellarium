@@ -167,34 +167,14 @@ if [ "$changelog_budget" -lt 140 ]; then
 fi
 
 escaped_changelog=""
-if [ -n "$changelog" ] && [ "$changelog_budget" -gt 80 ]; then
-	while IFS= read -r line; do
-		escaped_line=$(printf '%s' "$line" | escape_html)
-		candidate="$escaped_changelog"
-		if [ -n "$candidate" ]; then
-			candidate+=$'\n'
-		fi
-		candidate+="$escaped_line"
-		if [ "${#candidate}" -gt "$changelog_budget" ]; then
-			# Fill the remaining budget with a partial line instead of
-			# dropping it whole. That keeps as much changelog visible as the
-			# 1024-character caption limit allows.
-			remaining=$(( changelog_budget - ${#escaped_changelog} ))
-			if [ "$remaining" -gt 60 ]; then
-				if [ -z "$escaped_changelog" ]; then
-					escaped_changelog="${escaped_line:0:$((remaining - 1))}…"
-				else
-					escaped_changelog+=$'\n'"${escaped_line:0:$((remaining - 2))}…"
-				fi
-			elif [ -z "$escaped_changelog" ]; then
-				escaped_changelog="${escaped_line:0:$((changelog_budget - 20))}…"
-			else
-				escaped_changelog+=$'\n… (truncated)'
-			fi
-			break
-		fi
-		escaped_changelog="$candidate"
-	done <<<"$changelog"
+if [ -n "$changelog" ] && [ "$changelog_budget" -gt 40 ]; then
+	script_dir=$(cd "$(dirname "$0")" && pwd)
+	summary_helper="$script_dir/telegram_changelog_summary.py"
+	if command -v python3 >/dev/null 2>&1 && [ -f "$summary_helper" ]; then
+		# Summarise the bullets on complete word boundaries so the caption
+		# never ends in a mid-sentence ellipsis. The helper escapes HTML.
+		escaped_changelog=$(printf '%s\n' "$changelog" | python3 "$summary_helper" "$changelog_budget" 2>/dev/null || true)
+	fi
 fi
 
 caption="$head"
