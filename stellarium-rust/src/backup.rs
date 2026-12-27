@@ -625,7 +625,7 @@ fn backup_filename(exported_at: &str) -> String {
     }
 }
 
-fn download_json(filename: &str, json: &str) -> bool {
+pub(crate) fn download_json(filename: &str, json: &str) -> bool {
     let Some(document) = web_sys::window().and_then(|window| window.document()) else {
         return false;
     };

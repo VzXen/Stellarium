@@ -22,6 +22,7 @@ mod modals;
 mod onboard;
 mod photo;
 mod prefs;
+mod presets;
 mod preview;
 mod render;
 mod safety;
@@ -94,6 +95,12 @@ pub fn start() -> Result<(), JsValue> {
 #[wasm_bindgen]
 pub fn back() -> bool {
     with_app_mut(|app| app.handle_back())
+}
+
+/// Android forwards stellarium://import deep links here for preview.
+#[wasm_bindgen(js_name = importPresetLink)]
+pub fn import_preset_link(payload: String) {
+    with_app_mut(|app| crate::presets::import_link(app, &payload));
 }
 
 /// Re-posts the status card after the notification permission result.
@@ -558,6 +565,7 @@ impl App {
                 "session" => self.close_session_summary(),
                 "log-sheet" => self.close_log_sheet(),
                 "safety-sheet" => self.close_safety_sheet(),
+                "preset-sheet" => self.close_preset_sheet(),
                 "timeline" => crate::benchmark::close_timeline(self),
                 _ => {}
             }
@@ -872,6 +880,34 @@ impl App {
             "autotune-plan" => crate::benchmark::autotune_build_plan(self),
             "autotune-run" => crate::benchmark::autotune_start_test(self),
             "autotune-apply" => crate::benchmark::autotune_apply(self),
+            "preset-open" => self.open_preset_sheet(),
+            "preset-preview-input" => {
+                let raw = dom::input_value("#presetImportInput");
+                crate::presets::preview_input(self, &raw);
+            }
+            "preset-apply" => crate::presets::apply_preview(self),
+            "preset-discard" => {
+                self.preset_preview = None;
+                self.preset_error.clear();
+                self.toast("Preset discard", "x");
+                self.render_preset_sheet();
+            }
+            "preset-export-app" => {
+                let pkg = dom::get_attr_el(&action_el, "data-pkg").unwrap_or_default();
+                crate::presets::export_app(self, &pkg);
+            }
+            "preset-export-rule" => {
+                let index = dom::get_attr_el(&action_el, "data-index")
+                    .and_then(|value| value.parse::<usize>().ok())
+                    .unwrap_or(usize::MAX);
+                crate::presets::export_rule(self, index);
+            }
+            "preset-export-theme" => {
+                let index = dom::get_attr_el(&action_el, "data-index")
+                    .and_then(|value| value.parse::<usize>().ok())
+                    .unwrap_or(usize::MAX);
+                crate::presets::export_theme(self, index);
+            }
             "automation-add" => {
                 let trigger = dom::get_attr_el(&action_el, "data-trigger").unwrap_or_default();
                 self.automation_begin(&trigger);

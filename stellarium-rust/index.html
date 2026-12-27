@@ -1553,6 +1553,14 @@
                     </span>
                     <span class="row-tail">Export</span>
                   </button>
+                  <button class="row" data-action="preset-open" data-hide-row="presetShare">
+                    <span class="row-icon"><svg class="i"><use href="#i-share"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Share preset</span>
+                      <span class="row-sub">Export or import one app override, automation rule or theme pack</span>
+                    </span>
+                    <span class="row-tail">Share</span>
+                  </button>
                   <button class="row" data-action="backup-import-json" data-hide-row="backupImportJson">
                     <span class="row-icon"><svg class="i"><use href="#i-upload"/></svg></span>
                     <span class="row-main">
@@ -4310,6 +4318,45 @@
             </div>
           </div>
 
+          <div class="overlay-layer" id="presetSheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="preset-sheet"></div>
+            <div class="sheet safety-sheet" id="presetSheet" role="dialog" aria-modal="true" aria-labelledby="presetSheetTitle">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow">Presets</p>
+                  <h2 class="sheet-title" id="presetSheetTitle">Share preset</h2>
+                  <p class="sheet-sub">Send one app override set, automation rule or theme pack as JSON and a stellarium://import link.</p>
+                </div>
+                <button class="icon-btn sm" data-close="preset-sheet" aria-label="Close preset sharing"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="safety-body">
+                <div class="safety-section">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Import preset</h3>
+                      <p>Paste a stellarium://import link or preset JSON. A preview is validated before anything is applied.</p>
+                    </div>
+                  </div>
+                  <textarea id="presetImportInput" class="safety-import-box" rows="4" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="stellarium://import?data=... or { &quot;schema&quot;: &quot;stellarium-preset&quot;, ... }"></textarea>
+                  <div class="safety-dry-actions">
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="preset-preview-input"><svg class="i"><use href="#i-eye"/></svg>Preview import</button>
+                  </div>
+                  <div id="presetStatus" hidden></div>
+                  <div id="presetPreview"></div>
+                </div>
+                <div class="safety-section">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Share a preset</h3>
+                      <p>Exports a JSON file and copies its stellarium://import link. No device IDs, logs or session data are included.</p>
+                    </div>
+                  </div>
+                  <div id="presetExports"></div>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="overlay-layer" id="safetySheetLayer" hidden aria-hidden="true">
             <div class="scrim" data-close="safety-sheet"></div>
             <div class="sheet safety-sheet" id="safetySheet" role="dialog" aria-modal="true" aria-labelledby="safetySheetTitle" aria-describedby="safetySheetStatus">

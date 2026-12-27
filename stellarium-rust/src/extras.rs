@@ -1738,7 +1738,7 @@ impl App {
 
     /// Persists rules to the localStorage mirror and the daemon automation
     /// file. The daemon write is skipped in the browser build.
-    fn persist_automation_rules(&mut self) -> bool {
+    pub(crate) fn persist_automation_rules(&mut self) -> bool {
         let local = host::mirror_automation_rules(&self.automation_rules);
         let remote = if host::present() {
             host::save_automation_rules_remote(&self.automation_rules)

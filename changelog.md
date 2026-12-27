@@ -1,5 +1,6 @@
 ## Stellarium 5.7.1
 ### • Changelog
+- Settings > Maintenance now has Share preset: export one app override set, automation rule or custom theme pack as JSON with a stellarium://import link, and import a pasted link or JSON behind a validated preview before applying it
 - Per-game thermal guard now has its own temperature and battery threshold in App settings, Game Session Summary and history record ping latency, and Session history adds an Auto-tune wizard that turns target FPS, temperature and battery into applicable settings
 - Stellarium now exposes an automation surface: stellarium://profile/<performance|balanced|eco> and stellarium://recorder/start|stop deep links, a permission-guarded broadcast API to set the profile, control the recorder and query status, long-press app shortcuts for the three profiles and recording, profile buttons on the ongoing notification, and a home screen widget with profile switcher, compact FPS/temperature/battery readout and a recorder toggle
 - About now shows a disabled "Check for updates" row labelled "Updater belum tersedia · build privat" as an in-app updater placeholder, mainfiles/module.prop no longer points root managers at the old AZenith update.json, and the root update.json example gains a sha256 field ready for CI

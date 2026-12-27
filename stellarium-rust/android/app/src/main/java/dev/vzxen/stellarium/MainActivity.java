@@ -28,6 +28,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,6 +52,9 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> fileChooserCallback;
+    private String pendingPresetImport;
+    private boolean pageReady;
+    private int presetDeliveryAttempts;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -80,6 +85,18 @@ public class MainActivity extends Activity {
         if (uri == null || !"stellarium".equalsIgnoreCase(uri.getScheme())) {
             return;
         }
+        if ("import".equalsIgnoreCase(uri.getHost())) {
+            String payload = uri.getQueryParameter("data");
+            if (payload == null || payload.trim().isEmpty()) {
+                payload = uri.getQueryParameter("payload");
+            }
+            if (payload != null && !payload.trim().isEmpty()) {
+                pendingPresetImport = payload;
+                presetDeliveryAttempts = 0;
+                flushPendingPresetImport();
+            }
+            return;
+        }
         final Context app = getApplicationContext();
         new Thread(() -> {
             String message = AutomationActions.handleUri(app, uri);
@@ -87,6 +104,32 @@ public class MainActivity extends Activity {
                 ProfileToasts.showText(app, message);
             }
         }, "stellarium-deep-link").start();
+    }
+
+    /** Hands a stellarium://import payload to the WASM preview once it is ready. */
+    private void flushPendingPresetImport() {
+        if (!pageReady || web == null || pendingPresetImport == null) {
+            return;
+        }
+        if (presetDeliveryAttempts++ > 25) {
+            pendingPresetImport = null;
+            return;
+        }
+        web.evaluateJavascript(
+                "!!(window.wasmBindings && window.wasmBindings.importPresetLink)",
+                value -> {
+                    if ("true".equals(value)) {
+                        String payload = pendingPresetImport;
+                        pendingPresetImport = null;
+                        if (payload != null && web != null) {
+                            web.evaluateJavascript(
+                                    "window.wasmBindings.importPresetLink("
+                                            + JSONObject.quote(payload) + ")", null);
+                        }
+                    } else if (pageReady && web != null && pendingPresetImport != null) {
+                        web.postDelayed(this::flushPendingPresetImport, 400);
+                    }
+                });
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -350,6 +393,13 @@ public class MainActivity extends Activity {
     }
 
     private final class AssetClient extends WebViewClient {
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            pageReady = true;
+            flushPendingPresetImport();
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();

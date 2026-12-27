@@ -1061,6 +1061,10 @@ pub struct App {
     pub autotune_target_bat: u32,
     pub autotune_pending: bool,
     pub autotune_plan: Option<Vec<crate::benchmark::AutotuneStep>>,
+    /// Shareable preset import preview and status messages.
+    pub preset_preview: Option<crate::presets::PresetFile>,
+    pub preset_error: String,
+    pub preset_note: String,
     /// User-saved theme packs (sanitized; built-ins are compiled in).
     pub theme_custom: Vec<crate::themes::ThemePack>,
     /// User-saved Preferences presets (combination of tweaks and sliders).
@@ -1211,6 +1215,9 @@ impl App {
             autotune_target_bat: 20,
             autotune_pending: false,
             autotune_plan: None,
+            preset_preview: None,
+            preset_error: String::new(),
+            preset_note: String::new(),
             theme_custom: Vec::new(),
             prefs_presets: Vec::new(),
             prefs_filter: "all".into(),
