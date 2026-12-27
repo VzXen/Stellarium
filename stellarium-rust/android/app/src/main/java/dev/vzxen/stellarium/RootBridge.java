@@ -1839,7 +1839,14 @@ public final class RootBridge {
         sb.append("\n[Safety status]\n");
         String safetyRaw = safetyState();
         JSONObject safetyJson = parseObject(safetyRaw);
-        String safetyText = safetyJson.length() > 0 ? safetyJson.toString(2) : safetyRaw;
+        String safetyText = safetyRaw;
+        if (safetyJson.length() > 0) {
+            try {
+                safetyText = safetyJson.toString(2);
+            } catch (Exception ignored) {
+                safetyText = safetyJson.toString();
+            }
+        }
         sb.append(redactSensitive(safetyText)).append('\n');
 
         sb.append("\n[Module]\n");
