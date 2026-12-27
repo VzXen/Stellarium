@@ -31,6 +31,8 @@ pub const APP_CONFIG_MIRROR_PATH: &str = "/data/data/zx.azenith/API/config.json"
 
 static TMP_SEQ: AtomicU32 = AtomicU32::new(0);
 
+pub mod safety;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AZenithConfig {
@@ -1208,20 +1210,230 @@ where
 {
     let _guard = FlockGuard::acquire(lock_path)?;
 
-    let mut cfg = try_load_from(config_path).unwrap_or_default();
+    // Keep a quarantined copy before an unreadable config is replaced.
+    if let Ok(raw) = fs::read_to_string(config_path) {
+        if serde_json::from_str::<AZenithConfig>(&raw).is_err() {
+            let backup = config_path.with_file_name(format!(
+                "config.corrupt-{}.json",
+                safety::epoch_secs()
+            ));
+            let _ = fs::write(&backup, raw);
+        }
+    }
+
+    let before = try_load_from(config_path).unwrap_or_default();
+    let mut cfg = before.clone();
     mutator(&mut cfg);
 
-    let mut json = serde_json::to_string_pretty(&cfg)
+    persist_config_in_dir(config_path, mirror_path, &cfg)?;
+    safety::audit_config_change(config_path, "app", &before, &cfg);
+
+    Ok(cfg)
+}
+
+fn persist_config_in_dir(
+    config_path: &Path,
+    mirror_path: Option<&Path>,
+    cfg: &AZenithConfig,
+) -> io::Result<()> {
+    let mut json = serde_json::to_string_pretty(cfg)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     json.push('\n');
-
     write_atomic_in_dir(config_path, json.as_bytes(), 0o644)?;
-
     if let Some(mirror) = mirror_path {
         mirror_to_app_api(mirror, json.as_bytes());
     }
+    Ok(())
+}
 
-    Ok(cfg)
+/// Undo the newest audit entry by restoring every changed key to its previous
+/// value. Returns the entry that was undone, or `None` when no audit exists.
+pub fn undo_last_config_change() -> Result<Option<safety::AuditEntry>, String> {
+    undo_last_at(
+        Path::new(CONFIG_PATH),
+        Path::new(CONFIG_LOCK_PATH),
+        Some(Path::new(APP_CONFIG_MIRROR_PATH)),
+    )
+}
+
+/// Testable variant of [`undo_last_config_change`].
+pub fn undo_last_at(
+    config_path: &Path,
+    lock_path: &Path,
+    mirror_path: Option<&Path>,
+) -> Result<Option<safety::AuditEntry>, String> {
+    let _guard = FlockGuard::acquire(lock_path).map_err(|e| e.to_string())?;
+    let mut entries = safety::load_audit_entries(config_path);
+    let Some(newest) = entries.last() else {
+        return Ok(None);
+    };
+    if newest.source == "restore_stock" {
+        return Err("Restore stock cannot be undone; change settings manually".into());
+    }
+    let Some(entry) = entries.pop() else {
+        return Ok(None);
+    };
+    let current = try_load_from(config_path).unwrap_or_default();
+    let mut value = serde_json::to_value(&current).map_err(|e| e.to_string())?;
+    let Some(obj) = value.as_object_mut() else {
+        return Err("config did not serialize as an object".into());
+    };
+    for change in &entry.changes {
+        obj.insert(change.key.clone(), change.before.clone());
+    }
+    let restored: AZenithConfig = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    persist_config_in_dir(config_path, mirror_path, &restored).map_err(|e| e.to_string())?;
+    safety::write_audit_entries(config_path, &entries).map_err(|e| e.to_string())?;
+    Ok(Some(entry))
+}
+
+/// If config.json exists but cannot be parsed, quarantine it and restore the
+/// last-known-good snapshot (or safe defaults when none exists yet).
+pub fn repair_corrupt_config() -> Result<Option<safety::RecoveryInfo>, String> {
+    repair_corrupt_at(
+        Path::new(CONFIG_PATH),
+        Path::new(CONFIG_LOCK_PATH),
+        Some(Path::new(APP_CONFIG_MIRROR_PATH)),
+    )
+}
+
+/// Testable variant of [`repair_corrupt_config`].
+pub fn repair_corrupt_at(
+    config_path: &Path,
+    lock_path: &Path,
+    mirror_path: Option<&Path>,
+) -> Result<Option<safety::RecoveryInfo>, String> {
+    let _guard = FlockGuard::acquire(lock_path).map_err(|e| e.to_string())?;
+    let raw = match fs::read_to_string(config_path) {
+        Ok(raw) => raw,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(err) => return Err(err.to_string()),
+    };
+    if serde_json::from_str::<AZenithConfig>(&raw).is_ok() {
+        return Ok(None);
+    }
+    let backup = config_path.with_file_name(format!(
+        "config.corrupt-{}.json",
+        safety::epoch_secs()
+    ));
+    let _ = fs::write(&backup, &raw);
+    let (cfg, source) = match safety::load_last_good(config_path) {
+        Some(cfg) => (cfg, "last_good"),
+        None => (safety::safe_defaults(), "defaults"),
+    };
+    persist_config_in_dir(config_path, mirror_path, &cfg).map_err(|e| e.to_string())?;
+    safety::clear_attempts(config_path);
+    let info = safety::RecoveryInfo {
+        at: safety::epoch_secs(),
+        reason: "corrupt_config".into(),
+        failed_starts: 0,
+        restored_from: source.into(),
+        backup: backup.to_string_lossy().into_owned(),
+    };
+    safety::write_recovery(config_path, &info).map_err(|e| e.to_string())?;
+    Ok(Some(info))
+}
+
+/// Roll back after repeated failed daemon starts: restore last-known-good (or
+/// safe defaults), reset the attempt counter and record why.
+pub fn rollback_failed_starts() -> Result<safety::RecoveryInfo, String> {
+    rollback_failed_starts_at(
+        Path::new(CONFIG_PATH),
+        Path::new(CONFIG_LOCK_PATH),
+        Some(Path::new(APP_CONFIG_MIRROR_PATH)),
+    )
+}
+
+/// Testable variant of [`rollback_failed_starts`].
+pub fn rollback_failed_starts_at(
+    config_path: &Path,
+    lock_path: &Path,
+    mirror_path: Option<&Path>,
+) -> Result<safety::RecoveryInfo, String> {
+    let _guard = FlockGuard::acquire(lock_path).map_err(|e| e.to_string())?;
+    let attempts = safety::read_attempts(config_path);
+    let backup = match fs::read(config_path) {
+        Ok(raw) => {
+            let path = config_path.with_file_name(format!(
+                "config.rollback-{}.json",
+                safety::epoch_secs()
+            ));
+            let _ = fs::write(&path, raw);
+            path.to_string_lossy().into_owned()
+        }
+        Err(_) => String::new(),
+    };
+    let (cfg, source) = match safety::load_last_good(config_path) {
+        Some(cfg) => (cfg, "last_good"),
+        None => (safety::safe_defaults(), "defaults"),
+    };
+    persist_config_in_dir(config_path, mirror_path, &cfg).map_err(|e| e.to_string())?;
+    safety::clear_attempts(config_path);
+    let info = safety::RecoveryInfo {
+        at: safety::epoch_secs(),
+        reason: "startup_failures".into(),
+        failed_starts: attempts,
+        restored_from: source.into(),
+        backup,
+    };
+    safety::write_recovery(config_path, &info).map_err(|e| e.to_string())?;
+    Ok(info)
+}
+
+/// Snapshot the current config as last-known-good and reset the startup
+/// attempt counter. Called periodically by the daemon once it is healthy.
+pub fn mark_healthy() -> bool {
+    mark_healthy_at(Path::new(CONFIG_PATH), Path::new(CONFIG_LOCK_PATH))
+}
+
+/// Testable variant of [`mark_healthy`].
+pub fn mark_healthy_at(config_path: &Path, lock_path: &Path) -> bool {
+    let Ok(_guard) = FlockGuard::acquire(lock_path) else {
+        return false;
+    };
+    let Ok(cfg) = try_load_from(config_path) else {
+        return false;
+    };
+    if safety::write_last_good(config_path, &cfg).is_err() {
+        return false;
+    }
+    safety::clear_attempts(config_path);
+    true
+}
+
+/// Panic / restore-stock config: every tweak off, charging controls released,
+/// and last-known-good replaced by the safe config so recovery cannot bring
+/// the old tweaks back.
+pub fn restore_stock_config() -> Result<(), String> {
+    restore_stock_config_at(
+        Path::new(CONFIG_PATH),
+        Path::new(CONFIG_LOCK_PATH),
+        Some(Path::new(APP_CONFIG_MIRROR_PATH)),
+    )
+}
+
+/// Testable variant of [`restore_stock_config`].
+pub fn restore_stock_config_at(
+    config_path: &Path,
+    lock_path: &Path,
+    mirror_path: Option<&Path>,
+) -> Result<(), String> {
+    let _guard = FlockGuard::acquire(lock_path).map_err(|e| e.to_string())?;
+    let before = try_load_from(config_path).unwrap_or_default();
+    let cfg = safety::safe_defaults();
+    persist_config_in_dir(config_path, mirror_path, &cfg).map_err(|e| e.to_string())?;
+    safety::audit_config_change(config_path, "restore_stock", &before, &cfg);
+    safety::write_last_good(config_path, &cfg).map_err(|e| e.to_string())?;
+    safety::clear_attempts(config_path);
+    let info = safety::RecoveryInfo {
+        at: safety::epoch_secs(),
+        reason: "restore_stock".into(),
+        failed_starts: 0,
+        restored_from: "safe_defaults".into(),
+        backup: String::new(),
+    };
+    let _ = safety::write_recovery(config_path, &info);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1646,5 +1858,157 @@ mod tests {
         assert_eq!(normalize_renderer("vulkan", false), "skiagl");
         assert_eq!(normalize_renderer("openglthreaded", true), "skiagl");
         assert_eq!(normalize_renderer("skiaglthreaded", true), "skiagl");
+    }
+
+    fn safety_test_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "azenith_cfg_safety_{}_{}",
+            std::process::id(),
+            tag
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn undo_restores_previous_values_and_pops_audit() {
+        let dir = safety_test_dir("undo");
+        let cfg_path = dir.join("config.json");
+        let lock_path = dir.join(".config.lock");
+        let mirror_path = dir.join("app").join("config.json");
+
+        update_at(&cfg_path, &lock_path, Some(&mirror_path), |c| {
+            c.auto_mode = false;
+            c.freq_offset = "80".into();
+        })
+        .unwrap();
+        update_at(&cfg_path, &lock_path, Some(&mirror_path), |c| {
+            c.auto_cutoff_threshold = 92;
+        })
+        .unwrap();
+        assert_eq!(safety::load_audit_entries(&cfg_path).len(), 2);
+
+        let undone = undo_last_at(&cfg_path, &lock_path, Some(&mirror_path))
+            .unwrap()
+            .unwrap();
+        assert_eq!(undone.changes.len(), 1);
+        assert_eq!(undone.changes[0].key, "auto_cutoff_threshold");
+        let restored = try_load_from(&cfg_path).unwrap();
+        assert_eq!(restored.auto_cutoff_threshold, 80);
+        assert!(!restored.auto_mode);
+        assert_eq!(restored.freq_offset, "80");
+        assert_eq!(try_load_from(&mirror_path).unwrap(), restored);
+        assert_eq!(safety::load_audit_entries(&cfg_path).len(), 1);
+
+        let undone = undo_last_at(&cfg_path, &lock_path, Some(&mirror_path))
+            .unwrap()
+            .unwrap();
+        assert_eq!(undone.changes.len(), 2);
+        let restored = try_load_from(&cfg_path).unwrap();
+        assert!(restored.auto_mode);
+        assert_eq!(restored.freq_offset, "Disabled");
+        assert!(undo_last_at(&cfg_path, &lock_path, Some(&mirror_path))
+            .unwrap()
+            .is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_config_is_quarantined_and_repaired_from_last_good() {
+        let dir = safety_test_dir("corrupt");
+        let cfg_path = dir.join("config.json");
+        let lock_path = dir.join(".config.lock");
+        let mirror_path = dir.join("app").join("config.json");
+
+        let mut good = AZenithConfig::default();
+        good.disable_tweak = false;
+        good.auto_cutoff_threshold = 70;
+        fs::write(&cfg_path, serde_json::to_string(&good).unwrap()).unwrap();
+        assert!(mark_healthy_at(&cfg_path, &lock_path));
+
+        fs::write(&cfg_path, "{ this is not json").unwrap();
+        let info = repair_corrupt_at(&cfg_path, &lock_path, Some(&mirror_path))
+            .unwrap()
+            .unwrap();
+        assert_eq!(info.reason, "corrupt_config");
+        assert_eq!(info.restored_from, "last_good");
+        assert!(!info.backup.is_empty());
+        assert!(std::path::Path::new(&info.backup).exists());
+        let repaired = try_load_from(&cfg_path).unwrap();
+        assert_eq!(repaired.auto_cutoff_threshold, 70);
+        assert_eq!(safety::load_recovery(&cfg_path).unwrap().reason, "corrupt_config");
+        // A valid config is left alone.
+        assert!(repair_corrupt_at(&cfg_path, &lock_path, None).unwrap().is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failed_starts_roll_back_to_last_good() {
+        let dir = safety_test_dir("rollback");
+        let cfg_path = dir.join("config.json");
+        let lock_path = dir.join(".config.lock");
+        let mirror_path = dir.join("app").join("config.json");
+
+        let mut good = AZenithConfig::default();
+        good.auto_mode = false;
+        good.auto_cutoff_threshold = 75;
+        fs::write(&cfg_path, serde_json::to_string(&good).unwrap()).unwrap();
+        assert!(mark_healthy_at(&cfg_path, &lock_path));
+
+        let mut bad = good.clone();
+        bad.auto_mode = true;
+        bad.auto_cutoff_threshold = 99;
+        fs::write(&cfg_path, serde_json::to_string(&bad).unwrap()).unwrap();
+        safety::write_attempts(&cfg_path, 3).unwrap();
+
+        let info = rollback_failed_starts_at(&cfg_path, &lock_path, Some(&mirror_path)).unwrap();
+        assert_eq!(info.reason, "startup_failures");
+        assert_eq!(info.failed_starts, 3);
+        assert_eq!(info.restored_from, "last_good");
+        let restored = try_load_from(&cfg_path).unwrap();
+        assert!(!restored.auto_mode);
+        assert_eq!(restored.auto_cutoff_threshold, 75);
+        assert_eq!(safety::read_attempts(&cfg_path), 0);
+        assert!(std::path::Path::new(&info.backup).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn restore_stock_disables_every_tweak() {
+        let dir = safety_test_dir("stock");
+        let cfg_path = dir.join("config.json");
+        let lock_path = dir.join(".config.lock");
+        let mirror_path = dir.join("app").join("config.json");
+
+        let mut cfg = AZenithConfig::default();
+        cfg.disable_tweak = false;
+        cfg.auto_mode = false;
+        cfg.bypass_chg = true;
+        cfg.auto_cutoff_charging = true;
+        cfg.freq_offset = "90".into();
+        save_to_test_path(&cfg_path, &cfg);
+        safety::write_attempts(&cfg_path, 2).unwrap();
+
+        restore_stock_config_at(&cfg_path, &lock_path, Some(&mirror_path)).unwrap();
+        let restored = try_load_from(&cfg_path).unwrap();
+        assert!(restored.disable_tweak);
+        assert!(restored.auto_mode);
+        assert!(!restored.bypass_chg);
+        assert!(!restored.auto_cutoff_charging);
+        assert_eq!(restored.freq_offset, "Disabled");
+        assert_eq!(safety::read_attempts(&cfg_path), 0);
+        let last_good = safety::load_last_good(&cfg_path).unwrap();
+        assert!(last_good.disable_tweak);
+        let audit = safety::load_audit_entries(&cfg_path);
+        assert_eq!(audit.last().unwrap().source, "restore_stock");
+        let err = undo_last_at(&cfg_path, &lock_path, Some(&mirror_path)).unwrap_err();
+        assert!(err.contains("cannot be undone"));
+        assert_eq!(safety::load_audit_entries(&cfg_path).len(), audit.len());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn save_to_test_path(path: &std::path::Path, cfg: &AZenithConfig) {
+        fs::write(path, serde_json::to_string_pretty(cfg).unwrap()).unwrap();
     }
 }

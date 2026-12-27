@@ -24,6 +24,7 @@ mod photo;
 mod prefs;
 mod preview;
 mod render;
+mod safety;
 mod search;
 mod session;
 mod state;
@@ -555,6 +556,7 @@ impl App {
                 "egg-sheet" => self.close_egg_sheet(),
                 "session" => self.close_session_summary(),
                 "log-sheet" => self.close_log_sheet(),
+                "safety-sheet" => self.close_safety_sheet(),
                 _ => {}
             }
             return;
@@ -789,6 +791,11 @@ impl App {
             "recent-log" => self.open_log_sheet(),
             "log-refresh" => self.refresh_log_tail(),
             "log-export" => self.export_log(),
+            "safety-sheet" => self.open_safety_sheet(),
+            "safety-refresh" => self.refresh_safety_state(),
+            "safety-doctor" => self.run_safety_doctor(),
+            "safety-undo" => self.undo_last_config(),
+            "safety-restore-stock" => self.confirm_restore_stock(),
             "logging-refresh" => self.refresh_logging_status(),
             "experimental" => self.go("experimental"),
             "extras" => self.go("extras"),
@@ -1138,6 +1145,7 @@ impl App {
         let egg_open = self.layer_open("eggSheetLayer");
         let session_open = self.layer_open("sessionLayer");
         let log_open = self.layer_open("logSheetLayer");
+        let safety_open = self.layer_open("safetySheetLayer");
 
         if (event.ctrl_key() || event.meta_key()) && key.eq_ignore_ascii_case("k")
             && !modal_open
@@ -1147,6 +1155,7 @@ impl App {
             && !egg_open
             && !session_open
             && !log_open
+            && !safety_open
         {
             event.prevent_default();
             if search_open {
@@ -1197,6 +1206,11 @@ impl App {
             if log_open {
                 event.prevent_default();
                 self.close_log_sheet();
+                return;
+            }
+            if safety_open {
+                event.prevent_default();
+                self.close_safety_sheet();
                 return;
             }
             if sheet_open {
@@ -1297,6 +1311,8 @@ impl App {
             "sessionLayer"
         } else if log_open {
             "logSheetLayer"
+        } else if safety_open {
+            "safetySheetLayer"
         } else if egg_open {
             "eggSheetLayer"
         } else if power_open {
@@ -1497,6 +1513,10 @@ impl App {
         }
         if self.layer_open("logSheetLayer") {
             self.close_log_sheet();
+            return true;
+        }
+        if self.layer_open("safetySheetLayer") {
+            self.close_safety_sheet();
             return true;
         }
         if self.layer_open("sheetLayer") {

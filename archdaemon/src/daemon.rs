@@ -104,6 +104,7 @@ pub fn main_daemon() -> c_int {
     let mut recorder = crate::recorder::Recorder::new();
     recorder.recover(&ctx);
     let mut summary = crate::session_summary::SessionSummary::new();
+    let mut last_health_mark = std::time::Instant::now();
     wait_for_java_companion(&mut ctx);
 
     // Java lock pipe
@@ -199,6 +200,15 @@ pub fn main_daemon() -> c_int {
 
     /* Main Daemon Loop */
     loop {
+        // Once the daemon has been stable for a minute, snapshot the config as
+        // last-known-good and clear the startup attempt counter so the next
+        // crash loop can roll back to this state instead of a broken config.
+        if last_health_mark.elapsed() >= Duration::from_secs(60) {
+            if archconfig::mark_healthy() {
+                log_debug!("safety", "last-known-good config snapshot updated");
+            }
+            last_health_mark = std::time::Instant::now();
+        }
         let mut poll_timeout = -1i32;
         if need_loop {
             poll_timeout = 0;

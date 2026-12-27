@@ -99,12 +99,12 @@ pub fn update_game_info(ctx: &DaemonContext) {
             let mut buf = [0u8; 16];
             let fmt = CString::new("%H:%M:%S").unwrap();
             libc::strftime(
-                buf.as_mut_ptr(),
+                buf.as_mut_ptr() as *mut libc::c_char,
                 buf.len(),
                 fmt.as_ptr(),
                 &mut tm as *mut libc::tm,
             );
-            std::ffi::CStr::from_ptr(buf.as_ptr())
+            std::ffi::CStr::from_ptr(buf.as_ptr() as *const libc::c_char)
                 .to_string_lossy()
                 .into_owned()
         }
@@ -284,7 +284,7 @@ pub fn restore_saved_renderer(ctx: &mut DaemonContext) {
     let mut current_now = [0u8; 92];
     let _ = get_into("debug.hwui.renderer", &mut current_now);
     let current_now = unsafe {
-        std::ffi::CStr::from_ptr(current_now.as_ptr()).to_string_lossy().into_owned()
+        std::ffi::CStr::from_ptr(current_now.as_ptr() as *const libc::c_char).to_string_lossy().into_owned()
     };
     let current_now = if current_now.is_empty() { "default".to_string() } else { current_now };
 

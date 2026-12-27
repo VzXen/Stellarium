@@ -60,5 +60,87 @@ STATE=$(getprop sys.azenith.state)
 # Exec Binder Companion Daemon
 "$BIN_MON"
 
-# Run AZenith service
-sleep 1 && exec "$BIN_SVC" --run
+# Daemon watchdog: supervises sys.azenith-service with bounded restart
+# backoff. After repeated failed starts, --rollback-recovery restores the
+# last-known-good config (or safe defaults) before the next launch.
+CONFIG_DIR="/data/adb/.config/AZenith"
+WATCHDOG_PID="$CONFIG_DIR/.watchdog.pid"
+WATCHDOG_STOP="$CONFIG_DIR/.watchdog_stop"
+ATTEMPTS_FILE="$CONFIG_DIR/.startup_attempts"
+WATCHDOG_LOG="$CONFIG_DIR/watchdog.log"
+WATCHDOG_MAX_ATTEMPTS=3
+
+mkdir -p "$CONFIG_DIR"
+rm -f "$WATCHDOG_STOP"
+
+# Only one supervisor may run for this module.
+if [ -f "$WATCHDOG_PID" ]; then
+    old_pid=$(cat "$WATCHDOG_PID" 2>/dev/null)
+    if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] && kill -0 "$old_pid" 2>/dev/null; then
+        exit 0
+    fi
+fi
+echo "$$" > "$WATCHDOG_PID"
+trap 'rm -f "$WATCHDOG_PID"' EXIT
+
+start_daemon() {
+    [ -f "$WATCHDOG_STOP" ] && return 1
+    attempts=$(cat "$ATTEMPTS_FILE" 2>/dev/null)
+    case "$attempts" in ''|*[!0-9]*) attempts=0 ;; esac
+    if [ "$attempts" -ge "$WATCHDOG_MAX_ATTEMPTS" ]; then
+        "$BIN_SVC" --rollback-recovery >> "$WATCHDOG_LOG" 2>&1
+        attempts=0
+    fi
+    attempts=$((attempts + 1))
+    echo "$attempts" > "$ATTEMPTS_FILE"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') starting daemon attempt=$attempts" >> "$WATCHDOG_LOG"
+    "$BIN_SVC" --run
+}
+
+: > "$WATCHDOG_LOG"
+echo "=== $(date '+%Y-%m-%d %H:%M:%S') watchdog boot ===" >> "$WATCHDOG_LOG"
+
+sleep 1
+if [ -f "$WATCHDOG_STOP" ]; then
+    rm -f "$WATCHDOG_PID"
+    exit 0
+fi
+start_daemon
+
+fail_count=0
+alive_ticks=0
+while true; do
+    sleep 10
+    if [ -f "$WATCHDOG_STOP" ]; then
+        echo "$(date '+%H:%M:%S') watchdog stopping" >> "$WATCHDOG_LOG"
+        break
+    fi
+    if /system/bin/toybox pidof sys.azenith-service >/dev/null 2>&1 \
+        || pidof sys.azenith-service >/dev/null 2>&1; then
+        alive_ticks=$((alive_ticks + 1))
+        if [ "$alive_ticks" -ge 2 ]; then
+            fail_count=0
+        fi
+        continue
+    fi
+    alive_ticks=0
+    fail_count=$((fail_count + 1))
+    if [ "$fail_count" -le 1 ]; then
+        delay=5
+    elif [ "$fail_count" -eq 2 ]; then
+        delay=10
+    elif [ "$fail_count" -eq 3 ]; then
+        delay=20
+    elif [ "$fail_count" -eq 4 ]; then
+        delay=40
+    else
+        delay=60
+    fi
+    echo "$(date '+%H:%M:%S') daemon missing restart=$fail_count backoff=${delay}s" >> "$WATCHDOG_LOG"
+    sleep "$delay"
+    if [ -f "$WATCHDOG_STOP" ]; then
+        break
+    fi
+    start_daemon
+done
+rm -f "$WATCHDOG_PID"

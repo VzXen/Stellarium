@@ -375,6 +375,16 @@ pub fn init_daemon_context(ctx: &mut DaemonContext) {
 // load_initial_config_files
 // ---------------------------------------------------------------------------
 pub fn load_initial_config_files(ctx: &mut DaemonContext) {
+    match archconfig::repair_corrupt_config() {
+        Ok(Some(info)) => log_warn!(
+            "config",
+            "corrupt config quarantined backup={} restored_from={}",
+            info.backup,
+            info.restored_from
+        ),
+        Ok(None) => {}
+        Err(err) => log_error!("config", "corrupt config repair failed err={}", err),
+    }
     ctx.config = archconfig::load();
     crate::log::set_cached_debug_mode(ctx.config.debug_mode);
 

@@ -244,6 +244,7 @@ impl App {
                     self.toast("Could not clear the app cache", "alert");
                 }
             }
+            Some(ModalAction::RestoreStock) => self.restore_stock_now(),
             Some(ModalAction::ClearLogs) => {
                 if host::clear_logs() {
                     self.log_tail_text.clear();

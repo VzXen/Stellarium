@@ -69,7 +69,7 @@ pub fn timern() -> String {
         let mut buf = [0u8; 32];
         let fmt = CString::new("%Y-%m-%d %H:%M:%S").unwrap();
         let written = libc::strftime(
-            buf.as_mut_ptr() ,
+            buf.as_mut_ptr() as *mut libc::c_char,
             buf.len(),
             fmt.as_ptr(),
             &mut tm as *mut libc::tm,
@@ -78,7 +78,7 @@ pub fn timern() -> String {
             return String::from("[TimeFormatError]");
         }
 
-        let base = std::ffi::CStr::from_ptr(buf.as_ptr() )
+        let base = std::ffi::CStr::from_ptr(buf.as_ptr() as *const libc::c_char)
             .to_string_lossy()
             .into_owned();
         let millis = duration.subsec_millis();

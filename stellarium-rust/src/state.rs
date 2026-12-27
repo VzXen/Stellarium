@@ -787,6 +787,62 @@ pub enum ModalAction {
     ClearLogs,
     DnsHostname,
     AutomationValue,
+    RestoreStock,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SafetyChange {
+    pub key: String,
+    pub before: String,
+    pub after: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SafetyAuditEntry {
+    pub ts: u64,
+    pub source: String,
+    pub changes: Vec<SafetyChange>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SafetyRecovery {
+    pub at: u64,
+    pub reason: String,
+    pub failed_starts: u32,
+    pub restored_from: String,
+    pub backup: String,
+}
+
+/// Config safety sheet state parsed from the Android bridge.
+#[derive(Clone, Debug, Default)]
+pub struct SafetyState {
+    pub available: bool,
+    pub loading: bool,
+    pub error: String,
+    pub now: u64,
+    pub config_exists: bool,
+    pub config_valid: bool,
+    pub last_good: bool,
+    pub last_good_ts: u64,
+    pub attempts: u32,
+    pub max_attempts: u32,
+    pub audit: Vec<SafetyAuditEntry>,
+    pub recovery: Option<SafetyRecovery>,
+    pub watchdog_pid: i32,
+    pub watchdog_alive: bool,
+    pub daemon_pid: String,
+    pub daemon_state: String,
+    pub daemon_service: String,
+    pub daemon_running: bool,
+    pub daemon_pid_matches: bool,
+    pub module_present: bool,
+    pub module_version: String,
+    pub service_bin: bool,
+    pub profile_bin: bool,
+    pub config_file: bool,
+    pub doctor_ran: bool,
+    pub undo_busy: bool,
+    pub restore_busy: bool,
 }
 
 pub struct EggPress {
@@ -970,6 +1026,8 @@ pub struct App {
     /// True while the Android bridge is restarting the AZenith service and
     /// waiting for the daemon to report a fresh PID.
     pub restart_pending: bool,
+    /// Config safety / audit / Doctor / restore-stock sheet state.
+    pub safety: SafetyState,
 }
 
 impl App {
@@ -1074,6 +1132,7 @@ impl App {
             pending_automation: None,
             automation_seq: 0,
             restart_pending: false,
+            safety: SafetyState::default(),
         }
     }
 

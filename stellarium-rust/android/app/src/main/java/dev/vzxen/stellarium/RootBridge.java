@@ -1566,6 +1566,140 @@ public final class RootBridge {
         return exec(SERVICE_BIN + " --clearlogs", 45).code == 0;
     }
 
+    /**
+     * Config safety snapshot for the Safety & recovery panel and Doctor.
+     * One root probe returns config validity, audit trail, startup attempts,
+     * daemon health and module binary presence so the WebView can render
+     * every check without extra shell round-trips.
+     */
+    @JavascriptInterface
+    public String safetyState() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("available", false);
+            if (!root()) {
+                out.put("error", "Root access is required to read config safety state");
+                return out.toString();
+            }
+            // Collect pid/state/module sections before invoking the CLI so the
+            // --safety-status process itself is never returned by pidof.
+            String script = "echo @@PID; (pidof sys.azenith-service || /system/bin/toybox pidof sys.azenith-service) 2>/dev/null; "
+                    + "echo @@STATE; getprop sys.azenith.state 2>/dev/null; "
+                    + "echo @@SVC; getprop sys.azenith.service 2>/dev/null; "
+                    + "echo @@MODULE; head -n 12 /data/adb/modules/AZenith/module.prop 2>/dev/null; "
+                    + "echo @@BINS; "
+                    + "[ -x " + q(SERVICE_BIN) + " ] && echo service=1 || echo service=0; "
+                    + "[ -x " + q(PROFILE_BIN) + " ] && echo profilesettings=1 || echo profilesettings=0; "
+                    + "[ -f " + q(CONFIG_PATH) + " ] && echo config=1 || echo config=0; "
+                    + "echo @@SAFETY; " + SERVICE_BIN + " --safety-status 2>&1; "
+                    + "echo @@DONE";
+            Result result = exec(script, 25);
+            if (result.code != 0) {
+                out.put("error", "Could not read config safety state");
+                return out.toString();
+            }
+            Map<String, String> sections = parseAtSections(result.out == null ? "" : result.out);
+            JSONObject state = parseObject(sections.getOrDefault("SAFETY", "").trim());
+            if (state.length() == 0) {
+                out.put("error", "Config safety status was unreadable");
+                return out.toString();
+            }
+            out.put("available", true);
+            out.put("state", state);
+
+            String pid = pidToken(sections.get("PID"));
+            String daemonState = firstToken(sections.get("STATE"));
+            String servicePid = pidToken(sections.get("SVC"));
+            JSONObject daemon = new JSONObject();
+            daemon.put("pid", pid);
+            daemon.put("state", daemonState);
+            daemon.put("service", servicePid);
+            daemon.put("pid_matches_service", !pid.isEmpty() && pid.equals(servicePid));
+            daemon.put("running",
+                    !pid.isEmpty() && "running".equalsIgnoreCase(daemonState)
+                            && pid.equals(servicePid));
+            out.put("daemon", daemon);
+
+            String prop = sections.getOrDefault("MODULE", "");
+            String version = "";
+            for (String line : prop.split("\n")) {
+                if (line.startsWith("version=")) {
+                    version = line.substring("version=".length()).trim();
+                    break;
+                }
+            }
+            String bins = sections.getOrDefault("BINS", "");
+            JSONObject module = new JSONObject();
+            module.put("prop_present", !prop.trim().isEmpty());
+            module.put("version", version);
+            module.put("service_bin", bins.contains("service=1"));
+            module.put("profile_bin", bins.contains("profilesettings=1"));
+            module.put("config_file", bins.contains("config=1"));
+            out.put("module", module);
+            return out.toString();
+        } catch (Exception ignored) {
+            return out.toString();
+        }
+    }
+
+    /** Undoes the newest config change through the daemon CLI audit trail. */
+    @JavascriptInterface
+    public String undoLastConfig() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ok", false);
+            if (!root()) {
+                out.put("error", "Root access is required");
+                return out.toString();
+            }
+            Result res = exec(SERVICE_BIN + " --undo-last", 20);
+            String raw = res.out == null ? "" : res.out.trim();
+            JSONObject parsed = parseObject(raw);
+            if (parsed.length() > 0) {
+                out = parsed;
+            }
+            out.put("ok", res.code == 0);
+            if (res.code != 0) {
+                out.put("error", raw.isEmpty() ? "Undo failed" : raw);
+            } else {
+                snapshotBuiltAt = 0;
+                requestSnapshot(true);
+            }
+            return out.toString();
+        } catch (Exception ignored) {
+            return out.toString();
+        }
+    }
+
+    /** Panic restore: releases charging nodes, stops daemons, disables every tweak. */
+    @JavascriptInterface
+    public String restoreStock() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ok", false);
+            if (!root()) {
+                out.put("error", "Root access is required");
+                return out.toString();
+            }
+            Result res = exec(SERVICE_BIN + " --restore-stock", 40);
+            String raw = res.out == null ? "" : res.out.trim();
+            JSONObject parsed = parseObject(raw);
+            if (parsed.length() > 0) {
+                out = parsed;
+            }
+            out.put("ok", res.code == 0);
+            if (res.code != 0) {
+                out.put("error", raw.isEmpty() ? "Restore stock failed" : raw);
+            } else {
+                snapshotBuiltAt = 0;
+                requestSnapshot(true);
+            }
+            return out.toString();
+        } catch (Exception ignored) {
+            return out.toString();
+        }
+    }
+
     @JavascriptInterface
     public boolean setAppConfig(String pkg, String key, String value) {
         if (!root() || !validPackage(pkg) || !validKey(key) || !validValue(value)) {
@@ -3373,6 +3507,32 @@ public final class RootBridge {
             }
         }
         return "";
+    }
+
+    /** Splits `@@MARKER` line-delimited output into trimmed section bodies. */
+    private static Map<String, String> parseAtSections(String raw) {
+        Map<String, String> sections = new LinkedHashMap<>();
+        String current = null;
+        StringBuilder body = new StringBuilder();
+        for (String line : raw.split("\n", -1)) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("@@") && trimmed.length() > 2 && !trimmed.contains(" ")) {
+                if (current != null) {
+                    sections.put(current, body.toString());
+                }
+                current = trimmed.substring(2);
+                body = new StringBuilder();
+            } else if (current != null) {
+                if (body.length() > 0) {
+                    body.append('\n');
+                }
+                body.append(line);
+            }
+        }
+        if (current != null) {
+            sections.put(current, body.toString());
+        }
+        return sections;
     }
 
     private static JSONObject parseObject(String raw) {

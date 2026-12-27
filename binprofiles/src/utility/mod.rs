@@ -261,6 +261,19 @@ pub fn restartservice() -> bool {
         log_error("daemon", &format!("service script missing path={script}"));
         return false;
     }
+    // Stop the service.sh watchdog first so it cannot respawn the daemon
+    // while the restart is in progress, and treat a manual restart as fresh.
+    let watchdog_pid_path = "/data/adb/.config/AZenith/.watchdog.pid";
+    if let Ok(raw) = std::fs::read_to_string(watchdog_pid_path) {
+        if let Ok(pid) = raw.trim().parse::<i32>() {
+            if pid > 1 && pid != std::process::id() as i32 {
+                let _ = systemv(&format!("kill -9 {pid} 2>/dev/null"));
+            }
+        }
+    }
+    let _ = std::fs::remove_file(watchdog_pid_path);
+    let _ = std::fs::remove_file("/data/adb/.config/AZenith/.startup_attempts");
+
     let old_pids = service_pids("sys.azenith-service");
 
     for target in [

@@ -393,6 +393,25 @@ pub fn clear_logs() -> bool {
     bool0("clearLogs")
 }
 
+/// Config safety snapshot from `--safety-status` plus daemon, watchdog and
+/// module health collected in the same root probe.
+pub fn safety_state() -> Option<Value> {
+    let raw = call0("safetyState")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Undoes the newest config change recorded in the audit trail.
+pub fn undo_last_config() -> Option<Value> {
+    let raw = call0("undoLastConfig")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Panic restore: releases charging nodes, stops daemons and disables tweaks.
+pub fn restore_stock() -> Option<Value> {
+    let raw = call0("restoreStock")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
 /// Live Android system-tweak readings (animation scale, Private DNS, charge
 /// limit node, TCP congestion, cpuidle governor, Wi-Fi power save / scan
 /// throttling). `None` when the bridge is missing or the read failed.

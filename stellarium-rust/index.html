@@ -1449,6 +1449,14 @@
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
+                <button class="row" data-action="safety-sheet">
+                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Safety &amp; recovery</span>
+                    <span class="row-sub">Config audit, last-known-good, Doctor check and panic restore-stock</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
                 <button class="row" data-action="extras" data-hide-row="extras">
                   <span class="row-icon"><svg class="i"><use href="#i-sliders"/></svg></span>
                   <span class="row-main">
@@ -4209,6 +4217,51 @@
                 <button class="btn btn-ghost" type="button" data-action="log-refresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
                 <button class="btn btn-primary" type="button" data-action="log-export"><svg class="i"><use href="#i-download"/></svg>Export logs</button>
               </div>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="safetySheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="safety-sheet"></div>
+            <div class="sheet safety-sheet" id="safetySheet" role="dialog" aria-modal="true" aria-labelledby="safetySheetTitle" aria-describedby="safetySheetStatus">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow">Config safety</p>
+                  <h2 class="sheet-title" id="safetySheetTitle">Safety &amp; recovery</h2>
+                  <p class="sheet-sub" id="safetySheetStatus">Checking config safety…</p>
+                </div>
+                <button class="icon-btn sm" data-close="safety-sheet" aria-label="Close safety and recovery"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="safety-body" id="safetyBody">
+                <div class="safety-stats" id="safetyStats" hidden></div>
+                <div class="safety-recovery" id="safetyRecovery" hidden></div>
+                <div class="safety-section">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Stellarium Doctor</h3>
+                      <p id="safetyDoctorHint">Run the check to validate root, the daemon, the watchdog, config files and module binaries on this device.</p>
+                    </div>
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="safety-doctor" id="safetyDoctorBtn"><svg class="i"><use href="#i-wrench"/></svg>Run check</button>
+                  </div>
+                  <div class="safety-doctor-list" id="safetyDoctorList" hidden></div>
+                  <p class="safety-doctor-empty" id="safetyDoctorEmpty">Tap Run check to inspect this device.</p>
+                </div>
+                <div class="safety-section">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Recent config changes</h3>
+                      <p>Every saved config edit is logged with its previous value. Undo restores the newest entry.</p>
+                    </div>
+                  </div>
+                  <div class="safety-audit" id="safetyAuditList"></div>
+                </div>
+              </div>
+              <div class="safety-actions">
+                <button class="btn btn-ghost" type="button" data-action="safety-refresh" id="safetyRefreshBtn"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+                <button class="btn btn-ghost" type="button" data-action="safety-undo" id="safetyUndoBtn"><svg class="i"><use href="#i-undo"/></svg>Undo last</button>
+                <button class="btn btn-danger safety-restore-btn" type="button" data-action="safety-restore-stock" id="safetyRestoreBtn"><svg class="i"><use href="#i-shield"/></svg>Restore stock</button>
+              </div>
+              <p class="safety-note">Restore stock disables every AZenith tweak, releases charging bypass nodes, and stops the daemon and watchdog. App profiles stay saved.</p>
             </div>
           </div>
 

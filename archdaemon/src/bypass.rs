@@ -190,13 +190,13 @@ fn chmod(path: &str, mode: u32) {
 // ---------------------------------------------------------------------------
 pub fn is_charging() -> i32 {
     let mut status = [0u8; 32];
-    let fd = unsafe { libc::open("/sys/class/power_supply/battery/status\0".as_ptr() , libc::O_RDONLY) };
+    let fd = unsafe { libc::open("/sys/class/power_supply/battery/status\0".as_ptr() as *const libc::c_char, libc::O_RDONLY) };
     if fd < 0 {
         return 0;
     }
     let _ = unsafe { libc::read(fd, status.as_mut_ptr() as *mut _, status.len() - 1) };
     unsafe { libc::close(fd) };
-    let s = unsafe { std::ffi::CStr::from_ptr(status.as_ptr() ) }.to_string_lossy();
+    let s = unsafe { std::ffi::CStr::from_ptr(status.as_ptr() as *const libc::c_char) }.to_string_lossy();
     if s.contains("Charging") || s.contains("Full") {
         1
     } else {
@@ -1698,6 +1698,19 @@ pub fn restore_auto_cutoff() {
     if fileops::exists(AUTO_CUTOFF_NODE) {
         let _ = echo_to_file(AUTO_CUTOFF_NODE, "1", 0);
     }
+}
+
+/// Panic helper: put every charging node present on this device back to its
+/// normal-charging value, regardless of which bypass path is configured.
+pub fn restore_all_charging_nodes() -> u32 {
+    let mut restored = 0u32;
+    for node in &BYPASS_LIST {
+        if fileops::exists(node.path) && echo_to_file(node.path, node.off_val, 0) == 0 {
+            restored += 1;
+        }
+    }
+    restore_auto_cutoff();
+    restored
 }
 
 #[cfg(test)]

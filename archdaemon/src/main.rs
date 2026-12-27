@@ -52,7 +52,8 @@ use crate::bypass::{
 use crate::cli::{
     clearlogs, expose_telemetry_access,
     grant_app_permissions, handle_config_get, handle_config_set, handle_log,
-    handle_prelaunch, handle_verboselog, handle_profile, hidenotifications, print_help,
+    handle_prelaunch, handle_restore_stock, handle_rollback_recovery, handle_safety_status,
+    handle_undo_last, handle_verboselog, handle_profile, hidenotifications, print_help,
     printversion, require_daemon_running, restart_service, shownotifications,
 };
 use crate::daemon::main_daemon;
@@ -160,6 +161,18 @@ fn real_main() -> c_int {
             args.len() as i32,
             args.iter().map(|s| s.as_str()).collect::<Vec<&str>>().as_slice(),
         );
+    }
+    if cmd == "--safety-status" {
+        return handle_safety_status();
+    }
+    if cmd == "--undo-last" {
+        return handle_undo_last();
+    }
+    if cmd == "--rollback-recovery" {
+        return handle_rollback_recovery();
+    }
+    if cmd == "--restore-stock" {
+        return handle_restore_stock();
     }
 
     // Commands below require the daemon to be running

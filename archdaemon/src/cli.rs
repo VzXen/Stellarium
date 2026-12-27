@@ -279,6 +279,10 @@ pub fn print_help() {
     println!("            --config-get <KEY> Read a configuration field from config.json");
     println!("            --config-set <KEY> <VAL>");
     println!("                               Update a configuration field in config.json");
+    println!("            --safety-status    Print config safety state as JSON");
+    println!("            --undo-last        Undo the newest config change");
+    println!("            --rollback-recovery Restore last-known-good config after failed starts");
+    println!("            --restore-stock    Stop tweaks and release charging nodes");
     println!("     -pl,   --prelaunch <PKG>  Apply per-app config before launching a game");
     println!();
     println!("     preload [OPTIONS] <PATHS> Run vmtouch-compatible page-cache preloader");
@@ -503,6 +507,132 @@ fn chmodg(pattern: &str, mode: u32) {
     for entry in glob(pattern).into_iter().flatten() {
         if let Ok(path) = entry {
             let _ = chmod(path.to_str().unwrap_or(""), mode);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Config safety (audit / undo / rollback / panic restore)
+// ---------------------------------------------------------------------------
+fn watchdog_pid_from_disk() -> i32 {
+    std::fs::read_to_string(format!("{}/.watchdog.pid", archconfig::CONFIG_DIR))
+        .ok()
+        .and_then(|s| s.trim().parse::<i32>().ok())
+        .unwrap_or(0)
+}
+
+fn pid_alive(pid: i32) -> bool {
+    pid > 1 && unsafe { libc::kill(pid, 0) } == 0
+}
+
+pub fn handle_safety_status() -> c_int {
+    use archconfig::safety;
+    let path = std::path::Path::new(archconfig::CONFIG_PATH);
+    let raw = std::fs::read_to_string(path).ok();
+    let config_exists = raw.is_some();
+    let config_valid = raw
+        .as_deref()
+        .map(|r| serde_json::from_str::<archconfig::AZenithConfig>(r).is_ok())
+        .unwrap_or(false);
+    let last_good = safety::load_last_good(path).is_some();
+    let last_good_ts = std::fs::metadata(safety::last_good_path(path))
+        .ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let watchdog_pid = watchdog_pid_from_disk();
+    let out = serde_json::json!({
+        "config_exists": config_exists,
+        "config_valid": config_valid,
+        "last_good": last_good,
+        "last_good_ts": last_good_ts,
+        "attempts": safety::read_attempts(path),
+        "max_attempts": safety::MAX_STARTUP_FAILURES,
+        "audit": safety::load_audit_entries(path),
+        "recovery": safety::load_recovery(path),
+        "watchdog": {"pid": watchdog_pid, "alive": pid_alive(watchdog_pid)},
+        "now": safety::epoch_secs(),
+    });
+    println!("{out}");
+    0
+}
+
+pub fn handle_undo_last() -> c_int {
+    match archconfig::undo_last_config_change() {
+        Ok(Some(entry)) => {
+            println!("{}", serde_json::json!({"undone": true, "entry": entry}));
+            0
+        }
+        Ok(None) => {
+            println!("{}", serde_json::json!({"undone": false}));
+            0
+        }
+        Err(err) => {
+            eprintln!("ERROR: {err}");
+            1
+        }
+    }
+}
+
+pub fn handle_rollback_recovery() -> c_int {
+    match archconfig::rollback_failed_starts() {
+        Ok(info) => {
+            println!("{}", serde_json::json!({"rolled_back": true, "recovery": info}));
+            0
+        }
+        Err(err) => {
+            eprintln!("ERROR: {err}");
+            1
+        }
+    }
+}
+
+/// Panic / restore-stock: stop the supervisor and daemons, put every charging
+/// node back to normal, then persist safe defaults with every tweak disabled.
+pub fn handle_restore_stock() -> c_int {
+    let config_dir = archconfig::CONFIG_DIR;
+    let _ = std::fs::create_dir_all(config_dir);
+    let _ = std::fs::write(format!("{config_dir}/.watchdog_stop"), "restore_stock\n");
+
+    let watchdog = watchdog_pid_from_disk();
+    if pid_alive(watchdog) {
+        unsafe {
+            libc::kill(watchdog, libc::SIGTERM);
+        }
+    }
+    let _ = std::fs::remove_file(format!("{config_dir}/.watchdog.pid"));
+
+    systemv("pkill -TERM -f '[s]ys.azenith-service --run' 2>/dev/null; \
+         pkill -TERM -f '[s]ys.azenith-rianixiathermalcore' 2>/dev/null; \
+         pkill -TERM -f '[s]ys.azenith-appmonitoring' 2>/dev/null; \
+         pkill -TERM -f '[s]ys.azenith-fpsclient' 2>/dev/null; \
+         i=0; while [ $i -lt 25 ]; do \
+             (pidof sys.azenith-service >/dev/null 2>&1 \
+              || pidof sys.azenith-rianixiathermalcore >/dev/null 2>&1 \
+              || pidof sys.azenith-appmonitoring >/dev/null 2>&1) || break; \
+             sleep 0.1; i=$((i+1)); \
+         done; \
+         pkill -KILL -f '[s]ys.azenith-service --run' 2>/dev/null; \
+         pkill -KILL -f '[s]ys.azenith-rianixiathermalcore' 2>/dev/null; \
+         pkill -KILL -f '[s]ys.azenith-appmonitoring' 2>/dev/null; \
+         pkill -KILL -f '[s]ys.azenith-fpsclient' 2>/dev/null");
+
+    let _ = crate::bypass::replay_pending_restore();
+    let restored_nodes = crate::bypass::restore_all_charging_nodes();
+    log_warn!("safety", "restore stock released charging nodes={restored_nodes}");
+
+    let result = archconfig::restore_stock_config();
+    set("sys.azenith.state", "stopped");
+    set("sys.azenith.service", "");
+    match result {
+        Ok(()) => {
+            println!("{}", serde_json::json!({"restored": true, "nodes": restored_nodes}));
+            0
+        }
+        Err(err) => {
+            eprintln!("ERROR: {err}");
+            1
         }
     }
 }
