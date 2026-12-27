@@ -1,6 +1,7 @@
 #!/bin/env bash
 
 # Send the build document to Telegram with the newest changelog entry.
+# CHAT_ID selects the channel; TOPIC_ID (optional) selects a forum topic in it.
 set -uo pipefail
 
 file="$1"
@@ -204,9 +205,14 @@ fi
 caption+="$commit_section"
 caption+="$links_section"
 
+thread_args=()
+if [ -n "${TOPIC_ID:-}" ]; then
+	thread_args=(-F "message_thread_id=$TOPIC_ID")
+fi
 response=$(curl -sS "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
 	-F document=@"$file" \
 	-F chat_id="$CHAT_ID" \
+	"${thread_args[@]}" \
 	-F "disable_web_page_preview=true" \
 	-F "parse_mode=HTML" \
 	-F thumb=@"$thumbnail" \

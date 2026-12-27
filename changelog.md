@@ -59,7 +59,7 @@
 - CI no longer uploads the signed Stellarium APK or flashable module zips as public Actions artifacts; the build outputs go only to the Telegram chat configured by the CHAT_ID secret, while GitHub Pages keeps the public web preview, and Telegram API responses are no longer echoed into public logs
 - Stellarium App builds sent to Telegram are 64-bit only: the flashable module zip now ships just the arm64-v8a daemons, and its name drops the `-arm64-v8a` suffix
 - AZenith CI no longer uploads the signed manager APK as a public Actions artifact; the package job builds the APK in place and only the final zip delivered to Telegram carries it, while all older APK artifacts were removed
-
+- Telegram build delivery is now split by topic: Stellarium App builds post to the Stellarium App topic and AZenith builds to the Azenith Web topic, leaving General untouched
 
 ## Stellarium 5.7.0
 ### • Changelog

@@ -365,17 +365,18 @@ jobs:
         if: needs.check-flag.outputs.compile_apk == 'true'
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          TOPIC_ID: ${{ secrets.AZENITH_WEB_TOPIC_ID }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: AZenith
         run: |
-          if [ -n "$CHAT_ID" ] && [ -n "$BOT_TOKEN" ]; then
+          if [ -n "$CHAT_ID" ] && [ -n "$TOPIC_ID" ] && [ -n "$BOT_TOKEN" ]; then
             export VERSION=$(git rev-list --count HEAD)
             bash .github/scripts/telebot.sh "$APK_PATH"
           else
-            echo "Telegram bot token or chatid is undefined!"
+            echo "Telegram bot token, chat id or Azenith Web topic id is undefined!"
             exit 1
           fi
 
@@ -500,16 +501,17 @@ jobs:
       - name: Upload To Telegram
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
+          TOPIC_ID: ${{ secrets.AZENITH_WEB_TOPIC_ID }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: AZenith
         run: |
-          if [ -n "$CHAT_ID" ] && [ -n "$BOT_TOKEN" ]; then
+          if [ -n "$CHAT_ID" ] && [ -n "$TOPIC_ID" ] && [ -n "$BOT_TOKEN" ]; then
             export VERSION=$(git rev-list --count HEAD)
             bash .github/scripts/telebot.sh "${{ steps.compileZip.outputs.zipName }}"
           else
-            echo "Telegram bot token or chatid is undefined!"
+            echo "Telegram bot token, chat id or Azenith Web topic id is undefined!"
             exit 1
           fi
