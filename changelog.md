@@ -65,6 +65,7 @@
 - Telegram build captions now summarise the Changelog bullets as complete lines that fit the caption limit, instead of cutting the last bullet mid-sentence with an ellipsis
 - Reliability & safety is now complete: the watchdog sends a notification when it restarts the daemon or rolls back to the last-known-good config, the audit log labels each change as Manual, Automation, Auto mode, Profile or Startup, Stellarium Doctor also checks module-vs-app versions, config directory and file permissions and out-of-range config values, and the redacted bug report is a .zip bundle that includes the last game session
 - Telegram build captions for both topics now always read the root changelog.md (the Stellarium App workflow was diffing its own stellarium-rust/changelog.md and repeating the same six old bullets), so each post's top Changelog shows the new bullet from that commit
+- Stellarium App module zips now carry freshly built arm64-v8a AZenith daemons (archdaemon, thermalcore, binprofiles and sysdaemon are compiled in the Stellarium App workflow) and the updated watchdog service.sh with restart and rollback notifications, so the Stellarium App download includes the safety commands and never ships stale prebuilt binaries again
 
 ## Stellarium 5.7.0
 ### • Changelog

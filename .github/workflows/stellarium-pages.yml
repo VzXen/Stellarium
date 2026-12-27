@@ -6,6 +6,11 @@ on:
       - main
     paths:
       - "stellarium-rust/**"
+      - "archconfig/**"
+      - "archdaemon/**"
+      - "binprofiles/**"
+      - "sysdaemon/**"
+      - "thermalcore/**"
       - ".github/scripts/**"
       - ".github/workflows/stellarium-pages.yml"
   workflow_dispatch:
@@ -20,8 +25,84 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build-daemons:
+    name: Build AZenith Daemons
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Daemon
+            dir: archdaemon
+            bin: azenith-service
+          - name: AZenith Thermalcore
+            dir: thermalcore
+            bin: rianixia-thermalcore
+          - name: AZenith Profilesettings
+            dir: binprofiles
+            bin: azenith-profilesettings
+          - name: AZenith Binder Monitor
+            dir: sysdaemon
+            bin: azenith-appmonitoring
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Verify Module
+        run: bash .github/scripts/verify.sh
+
+      - name: NDK Setup
+        uses: nttld/setup-ndk@v1.6.0
+        with:
+          ndk-version: r30
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo (${{ matrix.dir }})
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-ndk
+            ${{ matrix.dir }}/target
+          key: ${{ runner.os }}-cargo-stellarium-${{ matrix.dir }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.dir), format('{0}/Cargo.toml', matrix.dir)) }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-stellarium-${{ matrix.dir }}-
+            ${{ runner.os }}-cargo-${{ matrix.dir }}-
+
+      - name: Install cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk
+          fi
+
+      - name: Compile ${{ matrix.name }}
+        working-directory: ./${{ matrix.dir }}
+        run: |
+          RUSTFLAGS="-C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--as-needed" \
+            cargo ndk -t arm64-v8a build --release
+          LLVM_STRIP="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          "$LLVM_STRIP" --strip-all --remove-section=.comment \
+            "target/aarch64-linux-android/release/${{ matrix.bin }}"
+
+      - name: Upload ${{ matrix.name }} Artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: stellarium-daemon-${{ matrix.dir }}
+          path: ${{ matrix.dir }}/target/aarch64-linux-android/release/${{ matrix.bin }}
+          retention-days: 1
+          if-no-files-found: error
+
   build:
     name: Build WASM, APK and module
+    needs: build-daemons
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -113,6 +194,49 @@ jobs:
       - name: Cleanup temporary keystore
         if: always()
         run: rm -f android/app/stellarium.jks
+
+      - name: Download Daemon
+        uses: actions/download-artifact@v4
+        with:
+          name: stellarium-daemon-archdaemon
+          path: module-artifacts/archdaemon
+
+      - name: Download Thermalcore
+        uses: actions/download-artifact@v4
+        with:
+          name: stellarium-daemon-thermalcore
+          path: module-artifacts/thermalcore
+
+      - name: Download Profilesettings
+        uses: actions/download-artifact@v4
+        with:
+          name: stellarium-daemon-binprofiles
+          path: module-artifacts/binprofiles
+
+      - name: Download Binder Monitor
+        uses: actions/download-artifact@v4
+        with:
+          name: stellarium-daemon-sysdaemon
+          path: module-artifacts/sysdaemon
+
+      - name: Install fresh daemons into module
+        working-directory: .
+        run: |
+          set -euo pipefail
+          install_daemon() {
+            local dir="$1" bin="$2" dst="$3" src
+            src=$(find "module-artifacts/$dir" -type f -name "$bin" | head -n 1)
+            if [ -z "$src" ]; then
+              echo "error: built $bin not found in module-artifacts/$dir" >&2
+              exit 1
+            fi
+            install -m 0755 "$src" "stellarium-rust/module/libs/arm64-v8a/$dst"
+            echo "installed $dst from $src"
+          }
+          install_daemon archdaemon azenith-service sys.azenith-service
+          install_daemon thermalcore rianixia-thermalcore sys.azenith-rianixiathermalcore
+          install_daemon binprofiles azenith-profilesettings sys.azenith-profilesettings
+          install_daemon sysdaemon azenith-appmonitoring sys.azenith-appmonitoring
 
       - name: Package flashable modules
         run: |

@@ -83,12 +83,22 @@ fi
 echo "$$" > "$WATCHDOG_PID"
 trap 'rm -f "$WATCHDOG_PID"' EXIT
 
+notify_watchdog() {
+    am broadcast -a zx.azenith.ACTION_MANAGE \
+        -n dev.vzxen.stellarium/dev.vzxen.stellarium.DaemonStatusReceiver \
+        --es notifytitle "$1" --es notifytext "$2" >/dev/null 2>&1 || true
+}
+
 start_daemon() {
     [ -f "$WATCHDOG_STOP" ] && return 1
     attempts=$(cat "$ATTEMPTS_FILE" 2>/dev/null)
-    case "$attempts" in ''|*[!0-9]*) attempts=0 ;; esac
+    case "$attempts" in
+        ''|*[!0-9]*) attempts=0 ;;
+        *) ;;
+    esac
     if [ "$attempts" -ge "$WATCHDOG_MAX_ATTEMPTS" ]; then
         "$BIN_SVC" --rollback-recovery >> "$WATCHDOG_LOG" 2>&1
+        notify_watchdog "AZenith recovery" "Daemon failed $attempts starts; restored the last-known-good config."
         attempts=0
     fi
     attempts=$((attempts + 1))
@@ -137,6 +147,7 @@ while true; do
         delay=60
     fi
     echo "$(date '+%H:%M:%S') daemon missing restart=$fail_count backoff=${delay}s" >> "$WATCHDOG_LOG"
+    notify_watchdog "AZenith watchdog" "Daemon stopped; restarting in ${delay}s (attempt ${fail_count})."
     sleep "$delay"
     if [ -f "$WATCHDOG_STOP" ]; then
         break
