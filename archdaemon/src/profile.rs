@@ -640,6 +640,8 @@ pub fn load_game_config_for_pkg(pkg: &str, options: &mut GameConfig) -> bool {
     GameConfig::set_field(&mut options.ged_aniso, "default");
     GameConfig::set_field(&mut options.cpu_big_cap, "default");
     GameConfig::set_field(&mut options.cpu_little_cap, "default");
+    GameConfig::set_field(&mut options.thermal_guard_temp, "default");
+    GameConfig::set_field(&mut options.thermal_guard_battery, "default");
     false
 }
 

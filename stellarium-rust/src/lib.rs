@@ -862,6 +862,16 @@ impl App {
             }
             "soak-stop" => crate::benchmark::stop_soak(self),
             "soak-analyze" => crate::benchmark::analyze_latest_soak(self, true),
+            "autotune-set" => {
+                let field = dom::get_attr_el(&action_el, "data-field").unwrap_or_default();
+                let value = dom::get_attr_el(&action_el, "data-value")
+                    .and_then(|value| value.parse::<u32>().ok())
+                    .unwrap_or(0);
+                crate::benchmark::autotune_set(self, &field, value);
+            }
+            "autotune-plan" => crate::benchmark::autotune_build_plan(self),
+            "autotune-run" => crate::benchmark::autotune_start_test(self),
+            "autotune-apply" => crate::benchmark::autotune_apply(self),
             "automation-add" => {
                 let trigger = dom::get_attr_el(&action_el, "data-trigger").unwrap_or_default();
                 self.automation_begin(&trigger);

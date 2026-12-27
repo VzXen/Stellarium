@@ -4020,6 +4020,8 @@ public final class RootBridge {
             app.put("ged_aniso", "default");
             app.put("cpu_big_cap", "default");
             app.put("cpu_little_cap", "default");
+            app.put("thermal_guard_temp", "default");
+            app.put("thermal_guard_battery", "default");
         } catch (Exception ignored) {
         }
         return app;

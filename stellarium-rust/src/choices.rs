@@ -7,8 +7,8 @@ use crate::host;
 use crate::modals::ModalOptions;
 use crate::state::{App, GpuOppInfo, HostStatus, ModalAction, Parity, Tweaks};
 
-/// The seventeen per-app override keys shown in App settings.
-pub const OVERRIDE_KEYS: [&str; 17] = [
+/// The nineteen per-app override keys shown in App settings.
+pub const OVERRIDE_KEYS: [&str; 19] = [
     "performanceLite",
     "preload",
     "priority",
@@ -26,6 +26,8 @@ pub const OVERRIDE_KEYS: [&str; 17] = [
     "sustainedGaming",
     "dynamicGpuCap",
     "disableAniso",
+    "guardTemp",
+    "guardBat",
 ];
 
 #[derive(Clone, Debug)]
@@ -150,6 +152,8 @@ fn override_key(choice: &str) -> Option<&'static str> {
         "app_sustainedGaming" => Some("sustainedGaming"),
         "app_dynamicGpuCap" => Some("dynamicGpuCap"),
         "app_disableAniso" => Some("disableAniso"),
+        "app_guardTemp" => Some("guardTemp"),
+        "app_guardBat" => Some("guardBat"),
         _ => None,
     }
 }
@@ -242,6 +246,8 @@ pub fn override_hint_text(
         "sustainedGaming" => toggle("prefSustainedGaming", false).to_string(),
         "dynamicGpuCap" => toggle("prefDynamicGpuCap", true).to_string(),
         "disableAniso" => toggle("prefDisableAnisotropic", true).to_string(),
+        "guardTemp" => format!("Global: {:.0}°C", parity.guard_temp),
+        "guardBat" => format!("Global: {:.0}%", parity.guard_battery),
         _ => return String::new(),
     };
     format!("Global: {value}")
@@ -695,6 +701,16 @@ impl App {
                 "Disable Anisotropic Filtering",
                 "Raise GPU fill rate at the cost of texture sharpness for this app.",
                 &["Default", "On", "Off"],
+            ),
+            "app_guardTemp" => override_spec(
+                "Thermal Guard temperature",
+                "SoC temperature limit used for this game only while Thermal guard is on.",
+                &["Default", "40", "42", "45", "48", "50", "55"],
+            ),
+            "app_guardBat" => override_spec(
+                "Thermal Guard battery",
+                "Battery level limit used for this game only while discharging.",
+                &["Default", "10", "15", "20", "25", "30"],
             ),
             "app_fpsgo" => override_spec(
                 "Per-game FPSGO",
@@ -1814,7 +1830,7 @@ mod tests {
 
     #[test]
     fn override_keys_cover_every_choice_row_once() {
-        assert_eq!(OVERRIDE_KEYS.len(), 17);
+        assert_eq!(OVERRIDE_KEYS.len(), 19);
         let mut seen = std::collections::HashSet::new();
         for key in OVERRIDE_KEYS {
             assert!(seen.insert(key), "duplicate override key {key}");

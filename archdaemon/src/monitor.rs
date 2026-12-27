@@ -182,6 +182,8 @@ pub fn reload_gamelist_cache_at(ctx: &mut crate::core::DaemonContext, path: &str
         set!(ged_aniso, "ged_aniso");
         set!(cpu_big_cap, "cpu_big_cap");
         set!(cpu_little_cap, "cpu_little_cap");
+        set!(thermal_guard_temp, "thermal_guard_temp");
+        set!(thermal_guard_battery, "thermal_guard_battery");
         new_cache.push(entry);
     }
 

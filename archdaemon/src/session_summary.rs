@@ -37,6 +37,7 @@ const HISTORY_LIMIT: usize = 50;
 const HISTORY_PATH: &str = "/data/adb/.config/AZenith/API/session_history.json";
 const HISTORY_APP_PATH: &str = "/data/data/zx.azenith/API/session_history.json";
 const BATTERY_CAPACITY: &str = "/sys/class/power_supply/battery/capacity";
+const PING_INTERVAL: Duration = Duration::from_secs(15);
 
 pub struct SessionSummary {
     session: Option<Session>,
@@ -51,6 +52,11 @@ pub struct SessionSummary {
     /// A manual recorder ran during this session; its own "Record saved"
     /// notification already covers the result, so stay quiet.
     recorder_seen: bool,
+    ping_sum_ms: u64,
+    ping_min_ms: i64,
+    ping_max_ms: i64,
+    ping_samples: u32,
+    next_ping: Instant,
 }
 
 impl SessionSummary {
@@ -65,6 +71,11 @@ impl SessionSummary {
             last_tick: now,
             next_sample: now,
             recorder_seen: false,
+            ping_sum_ms: 0,
+            ping_min_ms: -1,
+            ping_max_ms: -1,
+            ping_samples: 0,
+            next_ping: now + Duration::from_secs(5),
         }
     }
 
@@ -142,6 +153,20 @@ impl SessionSummary {
             sampler::sample_once(sess, t);
             sess.last_written_t = t;
         }
+        if now >= self.next_ping {
+            self.next_ping = now + PING_INTERVAL;
+            if let Some(ms) = probe_ping_ms() {
+                self.ping_sum_ms = self.ping_sum_ms.saturating_add(ms);
+                self.ping_samples = self.ping_samples.saturating_add(1);
+                let ms_i = ms as i64;
+                if self.ping_min_ms < 0 || ms_i < self.ping_min_ms {
+                    self.ping_min_ms = ms_i;
+                }
+                if ms_i > self.ping_max_ms {
+                    self.ping_max_ms = ms_i;
+                }
+            }
+        }
     }
 
     fn start(&mut self, ctx: &DaemonContext, pkg: &str) {
@@ -159,7 +184,12 @@ impl SessionSummary {
                 self.pkg = pkg.to_string();
                 self.boost_ms = 0;
                 self.recorder_seen = false;
+                self.ping_sum_ms = 0;
+                self.ping_min_ms = -1;
+                self.ping_max_ms = -1;
+                self.ping_samples = 0;
                 let now = Instant::now();
+                self.next_ping = now + Duration::from_secs(5);
                 self.last_tick = now;
                 self.next_sample = now + Duration::from_secs(1);
                 self.session = Some(sess);
@@ -205,6 +235,13 @@ impl SessionSummary {
             None
         };
         let boost_secs = self.boost_ms / 1000;
+        let ping_avg = if self.ping_samples > 0 {
+            Some(((self.ping_sum_ms as f64) / (self.ping_samples as f64)).round() as i64)
+        } else {
+            None
+        };
+        let ping_min = if self.ping_samples > 0 { Some(self.ping_min_ms) } else { None };
+        let ping_max = if self.ping_samples > 0 { Some(self.ping_max_ms) } else { None };
 
         log_info!(
             "session",
@@ -238,6 +275,9 @@ impl SessionSummary {
                 "bat_end": if battery_end >= 0 { Some(battery_end) } else { None },
                 "bat_delta": battery_delta,
                 "boost_secs": boost_secs,
+                "ping_avg": ping_avg,
+                "ping_min": ping_min,
+                "ping_max": ping_max,
             }));
         }
 
@@ -254,6 +294,7 @@ impl SessionSummary {
                 st.cpu_max,
                 battery_delta,
                 boost_secs,
+                ping_avg,
             );
             crate::util::notify("Game Session", &body, false, 0, None);
         }
@@ -263,6 +304,20 @@ impl SessionSummary {
         self.battery_start = -1;
         self.boost_ms = 0;
         self.recorder_seen = false;
+        self.ping_sum_ms = 0;
+        self.ping_min_ms = -1;
+        self.ping_max_ms = -1;
+        self.ping_samples = 0;
+    }
+}
+
+fn probe_ping_ms() -> Option<u64> {
+    use std::net::{SocketAddr, TcpStream};
+    let addr = SocketAddr::from(([1, 1, 1, 1], 443));
+    let started = Instant::now();
+    match TcpStream::connect_timeout(&addr, Duration::from_millis(250)) {
+        Ok(_) => Some(started.elapsed().as_millis().max(1) as u64),
+        Err(_) => None,
     }
 }
 
@@ -325,6 +380,7 @@ fn build_body(
     cpu_max_tenths: i64,
     battery_delta: Option<i64>,
     boost_secs: u64,
+    ping_avg_ms: Option<i64>,
 ) -> String {
     let mut parts = Vec::new();
     parts.push(label.to_string());
@@ -343,6 +399,9 @@ fn build_body(
     }
     if boost_secs > 0 {
         parts.push(format!("Boost {boost_secs}s"));
+    }
+    if let Some(avg) = ping_avg_ms {
+        parts.push(format!("Ping {avg} ms"));
     }
     parts.join(" • ")
 }

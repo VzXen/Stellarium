@@ -169,6 +169,8 @@ pub struct GameConfig {
     pub ged_aniso: [u8; 16],
     pub cpu_big_cap: [u8; 16],
     pub cpu_little_cap: [u8; 16],
+    pub thermal_guard_temp: [u8; 16],
+    pub thermal_guard_battery: [u8; 16],
 }
 
 impl Default for GameConfig {
@@ -194,6 +196,8 @@ impl Default for GameConfig {
             ged_aniso: [0; 16],
             cpu_big_cap: [0; 16],
             cpu_little_cap: [0; 16],
+            thermal_guard_temp: [0; 16],
+            thermal_guard_battery: [0; 16],
         }
     }
 }

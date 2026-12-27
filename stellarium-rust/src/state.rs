@@ -53,6 +53,10 @@ pub struct SessionRecord {
     pub bat_end: Option<i64>,
     pub bat_delta: Option<i64>,
     pub boost_secs: u64,
+    /// Average TCP probe latency in milliseconds during the session.
+    pub ping_avg: Option<u32>,
+    pub ping_min: Option<u32>,
+    pub ping_max: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1051,6 +1055,12 @@ pub struct App {
     pub bench_soak_saw_recording: bool,
     /// Latest soak stability analysis shown on the history screen.
     pub bench_soak_result: Option<crate::benchmark::SoakResult>,
+    /// Auto-tune wizard targets and plan.
+    pub autotune_target_fps: u32,
+    pub autotune_target_temp: u32,
+    pub autotune_target_bat: u32,
+    pub autotune_pending: bool,
+    pub autotune_plan: Option<Vec<crate::benchmark::AutotuneStep>>,
     /// User-saved theme packs (sanitized; built-ins are compiled in).
     pub theme_custom: Vec<crate::themes::ThemePack>,
     /// User-saved Preferences presets (combination of tweaks and sliders).
@@ -1196,6 +1206,11 @@ impl App {
             bench_soak_target_mins: 20,
             bench_soak_saw_recording: false,
             bench_soak_result: None,
+            autotune_target_fps: 120,
+            autotune_target_temp: 45,
+            autotune_target_bat: 20,
+            autotune_pending: false,
+            autotune_plan: None,
             theme_custom: Vec::new(),
             prefs_presets: Vec::new(),
             prefs_filter: "all".into(),

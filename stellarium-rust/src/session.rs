@@ -138,6 +138,9 @@ pub fn parse_sessions(value: &Value) -> Vec<SessionRecord> {
             bat_end: bat_ok(optional_int(obj, "bat_end")),
             bat_delta: optional_int(obj, "bat_delta").filter(|v| (-100..=100).contains(v)),
             boost_secs: uint_field(obj, "boost_secs"),
+            ping_avg: optional_uint(obj, "ping_avg").and_then(|v| u32::try_from(v).ok()).filter(|v| *v <= 5000),
+            ping_min: optional_uint(obj, "ping_min").and_then(|v| u32::try_from(v).ok()).filter(|v| *v <= 5000),
+            ping_max: optional_uint(obj, "ping_max").and_then(|v| u32::try_from(v).ok()).filter(|v| *v <= 5000),
         });
     }
     out
@@ -578,6 +581,9 @@ impl App {
             }
             if let Some(drop) = session_battery_drop(record) {
                 parts.push(format_battery_change(drop));
+            }
+            if let Some(ping) = record.ping_avg {
+                parts.push(format!("{ping} ms ping"));
             }
             let metrics = if parts.is_empty() {
                 "Telemetry not reported".to_string()

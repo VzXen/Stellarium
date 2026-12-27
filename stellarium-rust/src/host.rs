@@ -1070,6 +1070,8 @@ pub fn app_override_to_config(key: &str, value: &str) -> Option<(&'static str, S
         // global ceiling; "Default" is normalized to "default" below.
         "cpuBigCap" => ("cpu_big_cap", cpu_cap_from_config(value)),
         "cpuLittleCap" => ("cpu_little_cap", cpu_cap_from_config(value)),
+        "guardTemp" => ("thermal_guard_temp", value.trim().to_string()),
+        "guardBat" => ("thermal_guard_battery", value.trim().to_string()),
         _ => return None,
     };
     Some((
@@ -1104,6 +1106,8 @@ pub fn app_config_to_override(config_key: &str, value: &str) -> Option<(&'static
         "ged_aniso" => ("disableAniso", bool_label(value)),
         "cpu_big_cap" => ("cpuBigCap", cpu_cap_from_config(value)),
         "cpu_little_cap" => ("cpuLittleCap", cpu_cap_from_config(value)),
+        "thermal_guard_temp" => ("guardTemp", value.trim().to_string()),
+        "thermal_guard_battery" => ("guardBat", value.trim().to_string()),
         _ => return None,
     })
 }

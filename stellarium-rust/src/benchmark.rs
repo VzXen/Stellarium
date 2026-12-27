@@ -642,10 +642,11 @@ pub fn render_history_bench(state: &App) {
     };
     let records = &state.host.sessions;
     let html = format!(
-        "{}{}{}{}{}",
+        "{}{}{}{}{}{}",
         ab_card(state, records),
         weekly_card(records),
         recommendations_card(records),
+        autotune_card(state),
         soak_card(state),
         recordings_card(state),
     );
@@ -921,6 +922,74 @@ fn recommendations_card(records: &[SessionRecord]) -> String {
             "sparkles",
             "Tuning recommendations",
             "Suggestions for GPU cap, thermal guard and launch boost from recent history"
+        )
+    )
+}
+
+fn autotune_card(state: &App) -> String {
+    let chip = |field: &str, value: u32, current: u32, label: &str| -> String {
+        format!(
+            r##"<button class="bench-pick{}" type="button" data-action="autotune-set" data-field="{field}" data-value="{value}">{}</button>"##,
+            if current == value { " is-active" } else { "" },
+            esc(label),
+        )
+    };
+    let fps_chips = [60u32, 90, 120, 144]
+        .iter()
+        .map(|v| chip("fps", *v, state.autotune_target_fps, &format!("{v} FPS")))
+        .collect::<Vec<_>>()
+        .join("");
+    let temp_chips = [40u32, 43, 45, 48]
+        .iter()
+        .map(|v| chip("temp", *v, state.autotune_target_temp, &format!("{v} °C")))
+        .collect::<Vec<_>>()
+        .join("");
+    let bat_chips = [10u32, 15, 20, 30]
+        .iter()
+        .map(|v| chip("bat", *v, state.autotune_target_bat, &format!("{v}%")))
+        .collect::<Vec<_>>()
+        .join("");
+    let running = state.bench_soak_started > 0;
+    let run_disabled = if state.host.connected && state.recorder.available && !running { "" } else { " disabled" };
+    let plan_html = match &state.autotune_plan {
+        Some(steps) if !steps.is_empty() => {
+            let mut rows = String::new();
+            for step in steps {
+                rows.push_str(&format!(
+                    r##"<div class="bench-rec"><svg class="i"><use href="#i-sparkles"/></svg><span><strong>{}</strong><span>{}</span></span></div>"##,
+                    esc(&step.title),
+                    esc(&step.detail),
+                ));
+            }
+            format!(
+                r##"{rows}<button class="btn btn-primary safety-small-btn" type="button" data-action="autotune-apply"><svg class="i"><use href="#i-check"/></svg>Apply settings</button>"##
+            )
+        }
+        Some(_) => r##"<p class="bench-empty">No setting changes are needed for these targets.</p>"##.to_string(),
+        None => r##"<p class="bench-empty">Run a short test or build a plan from your session history.</p>"##.to_string(),
+    };
+    let pending = if state.autotune_pending {
+        r##"<p class="bench-note">Auto-tune test running. Keep the game open; the plan appears when it finishes.</p>"##
+    } else {
+        ""
+    };
+    format!(
+        r##"<section class="bench-card">
+  {}
+  <div class="bench-note">Target FPS</div><div class="bench-chip-row">{fps_chips}</div>
+  <div class="bench-note">Maximum temperature</div><div class="bench-chip-row">{temp_chips}</div>
+  <div class="bench-note">Minimum battery</div><div class="bench-chip-row">{bat_chips}</div>
+  <div class="bench-chip-row">
+    <button class="btn btn-ghost safety-small-btn" type="button" data-action="autotune-run"{run_disabled}><svg class="i"><use href="#i-play"/></svg>Run 3-min test</button>
+    <button class="btn btn-ghost safety-small-btn" type="button" data-action="autotune-plan"><svg class="i"><use href="#i-sparkles"/></svg>Build plan</button>
+  </div>
+  {pending}
+  <div class="bench-rec-list">{plan_html}</div>
+</section>"##,
+        card_head(
+            "sparkles",
+            "Auto-tune wizard",
+            "Pick a target, run a short session, then apply the suggested settings",
         )
     )
 }
@@ -1517,9 +1586,12 @@ pub fn share_timeline(state: &mut App) {
 /* ------------------------------------------------------------------ */
 
 pub fn start_soak(state: &mut App, minutes: u32) {
-    let minutes = minutes.clamp(10, 30);
+    start_timed_recording(state, minutes.clamp(10, 30), false);
+}
+
+fn start_timed_recording(state: &mut App, minutes: u32, autotune: bool) {
     if state.bench_soak_started > 0 {
-        state.toast("A soak test is already running", "timer");
+        state.toast("A timed recording is already running", "timer");
         return;
     }
     if !state.host.connected || !state.recorder.available {
@@ -1538,8 +1610,11 @@ pub fn start_soak(state: &mut App, minutes: u32) {
     state.bench_soak_target_mins = minutes;
     state.bench_soak_saw_recording = false;
     state.bench_soak_result = None;
+    state.autotune_pending = autotune;
+    state.autotune_plan = None;
+    let kind = if autotune { "Auto-tune test" } else { "Soak test" };
     state.toast(
-        &format!("Soak test started · {minutes} min. Keep the game open."),
+        &format!("{kind} started · {minutes} min. Keep the game open."),
         "timer",
     );
     state.render_session_history();
@@ -1549,6 +1624,7 @@ pub fn stop_soak(state: &mut App) {
     if state.bench_soak_started == 0 {
         return;
     }
+    state.autotune_pending = false;
     state.bench_soak_started = 0;
     let was_recording = state.bench_soak_saw_recording
         || state.recorder.state == "recording"
@@ -1595,6 +1671,12 @@ pub fn analyze_latest_soak(state: &mut App, announce: bool) {
                 );
             }
             state.bench_soak_result = Some(result);
+            if state.autotune_pending {
+                state.autotune_pending = false;
+                let plan = build_autotune_plan(state);
+                state.autotune_plan = Some(plan);
+                state.toast("Auto-tune plan is ready", "sparkles");
+            }
         }
         None => {
             if announce {
@@ -1643,6 +1725,122 @@ pub fn step_soak(state: &mut App) {
         );
     }
     state.render_session_history();
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AutotuneStep {
+    pub key: &'static str,
+    pub value: String,
+    pub kind: &'static str,
+    pub title: String,
+    pub detail: String,
+}
+
+pub fn autotune_set(state: &mut App, field: &str, value: u32) {
+    match field {
+        "fps" => state.autotune_target_fps = value.clamp(30, 240),
+        "temp" => state.autotune_target_temp = value.clamp(30, 90),
+        "bat" => state.autotune_target_bat = value.clamp(1, 60),
+        _ => return,
+    }
+    state.autotune_plan = None;
+    state.render_session_history();
+}
+
+pub fn autotune_build_plan(state: &mut App) {
+    let plan = build_autotune_plan(state);
+    state.autotune_plan = Some(plan);
+    state.toast("Auto-tune plan built from session history", "sparkles");
+    state.render_session_history();
+}
+
+pub fn autotune_start_test(state: &mut App) {
+    start_timed_recording(state, 3, true);
+}
+
+pub fn autotune_apply(state: &mut App) {
+    let Some(plan) = state.autotune_plan.clone() else {
+        state.toast("Build a plan first", "info");
+        return;
+    };
+    if plan.is_empty() {
+        state.toast("No changes to apply", "check");
+        return;
+    }
+    if !state.host.connected {
+        state.toast("Connect to the AZenith daemon first", "alert");
+        return;
+    }
+    let mut applied = 0usize;
+    for step in &plan {
+        let ok = match step.kind {
+            "bool" => host::set_config_bool(step.key, step.value == "true"),
+            "int" => match step.value.parse::<i64>() {
+                Ok(number) => host::set_config_int(step.key, number),
+                Err(_) => false,
+            },
+            _ => host::set_config(step.key, &step.value),
+        };
+        if ok {
+            applied += 1;
+        }
+    }
+    state.toast(
+        &format!("Applied {applied} of {} auto-tune setting(s)", plan.len()),
+        if applied > 0 { "check" } else { "alert" },
+    );
+    state.autotune_plan = None;
+    state.render_session_history();
+}
+
+pub fn build_autotune_plan(state: &App) -> Vec<AutotuneStep> {
+    let mut recent: Vec<&SessionRecord> = state.host.sessions.iter().collect();
+    recent.sort_by(|a, b| b.started.cmp(&a.started));
+    recent.truncate(12);
+    if recent.is_empty() {
+        return Vec::new();
+    }
+    let target_fps = state.autotune_target_fps as f64;
+    let target_temp = state.autotune_target_temp as f64;
+    let target_bat = state.autotune_target_bat as i64;
+    let mut steps: Vec<AutotuneStep> = Vec::new();
+    let mut push = |key: &'static str, value: &str, kind: &'static str, title: &str, detail: String| {
+        if !steps.iter().any(|s| s.key == key) {
+            steps.push(AutotuneStep { key, value: value.to_string(), kind, title: title.to_string(), detail });
+        }
+    };
+    let temps: Vec<f64> = recent.iter().filter_map(|r| peak_temp_c(r)).collect();
+    let peak_temp = temps.iter().copied().fold(None, |acc: Option<f64>, v| Some(acc.map_or(v, |a| a.max(v))));
+    if let Some(peak) = peak_temp {
+        if peak > target_temp {
+            push("thermal_guard", "true", "bool", "Enable Thermal guard", format!("Peak temperature {peak:.1} °C is above your {target_temp:.0} °C target; the guard steps the profile down before it overheats."));
+            push("thermal_guard_temp", &format!("{target_temp:.0}"), "int", &format!("Set Thermal guard to {target_temp:.0} °C"), "The daemon uses this threshold on its next sensor sample while a game is running.".into());
+        }
+    }
+    let rates: Vec<f64> = recent.iter().filter_map(|r| battery_per_hour(r)).collect();
+    let avg_rate = rates.iter().copied().sum::<f64>() / rates.len().max(1) as f64;
+    let worst_drop = recent.iter().filter_map(|r| session_battery_drop(r)).max().unwrap_or(0);
+    if !rates.is_empty() && (avg_rate >= 18.0 || worst_drop >= 15) {
+        push("thermal_guard_battery", &format!("{target_bat}"), "int", &format!("Set battery limit to {target_bat}%"), format!("Average drain was {avg_rate:.0}%/hour (worst drop {worst_drop}%)."));
+    }
+    let fps: Vec<f64> = recent.iter().filter_map(|r| avg_fps_value(r)).collect();
+    let avg_fps = if fps.is_empty() { None } else { Some(fps.iter().sum::<f64>() / fps.len() as f64) };
+    let jank_values: Vec<f64> = recent.iter().filter_map(|r| jank_per_min(r)).collect();
+    let worst_jank = jank_values.iter().copied().fold(0.0f64, f64::max);
+    if let Some(avg) = avg_fps {
+        if avg < target_fps * 0.95 || worst_jank > 20.0 {
+            if peak_temp.is_none_or(|peak| peak <= target_temp) {
+                push("gpu_cap", "Disabled", "str", "Remove the GPU frequency cap", format!("Average FPS was {:.0} against your {:.0} FPS target while temperature stayed within budget.", avg, target_fps));
+            } else {
+                push("sustained_gaming", "true", "bool", "Enable Sustained Gaming", format!("Average FPS was {:.0} with peaks above your temperature target; step clocks down instead of capping GPU outright.", avg));
+            }
+        }
+    }
+    let no_boost = recent.iter().all(|r| r.boost_secs == 0);
+    if no_boost && worst_jank > 5.0 {
+        push("launch_boost_duration", "15", "int", "Set launch boost to 15 s", "Sessions showed no launch boost while frame pacing dipped; a short boost smooths the opening minute.".into());
+    }
+    steps
 }
 
 #[cfg(test)]

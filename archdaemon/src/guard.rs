@@ -143,6 +143,18 @@ pub(crate) fn read_battery(ctx: &DaemonContext) -> (i32, bool) {
 }
 
 /// Sample the sensors and decide whether the guard should act.
+/// Per-game thermal guard override; `default`/invalid falls back to global.
+fn per_game_limit(raw: &str, fallback: i32, min: i32, max: i32) -> i32 {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.eq_ignore_ascii_case("default") {
+        return fallback;
+    }
+    raw.parse::<i32>()
+        .ok()
+        .map(|value| value.clamp(min, max))
+        .unwrap_or(fallback)
+}
+
 pub fn evaluate(ctx: &mut DaemonContext) -> GuardAction {
     let now = now_ms();
     let manual = ctx.prev_ai_state_str() == "0";
@@ -203,8 +215,8 @@ pub fn evaluate(ctx: &mut DaemonContext) -> GuardAction {
     ctx.guard.last_battery = battery;
     ctx.guard.last_charging = charging;
 
-    let temp_limit = ctx.config.thermal_guard_temp.clamp(30, 90);
-    let battery_limit = ctx.config.thermal_guard_battery.clamp(1, 60);
+    let temp_limit = per_game_limit(ctx.opts.field_as_str(&ctx.opts.thermal_guard_temp), ctx.config.thermal_guard_temp.clamp(30, 90), 30, 90);
+    let battery_limit = per_game_limit(ctx.opts.field_as_str(&ctx.opts.thermal_guard_battery), ctx.config.thermal_guard_battery.clamp(1, 60), 1, 60);
     let temp_trip = temp.map(|t| t >= temp_limit).unwrap_or(false);
     let battery_trip = battery >= 0 && !charging && battery <= battery_limit;
 
