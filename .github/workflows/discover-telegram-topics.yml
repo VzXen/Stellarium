@@ -26,10 +26,15 @@ jobs:
                   if not m:
                       continue
                   chat = m.get("chat") or {}
-                  topic = ((m.get("reply_to_message") or {}).get("forum_topic_created") or {}).get("name")
+                  topic = (m.get("forum_topic_created") or {}).get("name")
+                  reply_topic = ((m.get("reply_to_message") or {}).get("forum_topic_created") or {}).get("name")
+                  sender = (m.get("from") or {})
+                  media = [k for k in ("photo", "document", "video", "animation", "sticker") if m.get(k)]
                   if key == "channel_post" or chat.get("is_forum"):
                       print(
-                          f"{key} chat_title={chat.get('title')!r} thread={m.get('message_thread_id')} "
-                          f"topic_created={topic!r} text={str(m.get('text', ''))[:60]!r}"
+                          f"{key} type={chat.get('type')} forum={chat.get('is_forum')} mid={m.get('message_id')} "
+                          f"thread={m.get('message_thread_id')} date={m.get('date')} from={sender.get('username') or sender.get('first_name')!r} "
+                          f"is_topic={m.get('is_topic_message')} created={topic!r} reply_topic={reply_topic!r} "
+                          f"media={media} text={str(m.get('text') or m.get('caption') or '')[:80]!r}"
                       )
           PY
