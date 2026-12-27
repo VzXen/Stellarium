@@ -26,10 +26,17 @@ escape_html() {
 # bullet lines (a manual run, or a commit that touched other files), fall back
 # to the newest entries of the top "## ..." section instead of dumping the
 # whole cumulative section into the caption.
-changelog_file="$workspace/changelog.md"
 repo_root=""
 if command -v git >/dev/null 2>&1; then
 	repo_root=$(git -C "$workspace" rev-parse --show-toplevel 2>/dev/null || true)
+fi
+# The caption changelog is the repository-root changelog.md even when the
+# calling workflow runs from a subdirectory (Stellarium App posts from
+# stellarium-rust). Without this the app workflow read its own stale
+# stellarium-rust/changelog.md and repeated the same fallback bullets.
+changelog_file="$repo_root/changelog.md"
+if [ -z "$repo_root" ] || [ ! -f "$changelog_file" ]; then
+	changelog_file="$workspace/changelog.md"
 fi
 
 event_before=""
@@ -48,7 +55,11 @@ fi
 
 new_changelog=""
 if [ -f "$changelog_file" ] && [ -n "$repo_root" ]; then
-	changelog_rel="$(git -C "$workspace" rev-parse --show-prefix 2>/dev/null || true)changelog.md"
+	if [ "$changelog_file" = "$repo_root/changelog.md" ]; then
+		changelog_rel="changelog.md"
+	else
+		changelog_rel="$(git -C "$workspace" rev-parse --show-prefix 2>/dev/null || true)changelog.md"
+	fi
 	diff_after="${event_after:-$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || true)}"
 	diff_before="$event_before"
 	if [ -n "$diff_before" ] && ! printf '%s' "$diff_before" | grep -Eq '^0+$'; then
