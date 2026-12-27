@@ -1,0 +1,35 @@
+name: Discover Telegram topics (temporary)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List recent channel topic ids
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          curl -sS "https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?limit=100" > updates.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("updates.json", encoding="utf-8"))
+          if not d.get("ok"):
+              print("getUpdates failed:", d.get("description"))
+              raise SystemExit(1)
+          rows = d.get("result", [])
+          print("updates:", len(rows))
+          for u in rows:
+              for key in ("channel_post", "message"):
+                  m = u.get(key)
+                  if not m:
+                      continue
+                  chat = m.get("chat") or {}
+                  topic = ((m.get("reply_to_message") or {}).get("forum_topic_created") or {}).get("name")
+                  if key == "channel_post" or chat.get("is_forum"):
+                      print(
+                          f"{key} chat_title={chat.get('title')!r} thread={m.get('message_thread_id')} "
+                          f"topic_created={topic!r} text={str(m.get('text', ''))[:60]!r}"
+                      )
+          PY
