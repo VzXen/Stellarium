@@ -111,7 +111,7 @@ pub fn next_time_epoch(hhmm: &str) -> i64 {
         tm.tm_min = minute.clamp(0, 59);
         tm.tm_sec = 0;
         tm.tm_isdst = -1;
-        let mut target = libc::mktime(&mut tm);
+        let mut target = libc::mktime(&mut tm) as i64;
         if target <= now {
             target += 86400;
         }

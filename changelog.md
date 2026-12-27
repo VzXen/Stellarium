@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Fixed the Android build for the battery panel and 32-bit devices: the read-only battery node script now compiles cleanly in RootBridge and the charge schedule clock handles 32-bit time values
 - Charging & battery health panel reads live battery nodes (capacity, voltage, current, power, temperature, cycles, health) and logs charging sessions, curves, alerts, scheduled charge hold and Eco stats without hardcoding unsupported nodes
 - Battery alerts now notify for hot charging, slow chargers and bypass triggers that did not activate, using configurable thresholds and the existing AZenith status notification channel
 - Scheduled daily backups of config.json and automation.json with rotation (5 newest by default), a backup list sheet, manual Back up now, and selective restore (charging, display, thermal, tweaks, automation) with dry-run preview before applying

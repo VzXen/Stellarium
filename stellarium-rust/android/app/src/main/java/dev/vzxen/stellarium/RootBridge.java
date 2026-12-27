@@ -4315,10 +4315,10 @@ public final class RootBridge {
                 return out.toString();
             }
             String script = "D=/sys/class/power_supply/battery; "
-                    + "if [ ! -d "$D" ]; then D=$(grep -l -i '^battery$' /sys/class/power_supply/*/type 2>/dev/null | head -n 1 | xargs -r dirname); fi; "
+                    + "if [ ! -d \"$D\" ]; then D=$(grep -l -i '^battery$' /sys/class/power_supply/*/type 2>/dev/null | head -n 1 | xargs -r dirname); fi; "
                     + "for n in capacity voltage_now current_now temp cycle_count charge_full charge_full_design health status; do "
-                    + "echo "BAT_$n=$(cat \"$D/$n\" 2>/dev/null | tr -d '\\r\\n')"; done; "
-                    + "for c in ac usb wireless dc; do echo "${c}_online=$(cat /sys/class/power_supply/$c/online 2>/dev/null | tr -d '\\r\\n')"; done; ";
+                    + "echo \"BAT_$n=$(cat \"$D/$n\" 2>/dev/null | tr -d '\\r\\n')\"; done; "
+                    + "for c in ac usb wireless dc; do echo \"${c}_online=$(cat /sys/class/power_supply/$c/online 2>/dev/null | tr -d '\\r\\n')\"; done; ";
             String bat = exec(script, 15).out;
             java.util.Map<String, String> v = new java.util.HashMap<>();
             for (String line : bat.split("\n")) {
