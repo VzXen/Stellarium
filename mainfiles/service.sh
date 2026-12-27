@@ -86,7 +86,10 @@ trap 'rm -f "$WATCHDOG_PID"' EXIT
 start_daemon() {
     [ -f "$WATCHDOG_STOP" ] && return 1
     attempts=$(cat "$ATTEMPTS_FILE" 2>/dev/null)
-    case "$attempts" in ''|*[!0-9]*) attempts=0 ;; esac
+    case "$attempts" in
+        ''|*[!0-9]*) attempts=0 ;;
+        *) ;;
+    esac
     if [ "$attempts" -ge "$WATCHDOG_MAX_ATTEMPTS" ]; then
         "$BIN_SVC" --rollback-recovery >> "$WATCHDOG_LOG" 2>&1
         attempts=0
