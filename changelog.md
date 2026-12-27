@@ -70,6 +70,7 @@
 - The module watchdog now also supervises the app monitoring companion: if it exits after an ActivityManager restart it is launched again before the daemon restarts, so the daemon no longer loops with "java companion absent" after a framework restart
 - Restore stock now stops every AZenith background process by scanning `/proc` and signalling the daemon, thermalcore, companion and FPS client directly instead of relying on `pkill -f`, so the app monitoring companion no longer survives a panic restore
 - The Stellarium Doctor recovery row no longer says `ago ago`, since the relative time already includes the suffix (`Stock settings restored · 6m ago · restored safe defaults`)
+- Added SAFETY_DOCTOR.md, a plain-language guide with a complete table of every Stellarium Doctor check, what each green, yellow and red result means, and notes for the recovery and startup grace entries
 
 ## Stellarium 5.7.0
 ### • Changelog
