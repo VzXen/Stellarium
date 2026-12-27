@@ -472,13 +472,6 @@ impl App {
         self.open_modal(options);
     }
 
-    pub fn show_update_modal(&mut self) {
-        crate::onboard::open_external(
-            "https://github.com/VzXen/Stellarium/actions/workflows/stellarium-pages.yml",
-        );
-        self.toast("Opening build history", "download");
-    }
-
     pub fn show_guide(&mut self) {
         let mut options = ModalOptions::new("A safer way to tune");
         options.body = "Stellarium is meant to be boring in the best way. Start calm, change one thing, and keep an eye on temperature.".into();

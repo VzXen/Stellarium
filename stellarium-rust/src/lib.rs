@@ -718,7 +718,6 @@ impl App {
             "onboard-check-root" => self.start_onboard_check(),
             "onboard-replay" => self.replay_onboard(),
             "open-channel" => onboard::open_external("https://t.me/ZeshArch"),
-            "update" => self.show_update_modal(),
             "rescan" => {
                 self.refresh_host(true);
                 self.render_apps();

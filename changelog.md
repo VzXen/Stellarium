@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Neutralized root update.json and made every Check for updates control a disabled placeholder, with no network fetch or download action
 - Added App Freezer per-app override (Freeze / Keep running whitelist): daemon pauses selected background apps with SIGSTOP while a game runs, resumes them automatically when the game ends, crashes, the daemon restarts or panic restore runs, and never freezes system, launcher, input, audio, call or manager packages
 ### • Changelog
 - Settings > Maintenance now has Share preset: export one app override set, automation rule or custom theme pack as JSON with a stellarium://import link, and import a pasted link or JSON behind a validated preview before applying it
