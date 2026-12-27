@@ -58,6 +58,11 @@ final class TileSupport {
         return exec(SERVICE_BIN + " --profile " + profile, 30).code == 0;
     }
 
+    /** Panic restore: stop daemons, release charging nodes, save safe defaults. */
+    static Result restoreStock() {
+        return exec(SERVICE_BIN + " --restore-stock", 45);
+    }
+
     static int currentProfile(Context context) {
         int value = (int) number(read(context, PROFILE_PATH).trim(), 0);
         if (value < 1 || value > 3) {

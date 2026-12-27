@@ -15,6 +15,7 @@
 //! Shared JSON configuration for AZenith daemons and CLI utilities.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::ffi::CString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -1436,6 +1437,151 @@ pub fn restore_stock_config_at(
     Ok(())
 }
 
+/// Result of a non-persisting dry-run config edit. Produced by
+/// [`preview_config_change`] so the app can show the exact diff, validation
+/// result and likely apply path before anything is written to disk.
+#[derive(Clone, Debug, Serialize)]
+pub struct ConfigPreview {
+    pub key: String,
+    pub requested: String,
+    pub before: Value,
+    pub after: Value,
+    pub changed: bool,
+    pub changes: Vec<safety::AuditChange>,
+    pub effects: Vec<String>,
+}
+
+fn preview_effects(key: &str, after: &AZenithConfig) -> Vec<String> {
+    let mut out = Vec::new();
+    out.push(
+        "Preview only — nothing is written to config.json, the mirror, the audit log or last-known-good."
+            .to_string(),
+    );
+    match key {
+        "disable_tweak" => {
+            if after.disable_tweak {
+                out.push(
+                    "Master switch ON: the daemon skips applying tweaks while profiles and settings stay saved."
+                        .to_string(),
+                );
+            } else {
+                out.push(
+                    "Master switch OFF: the daemon may apply the currently selected profile again."
+                        .to_string(),
+                );
+            }
+        }
+        "auto_mode" => {
+            if after.auto_mode {
+                out.push(
+                    "Auto mode ON: the daemon switches profiles automatically and manual profile selection is blocked."
+                        .to_string(),
+                );
+            } else {
+                out.push(
+                    "Auto mode OFF: manual profile selection and profile hooks are allowed again."
+                        .to_string(),
+                );
+            }
+        }
+        "bypass_chg" | "bypass_path" | "bypass_chg_threshold" | "bypass_chg_threshold_enabled" => {
+            out.push(
+                "Charging-bypass control: the daemon may write or release the selected charging node; Restore stock still returns it to normal charging."
+                    .to_string(),
+            );
+        }
+        "auto_cutoff_charging" | "auto_cutoff_threshold" => {
+            out.push(
+                "Automatic charge cutoff: the daemon watches battery level and releases the cutoff when it is disabled."
+                    .to_string(),
+            );
+        }
+        "thermal_guard" | "thermal_guard_temp" | "thermal_guard_battery" => {
+            out.push(
+                "Thermal guard: the daemon reads this on its next guard sample (about every 5 seconds while a game runs)."
+                    .to_string(),
+            );
+        }
+        "thermalcore" | "dynamic_gpu_cap" | "external_thermal" => {
+            out.push(
+                "Thermal coordination: changes the boundary between ThermalCore, GPU capping and other thermal modules."
+                    .to_string(),
+            );
+        }
+        "disable_auditd" | "disable_printk" | "logcat_buffer" | "logcat_verbosity" => {
+            out.push(
+                "Logging tuning: applied through the profilesettings logging hook and may restart or reconfigure logd/auditd."
+                    .to_string(),
+            );
+        }
+        "soc_type" => {
+            out.push(
+                "Hardware profile selector: normally detected automatically; changing it manually can select the wrong tuning table."
+                    .to_string(),
+            );
+        }
+        "cpu_limit" | "freq_offset" | "gpu_cap" | "cpu_big_cap" | "cpu_little_cap"
+        | "sustained_gaming" | "ue4_affinity" | "launch_boost" | "launch_boost_duration"
+        | "launch_mem_io" | "renderer" | "sfl" | "sf_image" | "touch_rate" | "mali_sched"
+        | "fpsged" | "ged_aniso" | "schedtunes" | "walttunes" | "justintime"
+        | "app_preload" | "preload_budget" | "clear_bg" | "ksm" | "gaming_memory"
+        | "gaming_io" | "app_priority" | "dnd" | "fstrim" | "session_summary" => {
+            out.push(
+                "Tuning value: applied by the AZenith profile or preference hooks while a profile or game session is active; some keys also need a profile or game restart to take effect."
+                    .to_string(),
+            );
+        }
+        _ => {
+            out.push(
+                "Stored in config.json; the daemon reads it on its next profile or preference refresh."
+                    .to_string(),
+            );
+        }
+    }
+    out.push(
+        "A real save writes config.json atomically, mirrors it to the app API, and records the diff in the audit log so Undo last can revert it."
+            .to_string(),
+    );
+    out
+}
+
+/// Simulates a config edit against the live config without touching the disk.
+/// Returns the validated before/after values, an exact list of changed fields
+/// and plain-language notes about where the daemon would apply the value.
+pub fn preview_config_change(key: &str, value: &str) -> Result<ConfigPreview, String> {
+    preview_config_change_at(Path::new(CONFIG_PATH), key, value)
+}
+
+/// Testable variant of [`preview_config_change`].
+pub fn preview_config_change_at(
+    config_path: &Path,
+    key: &str,
+    value: &str,
+) -> Result<ConfigPreview, String> {
+    let key = key.trim();
+    if key.is_empty() {
+        return Err("Config key is required".to_string());
+    }
+    let before = try_load_from(config_path).unwrap_or_default();
+    let mut after = before.clone();
+    after.set_key(key, value)?;
+    let changes = safety::value_diff(&before, &after);
+    let before_json = serde_json::to_value(&before).map_err(|e| e.to_string())?;
+    let after_json = serde_json::to_value(&after).map_err(|e| e.to_string())?;
+    let before_value = before_json.get(key).cloned().unwrap_or(Value::Null);
+    let after_value = after_json.get(key).cloned().unwrap_or(Value::Null);
+    let effects = preview_effects(key, &after);
+    Ok(ConfigPreview {
+        key: key.to_string(),
+        requested: value.to_string(),
+        before: before_value,
+        after: after_value,
+        changed: !changes.is_empty(),
+        changes,
+        effects,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2010,5 +2156,53 @@ mod tests {
 
     fn save_to_test_path(path: &std::path::Path, cfg: &AZenithConfig) {
         fs::write(path, serde_json::to_string_pretty(cfg).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn dry_run_previews_without_writing() {
+        let dir = safety_test_dir("dryrun");
+        let cfg_path = dir.join("config.json");
+        let mut cfg = AZenithConfig::default();
+        cfg.thermal_guard_temp = 40;
+        save_to_test_path(&cfg_path, &cfg);
+        let before_bytes = fs::read(&cfg_path).unwrap();
+
+        let preview = preview_config_change_at(&cfg_path, "thermal_guard_temp", "43").unwrap();
+        assert_eq!(preview.key, "thermal_guard_temp");
+        assert_eq!(preview.before, Value::from(40));
+        assert_eq!(preview.after, Value::from(43));
+        assert!(preview.changed);
+        assert_eq!(preview.changes.len(), 1);
+        assert_eq!(preview.changes[0].key, "thermal_guard_temp");
+        assert!(preview.effects.iter().any(|line| line.contains("Preview only")));
+        assert!(preview.effects.iter().any(|line| line.contains("Thermal guard")));
+
+        // Nothing persisted: same bytes, no audit entry, no last-known-good.
+        assert_eq!(fs::read(&cfg_path).unwrap(), before_bytes);
+        assert!(safety::load_audit_entries(&cfg_path).is_empty());
+        assert!(!safety::last_good_path(&cfg_path).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dry_run_rejects_invalid_values_and_reports_noop() {
+        let dir = safety_test_dir("dryrun_invalid");
+        let cfg_path = dir.join("config.json");
+        save_to_test_path(&cfg_path, &AZenithConfig::default());
+
+        assert!(preview_config_change_at(&cfg_path, "not_a_key", "1").is_err());
+        assert!(preview_config_change_at(&cfg_path, "thermal_guard_temp", "not-a-number").is_err());
+        assert!(preview_config_change_at(&cfg_path, "", "1").is_err());
+
+        let unchanged = preview_config_change_at(
+            &cfg_path,
+            "thermal_guard_temp",
+            &AZenithConfig::default().thermal_guard_temp.to_string(),
+        )
+        .unwrap();
+        assert!(!unchanged.changed);
+        assert!(unchanged.changes.is_empty());
+        assert_eq!(unchanged.before, unchanged.after);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

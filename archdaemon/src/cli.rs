@@ -82,6 +82,47 @@ pub fn handle_config_set(argc: i32, argv: &[&str]) -> c_int {
 }
 
 // ---------------------------------------------------------------------------
+// handle_dry_run
+// ---------------------------------------------------------------------------
+/// Simulates `--config-set <KEY> <VALUE>` without writing anything. Always
+/// prints one JSON object so the bridge can parse both success and validation
+/// errors from the same output stream.
+pub fn handle_dry_run(argc: i32, argv: &[&str]) -> c_int {
+    if argc < 4 || argv[2].trim().is_empty() {
+        println!(
+            "{}",
+            serde_json::json!({
+                "ok": false,
+                "error": "Usage: --dry-run <KEY> <VALUE>"
+            })
+        );
+        return 1;
+    }
+    let key = argv[2];
+    let value = argv[3];
+    match archconfig::preview_config_change(key, value) {
+        Ok(preview) => {
+            let daemon_running = !check_running_state();
+            let mut out = serde_json::to_value(&preview)
+                .unwrap_or_else(|_| serde_json::json!({}));
+            if let Some(obj) = out.as_object_mut() {
+                obj.insert("ok".into(), serde_json::Value::Bool(true));
+                obj.insert(
+                    "daemon_running".into(),
+                    serde_json::Value::Bool(daemon_running),
+                );
+            }
+            println!("{out}");
+            0
+        }
+        Err(err) => {
+            println!("{}", serde_json::json!({"ok": false, "error": err}));
+            1
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // handle_prelaunch
 // ---------------------------------------------------------------------------
 pub fn handle_prelaunch(argc: i32, argv: &[&str]) -> c_int {
@@ -279,6 +320,8 @@ pub fn print_help() {
     println!("            --config-get <KEY> Read a configuration field from config.json");
     println!("            --config-set <KEY> <VAL>");
     println!("                               Update a configuration field in config.json");
+    println!("            --dry-run <KEY> <VAL>");
+    println!("                               Preview a config edit as JSON without saving");
     println!("            --safety-status    Print config safety state as JSON");
     println!("            --undo-last        Undo the newest config change");
     println!("            --rollback-recovery Restore last-known-good config after failed starts");

@@ -796,6 +796,8 @@ impl App {
             "safety-doctor" => self.run_safety_doctor(),
             "safety-undo" => self.undo_last_config(),
             "safety-restore-stock" => self.confirm_restore_stock(),
+            "safety-dry-run" => self.run_safety_dry_run(),
+            "safety-bug-report" => self.share_bug_report(),
             "logging-refresh" => self.refresh_logging_status(),
             "experimental" => self.go("experimental"),
             "extras" => self.go("extras"),

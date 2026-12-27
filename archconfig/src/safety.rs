@@ -95,7 +95,7 @@ pub fn safe_defaults() -> AZenithConfig {
     cfg
 }
 
-fn value_diff(before: &AZenithConfig, after: &AZenithConfig) -> Vec<AuditChange> {
+pub(crate) fn value_diff(before: &AZenithConfig, after: &AZenithConfig) -> Vec<AuditChange> {
     let (Ok(Value::Object(old)), Ok(Value::Object(new))) = (
         serde_json::to_value(before),
         serde_json::to_value(after),

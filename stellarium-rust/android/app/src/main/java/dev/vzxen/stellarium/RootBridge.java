@@ -1700,6 +1700,242 @@ public final class RootBridge {
         }
     }
 
+    /**
+     * Validates and previews a config edit through `--dry-run` without writing
+     * config.json, the app mirror or the audit log.
+     */
+    @JavascriptInterface
+    public String dryRunConfig(String key, String value) {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ok", false);
+            if (!root()) {
+                out.put("error", "Root access is required to preview config changes");
+                return out.toString();
+            }
+            String cleanKey = key == null ? "" : key.trim();
+            String cleanValue = value == null ? "" : value.trim();
+            if (!validKey(cleanKey)) {
+                out.put("error", "Invalid config key (lowercase letters, digits and _ only)");
+                return out.toString();
+            }
+            if (!validValue(cleanValue)) {
+                out.put("error", "Invalid config value");
+                return out.toString();
+            }
+            Result res = exec(SERVICE_BIN + " --dry-run " + q(cleanKey) + " " + q(cleanValue), 15);
+            String raw = stripAnsi(res.out == null ? "" : res.out).trim();
+            JSONObject parsed = parseObject(raw);
+            if (parsed.length() > 0) {
+                return parsed.toString();
+            }
+            out.put("error", raw.isEmpty() ? "Dry-run preview failed" : raw);
+            return out.toString();
+        } catch (Exception error) {
+            try {
+                out.put("error", "Dry-run preview failed");
+            } catch (Exception ignored) {
+            }
+            return out.toString();
+        }
+    }
+
+    /**
+     * Builds a redacted diagnostic bundle, writes it to Download and opens the
+     * Android share sheet. Secrets and identifiers are masked before the text
+     * is saved or shared; the raw log export is left untouched for intentional
+     * local debugging.
+     */
+    @JavascriptInterface
+    public String shareBugReport() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ok", false);
+            if (!root()) {
+                out.put("error", "Root access is required to build a bug report");
+                return out.toString();
+            }
+            final String report = buildBugReportText();
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            String target = DOWNLOAD_DIR + "/Stellarium_BugReport_" + stamp + ".txt";
+            if (!writeFile(target, report)) {
+                out.put("error", "Could not write the bug report to Download");
+                return out.toString();
+            }
+            MediaScannerConnection.scanFile(
+                    context, new String[]{target}, new String[]{"text/plain"}, null);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_SUBJECT, "Stellarium redacted bug report");
+                    send.putExtra(Intent.EXTRA_TEXT, report);
+                    Intent chooser = Intent.createChooser(send, "Share Stellarium bug report");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(chooser);
+                } catch (Exception ignored) {
+                }
+            });
+            out.put("ok", true);
+            out.put("path", target);
+            out.put("bytes", report.getBytes(StandardCharsets.UTF_8).length);
+            out.put("redacted", true);
+            return out.toString();
+        } catch (Exception error) {
+            try {
+                out.put("error", "Could not build the bug report");
+            } catch (Exception ignored) {
+            }
+            return out.toString();
+        }
+    }
+
+    /** Collects device, safety, config and log sections with sensitive data masked. */
+    private String buildBugReportText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Stellarium redacted bug report\n");
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US);
+        iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        sb.append("Generated: ").append(iso.format(new Date())).append(" UTC\n");
+        String appVersion = "";
+        long appCode = 0;
+        try {
+            android.content.pm.PackageInfo info = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            appVersion = info.versionName == null ? "" : info.versionName;
+            appCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (Exception ignored) {
+        }
+        sb.append("App: ").append(appVersion).append(" (").append(appCode).append(")\n");
+        sb.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+                .append(" · ").append(Build.DEVICE)
+                .append(" · Android ").append(Build.VERSION.RELEASE)
+                .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
+
+        sb.append("\n[Device properties]\n");
+        String[] props = {
+                "ro.build.version.release", "ro.build.version.sdk", "ro.build.display.id",
+                "ro.build.version.security_patch", "ro.product.manufacturer", "ro.product.model",
+                "ro.product.device", "ro.soc.manufacturer", "ro.soc.model",
+                "ro.miui.ui.version.name", "ro.boot.verifiedbootstate", "ro.boot.flash.locked",
+                "ro.debuggable", "ro.secure", "sys.azenith.state", "sys.azenith.service",
+                "sys.azenith.litemode"
+        };
+        StringBuilder script = new StringBuilder();
+        for (int i = 0; i < props.length; i++) {
+            script.append("echo @@P").append(i).append("; getprop ")
+                    .append(q(props[i])).append("; ");
+        }
+        script.append("echo @@DONE");
+        Result propResult = exec(script.toString(), 20);
+        Map<String, String> propSections = parseAtSections(
+                propResult.out == null ? "" : propResult.out);
+        for (int i = 0; i < props.length; i++) {
+            String propValue = propSections.getOrDefault("P" + i, "").trim();
+            sb.append(props[i]).append('=')
+                    .append(propValue.isEmpty() ? "(unset)" : propValue).append('\n');
+        }
+
+        sb.append("\n[Safety status]\n");
+        String safetyRaw = safetyState();
+        JSONObject safetyJson = parseObject(safetyRaw);
+        String safetyText = safetyJson.length() > 0 ? safetyJson.toString(2) : safetyRaw;
+        sb.append(redactSensitive(safetyText)).append('\n');
+
+        sb.append("\n[Module]\n");
+        String moduleProp = readFile("/data/adb/modules/AZenith/module.prop");
+        boolean addedModuleLine = false;
+        for (String line : moduleProp.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("id=") || trimmed.startsWith("name=") ||
+                    trimmed.startsWith("version=") || trimmed.startsWith("versionCode=") ||
+                    trimmed.startsWith("author=")) {
+                sb.append(redactSensitive(trimmed)).append('\n');
+                addedModuleLine = true;
+            }
+        }
+        if (!addedModuleLine) {
+            sb.append("(module.prop missing or unreadable)\n");
+        }
+
+        sb.append("\n[Config (redacted)]\n");
+        JSONObject config = parseObject(readFile(CONFIG_PATH));
+        if (config.length() == 0) {
+            sb.append("(config.json missing or unreadable)\n");
+        } else {
+            List<String> names = new ArrayList<>();
+            java.util.Iterator<String> keys = config.keys();
+            while (keys.hasNext()) {
+                names.add(keys.next());
+            }
+            Collections.sort(names);
+            for (String name : names) {
+                String value = String.valueOf(config.opt(name));
+                if (isSensitiveKey(name)) {
+                    sb.append(name).append("=[REDACTED]\n");
+                } else {
+                    sb.append(name).append('=').append(redactSensitive(value)).append('\n');
+                }
+            }
+        }
+
+        sb.append("\n[Daemon logs (redacted)]\n");
+        JSONObject tail = parseObject(logTail());
+        String logText = tail.optString("text", "");
+        if (logText.trim().isEmpty()) {
+            sb.append("(no daemon logs)\n");
+        } else {
+            sb.append(redactSensitive(logText)).append('\n');
+        }
+
+        sb.append("\n[Redaction]\nTokens, passwords, secrets, emails, IP addresses, MAC addresses, ")
+                .append("serials/IMEI/MEID, Android/GSF/ad IDs, ICCID/IMSI and bot-style tokens ")
+                .append("are masked before this report leaves the device.\n");
+
+        String text = sb.toString();
+        final int maxChars = 180_000;
+        if (text.length() > maxChars) {
+            int cut = text.lastIndexOf('\n', maxChars);
+            if (cut < 0) {
+                cut = maxChars;
+            }
+            text = text.substring(0, cut) + "\n[report truncated to 180 KB]\n";
+        }
+        return text;
+    }
+
+    private static boolean isSensitiveKey(String key) {
+        String k = key == null ? "" : key.toLowerCase(Locale.US);
+        return k.contains("token") || k.contains("secret") || k.contains("password")
+                || k.contains("passwd") || k.contains("serial") || k.contains("imei")
+                || k.contains("meid") || k.contains("mac") || k.contains("android_id")
+                || k.contains("email") || k.contains("account") || k.contains("imei");
+    }
+
+    /** Masks common secret shapes in free-form diagnostic text. */
+    private static String redactSensitive(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        String out = raw;
+        out = Pattern.compile(
+                        "(?i)(\"?[A-Za-z0-9_.-]*(?:token|secret|password|passwd|pwd|api[_-]?key|authorization|bearer|cookie|session[_-]?id|access[_-]?key)[A-Za-z0-9_.-]*\"?\\s*[:=]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;]+)")
+                .matcher(out).replaceAll("$1[REDACTED]");
+        out = Pattern.compile("(?i)\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
+                .matcher(out).replaceAll("[redacted-ip]");
+        out = Pattern.compile("(?i)\\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\\b")
+                .matcher(out).replaceAll("[redacted-mac]");
+        out = Pattern.compile("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}")
+                .matcher(out).replaceAll("[redacted-email]");
+        out = Pattern.compile("(?i)\\b(imei|meid|serial(?:no|number)?|android[_-]?id|gsf[_-]?id|advertising[_-]?id|iccid|imsi)\\s*[=:]\\s*\\S+")
+                .matcher(out).replaceAll("$1=[REDACTED]");
+        out = Pattern.compile("\\b\\d{6,12}:[A-Za-z0-9_-]{30,}\\b")
+                .matcher(out).replaceAll("[redacted-token]");
+        out = Pattern.compile("(https?://)[^/\\s:@]+:[^/\\s@]+@")
+                .matcher(out).replaceAll("$1[redacted]@");
+        return out;
+    }
+
     @JavascriptInterface
     public boolean setAppConfig(String pkg, String key, String value) {
         if (!root() || !validPackage(pkg) || !validKey(key) || !validValue(value)) {

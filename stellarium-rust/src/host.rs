@@ -412,6 +412,23 @@ pub fn restore_stock() -> Option<Value> {
     serde_json::from_str(&raw).ok()
 }
 
+/// Non-persisting config edit preview from `--dry-run`.
+pub fn dry_run_config(key: &str, value: &str) -> Option<Value> {
+    let raw = call2(
+        "dryRunConfig",
+        &JsValue::from_str(key),
+        &JsValue::from_str(value),
+    )?
+    .as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Builds and shares a redacted bug report; returns `{ok, path, bytes}` or an error.
+pub fn share_bug_report() -> Option<Value> {
+    let raw = call0("shareBugReport")?.as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
 /// Live Android system-tweak readings (animation scale, Private DNS, charge
 /// limit node, TCP congestion, cpuidle governor, Wi-Fi power save / scan
 /// throttling). `None` when the bridge is missing or the read failed.

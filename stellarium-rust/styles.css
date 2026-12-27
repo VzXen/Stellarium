@@ -7249,3 +7249,88 @@ button.row.is-changed:hover { background: var(--surface-2); }
   }
   #screen-tweaks .head-actions .reset-btn span { display: none; }
 }
+
+/* Safety sheet: dry-run preview and redacted bug report. */
+.safety-dry-form {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 7px;
+}
+.safety-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.safety-field span {
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-3);
+}
+.safety-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  outline: none;
+}
+.safety-field input:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.safety-dry-actions { display: flex; justify-content: flex-start; }
+.safety-dry-result[hidden] { display: none; }
+.safety-dry-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.safety-dry-diff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.safety-dry-note {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.safety-dry-effects {
+  margin: 0;
+  padding: 0 0 0 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.safety-dry-done {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.safety-bug-status {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.safety-bug-status.is-bad { color: var(--red-text); }
+.safety-bug-status.is-ok { color: var(--green-text); }
+@media (max-width: 340px) {
+  .safety-dry-form { grid-template-columns: 1fr; }
+}

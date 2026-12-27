@@ -69,7 +69,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Quick Settings tiles: profile, charging bypass, refresh rate, Game Space, Boost now. -->
+        <!-- Quick Settings tiles: profile, charging bypass, refresh rate, Game Space, Boost now, panic restore. -->
         <service
             android:name=".ProfileTileService"
             android:exported="true"
@@ -119,6 +119,18 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/tile_boost_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- One-tap panic restore: stops tweaks and returns charging to normal. -->
+        <service
+            android:name=".PanicTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/tile_panic_name"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

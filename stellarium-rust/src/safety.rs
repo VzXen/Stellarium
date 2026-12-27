@@ -229,34 +229,36 @@ impl App {
     /// Reads config safety, audit trail, daemon health and module presence in
     /// one bridge probe. Missing bridge/root states are reported honestly.
     pub fn refresh_safety_state(&mut self) {
+        let prev = self.safety.clone();
         self.safety.loading = true;
         self.render_safety_sheet();
         if !host::present() {
-            let doctor = self.safety.doctor_ran;
-            self.safety = SafetyState::default();
-            self.safety.doctor_ran = doctor;
-            self.safety.error = "Config safety is available in the Android app".into();
-            self.safety.loading = false;
+            let mut state = SafetyState::default();
+            state.carry_aux_from(&prev);
+            state.error = "Config safety is available in the Android app".into();
+            state.loading = false;
+            self.safety = state;
             self.render_safety_sheet();
             return;
         }
-        let doctor = self.safety.doctor_ran;
         match host::safety_state() {
             Some(value) => {
                 let mut state = parse_bridge_state(&value);
-                state.doctor_ran = doctor;
+                state.carry_aux_from(&prev);
                 state.loading = false;
                 self.safety = state;
             }
             None => {
                 let root = self.host.root;
-                self.safety = SafetyState::default();
-                self.safety.doctor_ran = doctor;
-                self.safety.error = if root {
+                let mut state = SafetyState::default();
+                state.carry_aux_from(&prev);
+                state.error = if root {
                     "Could not read config safety state".into()
                 } else {
                     "Root access is required to read config safety state".into()
                 };
+                state.loading = false;
+                self.safety = state;
             }
         }
         self.render_safety_sheet();
@@ -501,6 +503,8 @@ impl App {
 
         self.render_safety_doctor();
         self.render_safety_audit();
+        self.render_safety_dry();
+        self.render_safety_bug();
 
         let busy = state.undo_busy || state.restore_busy;
         let undo_blocked = state
@@ -526,6 +530,14 @@ impl App {
         }
         set_button_disabled("safetyRestoreBtn", state.loading || busy || !has_state);
         set_button_disabled("safetyDoctorBtn", state.loading || busy);
+        set_button_disabled(
+            "safetyDryBtn",
+            state.loading || busy || state.dry_busy || !has_state,
+        );
+        set_button_disabled(
+            "safetyBugBtn",
+            state.loading || busy || state.bug_busy || !has_state,
+        );
     }
 
     fn render_safety_doctor(&self) {
@@ -723,6 +735,218 @@ impl App {
             .collect::<Vec<_>>()
             .join("\n");
         dom::set_html("#safetyDoctorList", &html);
+    }
+
+    /// Simulates a `--config-set` through the daemon's `--dry-run` without
+    /// writing config.json, the mirror or the audit log.
+    pub fn run_safety_dry_run(&mut self) {
+        if self.safety.dry_busy {
+            return;
+        }
+        let key = dom::input_value("#safetyDryKey").trim().to_string();
+        let value = dom::input_value("#safetyDryValue").trim().to_string();
+        if key.is_empty() {
+            self.safety.dry_done = true;
+            self.safety.dry_error = "Enter a config key to preview".into();
+            self.render_safety_sheet();
+            return;
+        }
+        if !host::present() {
+            self.safety.dry_done = true;
+            self.safety.dry_error = "Dry-run preview is available in the Android app".into();
+            self.render_safety_sheet();
+            return;
+        }
+        self.safety.dry_busy = true;
+        self.safety.dry_done = false;
+        self.safety.dry_error.clear();
+        self.render_safety_sheet();
+        let result = host::dry_run_config(&key, &value);
+        self.safety.dry_busy = false;
+        self.safety.dry_done = true;
+        match result {
+            Some(v) if vbool(&v, "ok") => {
+                let returned = vstr(&v, "key");
+                self.safety.dry_key = if returned.is_empty() { key } else { returned };
+                self.safety.dry_before = v
+                    .get("before")
+                    .map(vvalue)
+                    .unwrap_or_else(|| "—".into());
+                self.safety.dry_after = v.get("after").map(vvalue).unwrap_or_default();
+                self.safety.dry_changed = vbool(&v, "changed");
+                self.safety.dry_daemon_running = vbool(&v, "daemon_running");
+                self.safety.dry_effects = v
+                    .get("effects")
+                    .and_then(Value::as_array)
+                    .map(|items| {
+                        items
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.safety.dry_error.clear();
+            }
+            Some(v) => {
+                let error = vstr(&v, "error");
+                self.safety.dry_error = if error.is_empty() {
+                    "Dry-run preview failed".into()
+                } else {
+                    error
+                };
+                self.safety.dry_effects.clear();
+            }
+            None => {
+                self.safety.dry_error = "Dry-run preview failed · root access is required".into();
+                self.safety.dry_effects.clear();
+            }
+        }
+        self.render_safety_sheet();
+    }
+
+    /// Builds a redacted diagnostic bundle, saves it to Download and opens the
+    /// Android share sheet.
+    pub fn share_bug_report(&mut self) {
+        if self.safety.bug_busy {
+            return;
+        }
+        if !host::present() {
+            self.toast("Bug report is available in the Android app", "alert");
+            return;
+        }
+        self.safety.bug_busy = true;
+        self.safety.bug_error.clear();
+        self.safety.bug_path.clear();
+        self.safety.bug_bytes = 0;
+        self.render_safety_sheet();
+        let result = host::share_bug_report();
+        self.safety.bug_busy = false;
+        match result {
+            Some(v) if vbool(&v, "ok") => {
+                self.safety.bug_path = vstr(&v, "path");
+                self.safety.bug_bytes = vu64(&v, "bytes");
+                self.safety.bug_error.clear();
+                self.toast("Redacted bug report saved to Download", "download");
+            }
+            Some(v) => {
+                let error = vstr(&v, "error");
+                let message = if error.is_empty() {
+                    "Bug report failed".to_string()
+                } else {
+                    error
+                };
+                self.safety.bug_error = message.clone();
+                self.toast(&format!("Bug report failed · {message}"), "alert");
+            }
+            None => {
+                self.safety.bug_error = "Bug report failed · root access is required".into();
+                self.toast("Bug report failed · root access is required", "alert");
+            }
+        }
+        self.render_safety_sheet();
+    }
+
+    fn render_safety_dry(&self) {
+        let state = &self.safety;
+        if state.dry_busy {
+            dom::set_html(
+                "#safetyDryResult",
+                r##"<p class="safety-dry-note">Simulating change…</p>"##,
+            );
+            dom::set_hidden("#safetyDryResult", false);
+            return;
+        }
+        if !state.dry_done {
+            dom::set_html("#safetyDryResult", "");
+            dom::set_hidden("#safetyDryResult", true);
+            return;
+        }
+        if !state.dry_error.is_empty() {
+            let html = format!(
+                r##"<div class="safety-dry-card">
+  <div class="safety-check is-bad">
+    <svg class="i"><use href="#i-alert"/></svg>
+    <div><strong>Preview rejected</strong><small>{}</small></div>
+  </div>
+</div>"##,
+                dom::html_escape(&state.dry_error)
+            );
+            dom::set_html("#safetyDryResult", &html);
+            dom::set_hidden("#safetyDryResult", false);
+            return;
+        }
+        let key = dom::html_escape(&state.dry_key);
+        let before = dom::html_escape(&value_preview(&state.dry_before));
+        let after = dom::html_escape(&value_preview(&state.dry_after));
+        let diff = if state.dry_changed {
+            format!(
+                r##"<div class="safety-dry-diff">
+    <span class="safety-key">{key}</span>
+    <code class="safety-val is-before">{before}</code>
+    <span class="safety-arrow">→</span>
+    <code class="safety-val is-after">{after}</code>
+  </div>
+  <p class="safety-dry-note">A real save would change this value and record the before → after diff in the audit log.</p>"##
+            )
+        } else {
+            format!(
+                r##"<div class="safety-dry-diff">
+    <span class="safety-key">{key}</span>
+    <code class="safety-val is-after">{after}</code>
+  </div>
+  <p class="safety-dry-note">No change — this value is already saved, so nothing would be written.</p>"##
+            )
+        };
+        let effects = state
+            .dry_effects
+            .iter()
+            .map(|line| format!("<li>{}</li>", dom::html_escape(line)))
+            .collect::<Vec<_>>()
+            .join("");
+        let effects_html = if effects.is_empty() {
+            String::new()
+        } else {
+            format!(r##"<ul class="safety-dry-effects">{effects}</ul>"##)
+        };
+        let daemon = if state.dry_daemon_running {
+            "Daemon is running and re-reads config.json after a real save."
+        } else {
+            "Daemon is stopped; a real save would wait for the next start."
+        };
+        let html = format!(
+            r##"<div class="safety-dry-card">{diff}{effects_html}<p class="safety-dry-done">Preview only — config.json was not modified. {daemon}</p></div>"##
+        );
+        dom::set_html("#safetyDryResult", &html);
+        dom::set_hidden("#safetyDryResult", false);
+    }
+
+    fn render_safety_bug(&self) {
+        let state = &self.safety;
+        let (text, class) = if state.bug_busy {
+            ("Building redacted report…".to_string(), "safety-bug-status")
+        } else if !state.bug_error.is_empty() {
+            (state.bug_error.clone(), "safety-bug-status is-bad")
+        } else if !state.bug_path.is_empty() {
+            (
+                format!(
+                    "Saved to {} ({:.1} KB) · share sheet opened",
+                    state.bug_path,
+                    state.bug_bytes as f64 / 1024.0
+                ),
+                "safety-bug-status is-ok",
+            )
+        } else {
+            (
+                "Includes device properties, safety state, config and daemon logs. Tokens, passwords, emails, IP/MAC addresses and device IDs are masked before sharing."
+                    .to_string(),
+                "safety-bug-status",
+            )
+        };
+        dom::set_text("#safetyBugStatus", &text);
+        if let Some(el) = dom::by_id("safetyBugStatus") {
+            dom::set_attr_el(&el, "class", class);
+        }
     }
 
     fn render_safety_audit(&self) {

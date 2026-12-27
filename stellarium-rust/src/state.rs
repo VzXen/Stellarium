@@ -843,6 +843,42 @@ pub struct SafetyState {
     pub doctor_ran: bool,
     pub undo_busy: bool,
     pub restore_busy: bool,
+    /// Non-persisting dry-run preview state for the current sheet session.
+    pub dry_busy: bool,
+    pub dry_done: bool,
+    pub dry_key: String,
+    pub dry_before: String,
+    pub dry_after: String,
+    pub dry_changed: bool,
+    pub dry_daemon_running: bool,
+    pub dry_effects: Vec<String>,
+    pub dry_error: String,
+    /// Redacted bug-report bundle status for the current sheet session.
+    pub bug_busy: bool,
+    pub bug_path: String,
+    pub bug_bytes: u64,
+    pub bug_error: String,
+}
+
+impl SafetyState {
+    /// Keeps sheet-session-only status (dry-run result, bug report) when a live
+    /// bridge snapshot replaces the parsed safety state.
+    pub fn carry_aux_from(&mut self, prev: &SafetyState) {
+        self.doctor_ran = prev.doctor_ran;
+        self.dry_busy = prev.dry_busy;
+        self.dry_done = prev.dry_done;
+        self.dry_key = prev.dry_key.clone();
+        self.dry_before = prev.dry_before.clone();
+        self.dry_after = prev.dry_after.clone();
+        self.dry_changed = prev.dry_changed;
+        self.dry_daemon_running = prev.dry_daemon_running;
+        self.dry_effects = prev.dry_effects.clone();
+        self.dry_error = prev.dry_error.clone();
+        self.bug_busy = prev.bug_busy;
+        self.bug_path = prev.bug_path.clone();
+        self.bug_bytes = prev.bug_bytes;
+        self.bug_error = prev.bug_error.clone();
+    }
 }
 
 pub struct EggPress {

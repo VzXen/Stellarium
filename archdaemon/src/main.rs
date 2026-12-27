@@ -51,7 +51,7 @@ use crate::bypass::{
 };
 use crate::cli::{
     clearlogs, expose_telemetry_access,
-    grant_app_permissions, handle_config_get, handle_config_set, handle_log,
+    grant_app_permissions, handle_config_get, handle_config_set, handle_dry_run, handle_log,
     handle_prelaunch, handle_restore_stock, handle_rollback_recovery, handle_safety_status,
     handle_undo_last, handle_verboselog, handle_profile, hidenotifications, print_help,
     printversion, require_daemon_running, restart_service, shownotifications,
@@ -158,6 +158,12 @@ fn real_main() -> c_int {
     }
     if cmd == "--config-set" {
         return handle_config_set(
+            args.len() as i32,
+            args.iter().map(|s| s.as_str()).collect::<Vec<&str>>().as_slice(),
+        );
+    }
+    if cmd == "--dry-run" {
+        return handle_dry_run(
             args.len() as i32,
             args.iter().map(|s| s.as_str()).collect::<Vec<&str>>().as_slice(),
         );

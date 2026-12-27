@@ -4246,6 +4246,80 @@
                   <div class="safety-doctor-list" id="safetyDoctorList" hidden></div>
                   <p class="safety-doctor-empty" id="safetyDoctorEmpty">Tap Run check to inspect this device.</p>
                 </div>
+                <div class="safety-section" id="safetyDrySection">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Dry-run preview</h3>
+                      <p>Simulate a config edit without saving it. The daemon validates the value and shows what would change.</p>
+                    </div>
+                  </div>
+                  <div class="safety-dry-form">
+                    <label class="safety-field">
+                      <span>Config key</span>
+                      <input id="safetyDryKey" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" list="safetyDryKeys" placeholder="thermal_guard_temp" aria-label="Config key to preview">
+                    </label>
+                    <label class="safety-field">
+                      <span>New value</span>
+                      <input id="safetyDryValue" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="43" aria-label="New config value to preview">
+                    </label>
+                  </div>
+                  <datalist id="safetyDryKeys">
+                    <option value="auto_mode"></option>
+                    <option value="disable_tweak"></option>
+                    <option value="cpu_limit"></option>
+                    <option value="freq_offset"></option>
+                    <option value="gpu_cap"></option>
+                    <option value="cpu_big_cap"></option>
+                    <option value="cpu_little_cap"></option>
+                    <option value="external_thermal"></option>
+                    <option value="sustained_gaming"></option>
+                    <option value="dynamic_gpu_cap"></option>
+                    <option value="ue4_affinity"></option>
+                    <option value="thermal_guard"></option>
+                    <option value="thermal_guard_temp"></option>
+                    <option value="thermal_guard_battery"></option>
+                    <option value="launch_boost"></option>
+                    <option value="launch_boost_duration"></option>
+                    <option value="launch_mem_io"></option>
+                    <option value="session_summary"></option>
+                    <option value="app_preload"></option>
+                    <option value="preload_budget"></option>
+                    <option value="clear_bg"></option>
+                    <option value="ksm"></option>
+                    <option value="gaming_memory"></option>
+                    <option value="gaming_io"></option>
+                    <option value="app_priority"></option>
+                    <option value="dnd"></option>
+                    <option value="fstrim"></option>
+                    <option value="thermalcore"></option>
+                    <option value="schedtunes"></option>
+                    <option value="walttunes"></option>
+                    <option value="justintime"></option>
+                    <option value="disable_trace"></option>
+                    <option value="disable_auditd"></option>
+                    <option value="disable_printk"></option>
+                    <option value="logcat_buffer"></option>
+                    <option value="logcat_verbosity"></option>
+                    <option value="renderer"></option>
+                    <option value="sfl"></option>
+                    <option value="mali_sched"></option>
+                    <option value="sf_image"></option>
+                    <option value="touch_rate"></option>
+                    <option value="ged_aniso"></option>
+                    <option value="fpsged"></option>
+                    <option value="use_fpsgo"></option>
+                    <option value="bypass_chg"></option>
+                    <option value="bypass_path"></option>
+                    <option value="bypass_chg_threshold"></option>
+                    <option value="bypass_chg_threshold_enabled"></option>
+                    <option value="auto_cutoff_charging"></option>
+                    <option value="auto_cutoff_threshold"></option>
+                  </datalist>
+                  <div class="safety-dry-actions">
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="safety-dry-run" id="safetyDryBtn"><svg class="i"><use href="#i-eye"/></svg>Preview change</button>
+                  </div>
+                  <div class="safety-dry-result" id="safetyDryResult" hidden></div>
+                </div>
                 <div class="safety-section">
                   <div class="safety-section-head">
                     <div>
@@ -4254,6 +4328,16 @@
                     </div>
                   </div>
                   <div class="safety-audit" id="safetyAuditList"></div>
+                </div>
+                <div class="safety-section" id="safetyBugSection">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Redacted bug report</h3>
+                      <p>Share a diagnostic bundle: device properties, safety state, config and daemon logs. Secrets are masked first.</p>
+                    </div>
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="safety-bug-report" id="safetyBugBtn"><svg class="i"><use href="#i-share"/></svg>Share report</button>
+                  </div>
+                  <p class="safety-bug-status" id="safetyBugStatus">Includes device properties, safety state, config and daemon logs. Tokens, passwords, emails, IP/MAC addresses and device IDs are masked before sharing.</p>
                 </div>
               </div>
               <div class="safety-actions">
