@@ -1,5 +1,6 @@
 ## Stellarium 5.7.1
 ### • Changelog
+- Automation rules now live in the AZenith daemon (`/data/adb/.config/AZenith/automation.json`), so they keep switching profiles while Stellarium is closed; new triggers cover SoC temperature, screen on/off and game exit alongside time, battery, charger and game launch, and the Automation sheet shows the daemon status and last fired rule while migrating legacy app-only rules once
 - Appearance now offers a Material You engine built on Noph UI tonal roles, with Material Expressive keeping the fixed-accent palette; the accent intensity slider recolours the whole interface instead of only the preview
 - Settings opens with a Governor Settings card, the bypass screen uses a live detected-node board, and the navigation bar was redesigned with floating/docked styles, tab gap and corner radius controls
 - Display colour in Settings applies the Natural, Vivid, Warm, Cool and AMOLED presets immediately, while Tweaks > Color Scheme remains the exact RGB balance and saturation editor behind them

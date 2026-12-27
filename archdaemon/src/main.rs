@@ -21,6 +21,7 @@
 #![allow(dead_code)]
 
 mod android_ffi;
+mod automation;
 mod boost;
 mod bypass;
 mod cli;
@@ -179,6 +180,9 @@ fn real_main() -> c_int {
     }
     if cmd == "--restore-stock" {
         return handle_restore_stock();
+    }
+    if cmd == "--automation-status" {
+        return crate::automation::handle_status();
     }
 
     // Commands below require the daemon to be running

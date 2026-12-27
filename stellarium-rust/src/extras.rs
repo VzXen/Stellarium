@@ -172,7 +172,14 @@ pub fn sanitize_rule(trigger: &str, value: &str, profile: u8) -> Option<(String,
             "plugged" | "unplugged" => Some((trigger.into(), value.into(), profile)),
             _ => None,
         },
-        "game" => {
+        "temp" => {
+            let threshold: u32 = value.parse().ok()?;
+            if !(20..=110).contains(&threshold) {
+                return None;
+            }
+            Some((trigger.into(), threshold.to_string(), profile))
+        }
+        "game" | "game_stop" => {
             if value.is_empty() || value.eq_ignore_ascii_case("any") {
                 return Some((trigger.into(), "any".into(), profile));
             }
@@ -181,8 +188,16 @@ pub fn sanitize_rule(trigger: &str, value: &str, profile: u8) -> Option<(String,
                 && value
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_');
-            ok.then(|| (trigger.into(), value.to_string(), profile))
+            if !ok {
+                return None;
+            }
+            Some((trigger.into(), value.to_string(), profile))
         }
+        "screen_on" | "screen_off" => Some((
+            trigger.into(),
+            if trigger == "screen_on" { "on" } else { "off" }.into(),
+            profile,
+        )),
         _ => None,
     }
 }
@@ -229,6 +244,8 @@ pub fn rule_icon(trigger: &str) -> &'static str {
         "time" => "i-clock",
         "battery" => "i-battery",
         "charging" => "i-zap",
+        "temp" => "i-thermometer",
+        "screen_on" | "screen_off" => "i-power",
         _ => "i-gamepad",
     }
 }
@@ -251,15 +268,36 @@ pub fn rule_summary(rule: &AutomationRule) -> String {
             },
             rule_profile_label(rule.profile)
         ),
+        "temp" => format!(
+            "SoC at or above {}°C → {}",
+            rule.value,
+            rule_profile_label(rule.profile)
+        ),
+        "screen_on" => format!(
+            "Screen on → {}",
+            rule_profile_label(rule.profile)
+        ),
+        "screen_off" => format!(
+            "Screen off → {}",
+            rule_profile_label(rule.profile)
+        ),
         "game" => {
             if rule.value == "any" {
-                format!(
-                    "Launch any game from Game Space → {}",
-                    rule_profile_label(rule.profile)
-                )
+                format!("Game starts → {}", rule_profile_label(rule.profile))
             } else {
                 format!(
                     "Launch {} → {}",
+                    rule.value,
+                    rule_profile_label(rule.profile)
+                )
+            }
+        }
+        "game_stop" => {
+            if rule.value == "any" {
+                format!("Game closes → {}", rule_profile_label(rule.profile))
+            } else {
+                format!(
+                    "{} closes → {}",
                     rule.value,
                     rule_profile_label(rule.profile)
                 )
@@ -276,6 +314,7 @@ pub struct AutomationContext {
     pub minute: u32,
     pub day_key: String,
     pub battery: i32,
+    pub temp: i32,
     pub plugged: Option<bool>,
 }
 
@@ -320,6 +359,13 @@ pub fn eval_automation_rule(
                 ("unplugged", Some(plugged)) => !plugged,
                 _ => false,
             };
+            (active && !was_active, active, last_fired.to_string())
+        }
+        "temp" => {
+            let Ok(threshold) = rule.value.parse::<i32>() else {
+                return (false, false, last_fired.to_string());
+            };
+            let active = ctx.temp > 0 && ctx.temp >= threshold;
             (active && !was_active, active, last_fired.to_string())
         }
         _ => (false, false, last_fired.to_string()),
@@ -1253,33 +1299,116 @@ impl App {
     /* Automation pane                                                     */
     /* ------------------------------------------------------------------ */
 
+    /// Applies the daemon automation snapshot (authoritative rule file plus
+    /// status written by the background engine). Migrates legacy app-only
+    /// rules into the daemon file once when no daemon file exists yet.
+    pub fn apply_automation_snapshot(&mut self, value: &Value) {
+        let available = value
+            .get("available")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.automation_daemon_available = available;
+        if !available {
+            self.automation_daemon_rules_present = false;
+            self.automation_last_fired.clear();
+            self.automation_last_fired_at = 0;
+            return;
+        }
+        let exists = value
+            .get("exists")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let parsed: Vec<AutomationRule> = value
+            .get("rules")
+            .cloned()
+            .and_then(|raw| serde_json::from_value(raw).ok())
+            .unwrap_or_default();
+        let rules = sanitize_loaded_rules(parsed);
+        if exists {
+            self.automation_daemon_rules_present = true;
+            if !self.automation_dirty || rules == self.automation_rules {
+                if rules != self.automation_rules {
+                    self.automation_rules = rules;
+                    self.automation_active.clear();
+                    self.automation_fired.clear();
+                }
+                self.automation_dirty = false;
+            }
+            let _ = host::mirror_automation_rules(&self.automation_rules);
+        } else {
+            self.automation_daemon_rules_present = false;
+            if !self.automation_migrated && !self.automation_rules.is_empty() {
+                self.automation_migrated = true;
+                if host::save_automation_rules_remote(&self.automation_rules) {
+                    self.automation_dirty = true;
+                }
+            }
+        }
+        if let Some(last) = value
+            .get("status")
+            .and_then(|status| status.get("last_fired"))
+            .and_then(Value::as_object)
+        {
+            self.automation_last_fired = last
+                .get("summary")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            self.automation_last_fired_at = last.get("at").and_then(Value::as_u64).unwrap_or(0);
+        } else {
+            self.automation_last_fired.clear();
+            self.automation_last_fired_at = 0;
+        }
+    }
+
     pub fn render_automation(&self) {
         let online = self.host.connected;
+        let daemon_available = online && self.automation_daemon_available;
+        let daemon_running = daemon_available && self.host.service;
+        let daemon_owns = daemon_available && self.automation_daemon_rules_present;
+        let daemon_pending = daemon_available && self.automation_dirty;
         if let Some(chip) = dom::by_id("automationHostChip") {
             dom::remove_class(&chip, "chip-green");
             dom::remove_class(&chip, "chip-dim");
-            dom::add_class(&chip, if online { "chip-green" } else { "chip-dim" });
+            dom::add_class(&chip, if daemon_running { "chip-green" } else { "chip-dim" });
             dom::set_text_el(
                 &chip,
-                if online {
-                    "Evaluating while open"
-                } else {
+                if !online {
                     "Host offline"
+                } else if daemon_running {
+                    "Daemon · always on"
+                } else if daemon_available {
+                    "Daemon stopped"
+                } else {
+                    "App fallback"
                 },
             );
         }
-        dom::set_text(
-            "#automationHostNote",
-            if online {
-                "Rules are checked every 30 seconds while Stellarium is open. Nothing is written to the daemon scheduler, and rules stop when the app is closed."
+        let note = if daemon_running {
+            if self.automation_last_fired.is_empty() {
+                "Rules are saved in the daemon and evaluated in the background, even when Stellarium is closed. No rule has fired yet."
+                    .to_string()
             } else {
-                "Rules are saved on this device, but they can only change profiles while Stellarium is connected to the Android host."
-            },
-        );
+                format!(
+                    "Rules are saved in the daemon and evaluated in the background, even when Stellarium is closed. Last fired: {}",
+                    self.automation_last_fired
+                )
+            }
+        } else if daemon_available {
+            "Rules are saved for the AZenith daemon, but the service is stopped. Start the service to evaluate them in the background."
+                .to_string()
+        } else if online {
+            "The daemon automation file is unavailable, so rules can only evaluate while Stellarium is open."
+                .to_string()
+        } else {
+            "Rules are saved on this device. Connect to the Android host with root to evaluate them in the background."
+                .to_string()
+        };
+        dom::set_text("#automationHostNote", &note);
         let html = if self.automation_rules.is_empty() {
             r##"<div class="gs-set-row">
   <span class="gs-set-icon"><svg class="i"><use href="#i-sparkles"/></svg></span>
-  <span class="gs-set-main"><strong>No automation rules yet</strong><small>Add a rule to switch profiles at a time, at a battery level, when the charger changes or when you launch a game from Game Space.</small></span>
+  <span class="gs-set-main"><strong>No automation rules yet</strong><small>Add a rule to switch profiles at a time, at a battery or temperature threshold, when the charger or screen changes, or when a game starts or exits.</small></span>
 </div>"##
                 .to_string()
         } else {
@@ -1288,10 +1417,14 @@ impl App {
                 .map(|rule| {
                     let id = dom::html_escape(&rule.id);
                     let summary = dom::html_escape(&rule_summary(rule));
-                    let state = if rule.enabled {
-                        "Active while Stellarium is open"
-                    } else {
+                    let state = if !rule.enabled {
                         "Paused"
+                    } else if daemon_owns {
+                        "Active · evaluated by daemon"
+                    } else if daemon_pending {
+                        "Active · waiting for daemon file"
+                    } else {
+                        "Active while Stellarium is open"
                     };
                     format!(
                         r##"<div class="gs-set-row">
@@ -1314,16 +1447,19 @@ impl App {
                 .join("\n")
         };
         dom::set_html("#automationRules", &html);
-        set_button_disabled("[data-action='automation-run']", !online);
+        set_button_disabled("[data-action='automation-run']", !online || daemon_owns || daemon_pending);
     }
 
     pub fn automation_begin(&mut self, trigger: &str) {
         let draft = match trigger {
-            "time" | "battery" | "charging" | "game" => AutomationDraft {
+            "time" | "battery" | "temp" | "charging" | "game" | "game_stop"
+            | "screen_on" | "screen_off" => AutomationDraft {
                 trigger: trigger.to_string(),
                 value: match trigger {
                     "charging" => "plugged".into(),
-                    "game" => "any".into(),
+                    "game" | "game_stop" => "any".into(),
+                    "screen_on" => "on".into(),
+                    "screen_off" => "off".into(),
                     _ => String::new(),
                 },
                 profile: 2,
@@ -1332,7 +1468,9 @@ impl App {
         };
         self.pending_automation = Some(draft);
         match trigger {
-            "game" => self.open_choice("automation_profile"),
+            "game" | "game_stop" | "screen_on" | "screen_off" => {
+                self.open_choice("automation_profile")
+            }
             "charging" => self.open_choice("automation_charging"),
             _ => self.prompt_automation_value(),
         }
@@ -1345,6 +1483,7 @@ impl App {
         let mut options = ModalOptions::new(match draft.trigger.as_str() {
             "time" => "Time of day",
             "battery" => "Battery threshold",
+            "temp" => "SoC temperature threshold",
             _ => "Rule value",
         });
         options.tone = "neutral".into();
@@ -1370,6 +1509,18 @@ impl App {
                     placeholder: "e.g. 20".into(),
                     max_length: 3,
                     label: "Battery percentage".into(),
+                });
+            }
+            "temp" => {
+                options.body =
+                    "When the SoC reaches or exceeds this temperature in °C, the profile changes once."
+                        .into();
+                options.icon = "i-thermometer".into();
+                options.input = Some(ModalInput {
+                    value: String::new(),
+                    placeholder: "e.g. 45".into(),
+                    max_length: 3,
+                    label: "SoC temperature (°C)".into(),
                 });
             }
             _ => return,
@@ -1401,6 +1552,13 @@ impl App {
                     return false;
                 }
             },
+            "temp" => match value.parse::<u32>() {
+                Ok(level) if (20..=110).contains(&level) => level.to_string(),
+                _ => {
+                    self.toast("Enter a temperature between 20 and 110°C", "alert");
+                    return false;
+                }
+            },
             _ => return true,
         };
         draft.value = normalized;
@@ -1418,6 +1576,21 @@ impl App {
             };
         }
         self.open_choice("automation_profile");
+    }
+
+    /// Persists rules to the localStorage mirror and the daemon automation
+    /// file. The daemon write is skipped in the browser build.
+    fn persist_automation_rules(&mut self) -> bool {
+        let local = host::mirror_automation_rules(&self.automation_rules);
+        let remote = if host::present() {
+            host::save_automation_rules_remote(&self.automation_rules)
+        } else {
+            false
+        };
+        if remote {
+            self.automation_dirty = true;
+        }
+        local || remote
     }
 
     pub fn automation_finish(&mut self, profile: u8) {
@@ -1444,7 +1617,8 @@ impl App {
         self.automation_rules.push(rule);
         self.automation_active.remove(&id);
         self.automation_fired.remove(&id);
-        if !host::save_automation_rules(&self.automation_rules) {
+        self.automation_migrated = true;
+        if !self.persist_automation_rules() {
             self.toast(
                 &format!("Rule added · {summary} (not persisted — storage unavailable)"),
                 "alert",
@@ -1463,7 +1637,8 @@ impl App {
         let enabled = rule.enabled;
         self.automation_active.remove(id);
         self.automation_fired.remove(id);
-        host::save_automation_rules(&self.automation_rules);
+        self.automation_migrated = true;
+        self.persist_automation_rules();
         self.render_automation();
         self.toast(
             if enabled {
@@ -1483,7 +1658,8 @@ impl App {
         }
         self.automation_active.remove(id);
         self.automation_fired.remove(id);
-        host::save_automation_rules(&self.automation_rules);
+        self.automation_migrated = true;
+        self.persist_automation_rules();
         self.render_automation();
         self.toast("Automation rule deleted", "trash");
     }
@@ -1492,6 +1668,13 @@ impl App {
     /// firing rule's profile through the normal `push_profile` path.
     pub fn run_automation_tick(&mut self) {
         if !self.host.connected || self.automation_rules.is_empty() {
+            return;
+        }
+        // The daemon owns the rule file whenever it is available; never fire
+        // the same rule a second time from the WebView.
+        if self.automation_daemon_available
+            && (self.automation_daemon_rules_present || self.automation_dirty)
+        {
             return;
         }
         let now = js_sys::Date::new_0();
@@ -1505,6 +1688,7 @@ impl App {
                 now.get_date()
             ),
             battery: self.host.battery,
+            temp: self.host.temperature.round() as i32,
             plugged: self.extras.plugged,
         };
         let mut fire: Option<(u8, String)> = None;
@@ -1542,6 +1726,11 @@ impl App {
     /// Game Space launch hook: returns the matching enabled game rule and
     /// applies its profile. Returns `true` when a rule handled the launch.
     pub fn automation_on_game_launch(&mut self, pkg: &str) -> bool {
+        if self.automation_daemon_available
+            && (self.automation_daemon_rules_present || self.automation_dirty)
+        {
+            return false;
+        }
         let Some((profile, summary)) = matching_game_rule(&self.automation_rules, pkg) else {
             return false;
         };
@@ -1737,6 +1926,7 @@ mod tests {
             minute: 30,
             day_key: "2026-12-18".into(),
             battery: 50,
+            temp: 0,
             plugged: None,
         };
         let (fire, active, key) = eval_automation_rule(&r, &ctx, false, "");
@@ -1816,7 +2006,7 @@ mod tests {
         assert!(!fire && !active);
         assert_eq!(
             matching_game_rule(&rules, "com.example.game"),
-            Some((1, "Launch any game from Game Space → Performance".to_string()))
+            Some((1, "Game starts → Performance".to_string()))
         );
         let specific = vec![rule("game", "com.example.game", 3)];
         assert!(matching_game_rule(&specific, "com.other.app").is_none());
@@ -1824,6 +2014,46 @@ mod tests {
         let mut paused = specific.clone();
         paused[0].enabled = false;
         assert!(matching_game_rule(&paused, "com.example.game").is_none());
+    }
+
+    #[test]
+    fn daemon_only_triggers_sanitize_and_describe() {
+        let temp = rule("temp", "45", 2);
+        assert_eq!(temp.trigger, "temp");
+        assert_eq!(temp.value, "45");
+        assert_eq!(rule_summary(&temp), "SoC at or above 45°C → Balanced");
+        assert_eq!(rule_icon("temp"), "i-thermometer");
+        assert!(sanitize_rule("temp", "19", 2).is_none());
+        assert!(sanitize_rule("temp", "111", 2).is_none());
+
+        let screen_on = rule("screen_on", "", 1);
+        assert_eq!(screen_on.value, "on");
+        assert_eq!(rule_summary(&screen_on), "Screen on → Performance");
+        let screen_off = rule("screen_off", "anything", 3);
+        assert_eq!(screen_off.value, "off");
+        assert_eq!(rule_summary(&screen_off), "Screen off → Eco");
+        assert_eq!(rule_icon("screen_off"), "i-power");
+
+        let exit = rule("game_stop", "any", 2);
+        assert_eq!(rule_summary(&exit), "Game closes → Balanced");
+        let specific_exit = rule("game_stop", "com.example.game", 1);
+        assert_eq!(
+            rule_summary(&specific_exit),
+            "com.example.game closes → Performance"
+        );
+        assert!(sanitize_rule("game_stop", "bad pkg", 2).is_none());
+
+        // These triggers are evaluated by the daemon, not the app timer.
+        let ctx = AutomationContext {
+            temp: 45,
+            ..Default::default()
+        };
+        assert_eq!(
+            eval_automation_rule(&temp, &ctx, false, ""),
+            (true, true, String::new())
+        );
+        let screen_rule = rule("screen_off", "", 3);
+        assert!(!eval_automation_rule(&screen_rule, &ctx, false, "").0);
     }
 
     #[test]

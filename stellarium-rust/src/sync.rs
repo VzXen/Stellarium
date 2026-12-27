@@ -298,6 +298,15 @@ impl App {
                 Some(recorder) => self.apply_recorder_snapshot(recorder),
                 None => self.recorder = Default::default(),
             }
+            match snapshot.get("automation") {
+                Some(automation) => self.apply_automation_snapshot(automation),
+                None => {
+                    self.automation_daemon_available = false;
+                    self.automation_daemon_rules_present = false;
+                    self.automation_last_fired.clear();
+                    self.automation_last_fired_at = 0;
+                }
+            }
             self.sanitize_hardware_choices();
             self.icon_attempted.clear();
             self.load_host_applist(snapshot);
@@ -337,6 +346,11 @@ impl App {
             self.host.fpsgo_node = -1;
             self.host.pid.clear();
             self.host.sessions.clear();
+            self.automation_daemon_available = false;
+            self.automation_daemon_rules_present = false;
+            self.automation_dirty = false;
+            self.automation_last_fired.clear();
+            self.automation_last_fired_at = 0;
             // A denied root read cannot verify daemon writes. Drop any
             // in-flight verification instead of leaving a false "Applying…".
             self.prefs_pending = None;

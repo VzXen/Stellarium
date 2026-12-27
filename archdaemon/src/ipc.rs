@@ -422,6 +422,14 @@ fn process_event(
         return;
     }
 
+    // Automation rules are written atomically by the app bridge (tmp + mv).
+    // Reload the daemon engine as soon as the final file lands so a rule added
+    // in Stellarium starts working without restarting the service.
+    if (mask & (CLOSE_WRITE | MOVED_TO)) != 0 && name == "automation.json" {
+        crate::automation::reload(ctx);
+        return;
+    }
+
     match name {
         "prelaunch" => {
             if (mask & (CLOSE_WRITE | MOVED_TO)) != 0 {

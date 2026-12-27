@@ -125,7 +125,7 @@ pub(crate) fn read_soc_temp_c() -> Option<i32> {
     best.or(fallback)
 }
 
-fn read_battery(ctx: &DaemonContext) -> (i32, bool) {
+pub(crate) fn read_battery(ctx: &DaemonContext) -> (i32, bool) {
     let capacity = read_i64(Path::new("/sys/class/power_supply/battery/capacity"))
         .map(|v| v as i32)
         .filter(|v| (0..=100).contains(v))

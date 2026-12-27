@@ -148,6 +148,7 @@ pub fn main_daemon() -> c_int {
     // then load initial config into ctx.config.
     validateprop();
     load_initial_config_files(&mut ctx);
+    crate::automation::load_initial(&mut ctx);
 
     // Read AI state (fall back to ctx.config.auto_mode when the modes file is
     // missing or empty).
@@ -262,6 +263,13 @@ pub fn main_daemon() -> c_int {
         // Wake when the launch boost window ends so clock caps are restored
         // promptly, even without an inotify event.
         if let Some(ms) = crate::boost::poll_timeout_ms(&ctx) {
+            if poll_timeout < 0 || poll_timeout > ms {
+                poll_timeout = ms;
+            }
+        }
+        // Wake at the next automation minute boundary, or every two seconds
+        // while sensor/screen/game rules are armed.
+        if let Some(ms) = ctx.automation.poll_timeout_ms() {
             if poll_timeout < 0 || poll_timeout > ms {
                 poll_timeout = ms;
             }
@@ -471,6 +479,14 @@ pub fn main_daemon() -> c_int {
         if ctx.need_hardware_reapply && ctx.game.gamestart.is_none() {
             ctx.need_hardware_reapply = false;
         }
+
+        // Daemon-side automation runs here, after game detection so start/stop
+        // transitions are current, and before the automatic profile branches so
+        // a rule-selected profile wins for this tick (it switches to manual mode).
+        crate::automation::tick(&mut ctx);
+        // A rule firing may have switched Auto Mode off and changed the
+        // profile; refresh the manual-mode flag for the branches below.
+        let is_manual_mode = ctx.prev_ai_state_str() == "0";
 
         let mut effective_screen_state: i32 = if real_screen_state { 1 } else { 0 };
         // Handle initial -1 (unknown) as different from any state

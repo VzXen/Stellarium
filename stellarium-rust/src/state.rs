@@ -1059,6 +1059,16 @@ pub struct App {
     pub automation_fired: HashMap<String, String>,
     pub pending_automation: Option<AutomationDraft>,
     pub automation_seq: u32,
+    /// True when the host snapshot exposed the daemon automation file.
+    pub automation_daemon_available: bool,
+    /// True when the daemon automation file exists and is authoritative.
+    pub automation_daemon_rules_present: bool,
+    /// Local edits waiting for the next daemon snapshot to catch up.
+    pub automation_dirty: bool,
+    /// One-shot migration of pre-daemon localStorage rules was attempted.
+    pub automation_migrated: bool,
+    pub automation_last_fired: String,
+    pub automation_last_fired_at: u64,
     /// True while the Android bridge is restarting the AZenith service and
     /// waiting for the daemon to report a fresh PID.
     pub restart_pending: bool,
@@ -1167,6 +1177,12 @@ impl App {
             automation_fired: HashMap::new(),
             pending_automation: None,
             automation_seq: 0,
+            automation_daemon_available: false,
+            automation_daemon_rules_present: false,
+            automation_dirty: false,
+            automation_migrated: false,
+            automation_last_fired: String::new(),
+            automation_last_fired_at: 0,
             restart_pending: false,
             safety: SafetyState::default(),
         }

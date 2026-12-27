@@ -572,21 +572,42 @@ pub fn set_pref(key: &str, value: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// localStorage key for the app-side automation rules. These rules are
-/// evaluated by the WebView while Stellarium is open; the daemon scheduler is
-/// not modified.
+/// localStorage mirror of the automation rules. The AZenith daemon owns the
+/// authoritative copy at `/data/adb/.config/AZenith/automation.json`; this
+/// mirror keeps the list visible before the first host snapshot arrives and
+/// serves the browser build where no native bridge exists.
 pub const AUTOMATION_RULES_KEY: &str = storage_key!("automationRules");
 
-pub fn save_automation_rules(rules: &[crate::state::AutomationRule]) -> bool {
+/// Saves the localStorage mirror only. Used when hydrating rules from the
+/// daemon snapshot so syncing never echoes a write back to the daemon.
+pub fn mirror_automation_rules(rules: &[crate::state::AutomationRule]) -> bool {
     let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
     else {
         return false;
     };
     match serde_json::to_string(rules) {
-        Ok(raw) => storage.set_item(AUTOMATION_RULES_KEY, &raw).map(|_| true).unwrap_or(false),
+        Ok(raw) => storage
+            .set_item(AUTOMATION_RULES_KEY, &raw)
+            .map(|_| true)
+            .unwrap_or(false),
         Err(_) => false,
     }
 }
+
+/// Writes the rule list into the daemon's automation file through the root
+/// bridge. Returns false in the browser build or when root is unavailable.
+pub fn save_automation_rules_remote(rules: &[crate::state::AutomationRule]) -> bool {
+    if !present() {
+        return false;
+    }
+    let Ok(raw) = serde_json::to_string(rules) else {
+        return false;
+    };
+    call1("saveAutomationRules", &JsValue::from_str(&raw))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+}
+
 
 pub fn load_automation_rules() -> Vec<crate::state::AutomationRule> {
     let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())

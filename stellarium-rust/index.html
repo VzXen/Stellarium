@@ -3117,7 +3117,7 @@
                       <div class="gs-set-grid">
                         <div class="gs-set-row">
                           <span class="gs-set-icon"><svg class="i"><use href="#i-clock"/></svg></span>
-                          <span class="gs-set-main"><strong>Rule host</strong><small id="automationHostNote">Rules run only while Stellarium is open.</small></span>
+                          <span class="gs-set-main"><strong>Rule host</strong><small id="automationHostNote">Rules are evaluated by the AZenith daemon, even when Stellarium is closed.</small></span>
                           <span class="chip chip-dim" id="automationHostChip">Host offline</span>
                         </div>
                       </div>
@@ -3134,20 +3134,36 @@
                           <span class="gs-set-icon"><svg class="i"><use href="#i-zap"/></svg></span>
                           <span class="gs-set-main"><strong>Charger</strong><small>When plugged or unplugged</small></span>
                         </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="temp">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
+                          <span class="gs-set-main"><strong>SoC temperature</strong><small>At or above a °C threshold</small></span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="screen_on">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-power"/></svg></span>
+                          <span class="gs-set-main"><strong>Screen on</strong><small>When the display wakes</small></span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="screen_off">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                          <span class="gs-set-main"><strong>Screen off</strong><small>When the display sleeps</small></span>
+                        </button>
                         <button class="gs-set-row" data-action="automation-add" data-trigger="game">
                           <span class="gs-set-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
-                          <span class="gs-set-main"><strong>Game launch</strong><small>When launching from Game Space</small></span>
+                          <span class="gs-set-main"><strong>Game launch</strong><small>When a game starts</small></span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-add" data-trigger="game_stop">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
+                          <span class="gs-set-main"><strong>Game exit</strong><small>When a game closes</small></span>
                         </button>
                       </div>
                       <div class="gs-set-grid gs-recorder-list" id="automationRules"></div>
                       <div class="gs-set-grid gs-recorder-list">
                         <button class="gs-set-row" data-action="automation-run">
                           <span class="gs-set-icon"><svg class="i"><use href="#i-play"/></svg></span>
-                          <span class="gs-set-main"><strong>Run rules now</strong><small>Evaluate time, battery and charger rules immediately</small></span>
+                          <span class="gs-set-main"><strong>Run rules now</strong><small>App-side fallback evaluator when the daemon does not own the rules</small></span>
                           <span class="gs-set-value">Run</span>
                         </button>
                       </div>
-                      <p class="gs-pane-note">Rules are stored on this device only. They are checked every 30 seconds while Stellarium is open, write nothing to the daemon scheduler, and stop working when the app is closed.</p>
+                      <p class="gs-pane-note">Rules are stored in /data/adb/.config/AZenith/automation.json and evaluated by the AZenith daemon even while Stellarium is closed. Without the daemon, the app falls back to checking time, battery, charger and temperature rules only while Stellarium is open.</p>
                     </div>
 
                     <div class="gs-set-pane" data-gs-pane="appearance">

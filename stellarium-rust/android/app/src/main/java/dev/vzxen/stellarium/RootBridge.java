@@ -65,6 +65,9 @@ public final class RootBridge {
     private static final String SERVICE_BIN = MODULE_BIN + "/sys.azenith-service";
     private static final String PROFILE_BIN = MODULE_BIN + "/sys.azenith-profilesettings";
     private static final String CONFIG_PATH = "/data/adb/.config/AZenith/config.json";
+    private static final String AUTOMATION_PATH = "/data/adb/.config/AZenith/automation.json";
+    private static final String AUTOMATION_STATUS_PATH =
+            "/data/adb/.config/AZenith/automation_status.json";
     private static final String APPLIST_PATH =
             "/data/adb/.config/AZenith/gamelist/azenithApplist.json";
     private static final String API_DIR = "/data/data/zx.azenith/API";
@@ -407,6 +410,7 @@ public final class RootBridge {
             root.put("sessions", sessionHistory(hasRoot));
             root.put("extras", parseObject(extrasState()));
             root.put("recorder", parseObject(recorderState()));
+            root.put("automation", parseObject(automationState()));
         } catch (Exception ignored) {
             // A malformed snapshot must never take the UI down. The Rust side
             // treats missing fields as "keep the current value".
@@ -1183,6 +1187,131 @@ public final class RootBridge {
             return Double.isFinite(value) ? value : fallback;
         } catch (Exception ignored) {
             return fallback;
+        }
+    }
+
+    /**
+     * Daemon-owned automation rules plus the status file written by the
+     * background automation engine. A missing rule file reports
+     * {@code exists=false} so the UI can migrate legacy app-side rules once.
+     */
+    @JavascriptInterface
+    public String automationState() {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("available", false);
+            out.put("exists", false);
+            out.put("rules", new JSONArray());
+            out.put("status", JSONObject.NULL);
+            if (!root()) {
+                return out.toString();
+            }
+            String raw = readFile(AUTOMATION_PATH).trim();
+            JSONArray rules = new JSONArray();
+            if (!raw.isEmpty()) {
+                if (raw.startsWith("[")) {
+                    rules = new JSONArray(raw);
+                } else {
+                    JSONArray wrapped = parseObject(raw).optJSONArray("rules");
+                    if (wrapped != null) {
+                        rules = wrapped;
+                    }
+                }
+                out.put("exists", true);
+            }
+            out.put("available", true);
+            out.put("rules", rules);
+            JSONObject status = parseObject(readFile(AUTOMATION_STATUS_PATH));
+            if (status.length() > 0) {
+                out.put("status", status);
+            }
+        } catch (Exception ignored) {
+        }
+        return out.toString();
+    }
+
+    /**
+     * Persists the rule list into the daemon automation file. Only supported
+     * triggers and value ranges are accepted, mirroring the daemon parser.
+     */
+    @JavascriptInterface
+    public boolean saveAutomationRules(String raw) {
+        if (!root() || raw == null || raw.length() > 65536) {
+            return false;
+        }
+        try {
+            String trimmed = raw.trim();
+            if (!trimmed.startsWith("[")) {
+                return false;
+            }
+            JSONArray rules = new JSONArray(trimmed);
+            if (rules.length() > 32) {
+                return false;
+            }
+            JSONArray clean = new JSONArray();
+            for (int i = 0; i < rules.length(); i++) {
+                JSONObject rule = rules.optJSONObject(i);
+                if (!validAutomationRule(rule)) {
+                    return false;
+                }
+                clean.put(rule);
+            }
+            boolean ok = writeFile(AUTOMATION_PATH, clean.toString());
+            if (ok) {
+                snapshotBuiltAt = 0;
+                requestSnapshot(true);
+            }
+            return ok;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean validAutomationRule(JSONObject rule) {
+        if (rule == null) {
+            return false;
+        }
+        String id = rule.optString("id", "");
+        String trigger = rule.optString("trigger", "");
+        String value = rule.optString("value", "");
+        int profile = rule.optInt("profile", 0);
+        if (id.isEmpty() || id.length() > 48 || !id.matches("[A-Za-z0-9_-]+")) {
+            return false;
+        }
+        if (profile < 1 || profile > 3) {
+            return false;
+        }
+        switch (trigger) {
+            case "time":
+                return value.matches("([01]?\\d|2[0-3]):[0-5]?\\d");
+            case "battery":
+                try {
+                    int level = Integer.parseInt(value);
+                    return level >= 1 && level <= 100;
+                } catch (NumberFormatException error) {
+                    return false;
+                }
+            case "temp":
+                try {
+                    int threshold = Integer.parseInt(value);
+                    return threshold >= 20 && threshold <= 110;
+                } catch (NumberFormatException error) {
+                    return false;
+                }
+            case "charging":
+                return value.equals("plugged") || value.equals("unplugged");
+            case "screen_on":
+                return value.equals("on");
+            case "screen_off":
+                return value.equals("off");
+            case "game":
+            case "game_stop":
+                return value.equals("any")
+                        || (value.length() <= 100
+                                && value.contains(".")
+                                && value.matches("[A-Za-z0-9_.]+"));
+            default:
+                return false;
         }
     }
 

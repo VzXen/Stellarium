@@ -1115,7 +1115,7 @@ impl App {
             "automation_charging" => ChoiceSpec {
                 title: "Charger state".into(),
                 subtitle: "Pick when the rule should switch profiles.".into(),
-                foot: "Evaluated while Stellarium is open. Plug state comes from /sys/class/power_supply online nodes; rules do nothing when it is unknown.".into(),
+                foot: "Evaluated by the AZenith daemon in the background. Plug state comes from /sys/class/power_supply online nodes; rules do nothing when it is unknown. When the daemon is unavailable, the rule falls back to evaluating while Stellarium is open.".into(),
                 options: opts(&[
                     ("plugged", "Charger connected", "When a charger is plugged in"),
                     ("unplugged", "Charger disconnected", "When the charger is unplugged"),
@@ -1124,7 +1124,7 @@ impl App {
             "automation_profile" => ChoiceSpec {
                 title: "Switch to profile".into(),
                 subtitle: "The profile this automation rule applies.".into(),
-                foot: "Uses the same profile switch as the profile sheet, including the saved per-profile refresh rate.".into(),
+                foot: "Uses the same profile switch as the profile sheet, including the saved per-profile refresh rate. A rule firing switches AZenith to manual mode for that profile.".into(),
                 options: opts(&[
                     ("1", "Performance", "1 · Peak clocks, maximum frames"),
                     ("2", "Balanced", "2 · Adaptive, recommended daily"),
