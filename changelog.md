@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Added App Freezer per-app override (Freeze / Keep running whitelist): daemon pauses selected background apps with SIGSTOP while a game runs, resumes them automatically when the game ends, crashes, the daemon restarts or panic restore runs, and never freezes system, launcher, input, audio, call or manager packages
 ### • Changelog
 - Settings > Maintenance now has Share preset: export one app override set, automation rule or custom theme pack as JSON with a stellarium://import link, and import a pasted link or JSON behind a validated preview before applying it
 - Per-game thermal guard now has its own temperature and battery threshold in App settings, Game Session Summary and history record ping latency, and Session history adds an Auto-tune wizard that turns target FPS, temperature and battery into applicable settings

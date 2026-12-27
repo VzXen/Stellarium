@@ -29,6 +29,7 @@ mod config;
 mod core;
 mod daemon;
 mod fileops;
+mod freezer;
 mod guard;
 mod io;
 mod ipc;

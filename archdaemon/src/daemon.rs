@@ -100,6 +100,11 @@ pub fn main_daemon() -> c_int {
     // Auto cut-off leaves the charger disabled while it holds the node; make
     // sure a fresh daemon starts from a normal charging state.
     crate::bypass::restore_auto_cutoff();
+    // A previous run may have been killed while apps were frozen; resume them.
+    let resumed = crate::freezer::restore_frozen_from_file();
+    if resumed > 0 {
+        log_info!("freezer", "startup resumed stale frozen apps count={}", resumed);
+    }
 
     ctx.recorder.recover(&ctx);
     let mut summary = crate::session_summary::SessionSummary::new();
@@ -330,6 +335,7 @@ pub fn main_daemon() -> c_int {
         // here; sampling cadence comes from the 1s poll cap while active.
         crate::recorder::tick_ctx(&mut ctx);
         crate::recorder::tick_auto_record_ctx(&mut ctx);
+        crate::freezer::tick(&ctx);
 
         // Session summary runs before any `continue` path as well, so the
         // notification is emitted even when the game closes inside a branch
@@ -766,6 +772,8 @@ pub fn main_daemon() -> c_int {
     if inotify_fd >= 0 {
         unsafe { libc::close(inotify_fd) };
     }
+    // Release any frozen apps before the watchdog restarts or stops us.
+    crate::freezer::unfreeze_all("daemon exit");
     // Never leave the phone unable to charge after the daemon stops.
     crate::bypass::restore_auto_cutoff();
     0

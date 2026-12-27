@@ -740,6 +740,10 @@ pub fn handle_restore_stock() -> c_int {
     let config_dir = archconfig::CONFIG_DIR;
     let _ = std::fs::create_dir_all(config_dir);
     let _ = std::fs::write(format!("{config_dir}/.watchdog_stop"), "restore_stock\n");
+    let resumed = crate::freezer::restore_frozen_from_file();
+    if resumed > 0 {
+        log_info!("safety", "restore stock resumed frozen apps count={}", resumed);
+    }
 
     let watchdog = watchdog_pid_from_disk();
     if pid_alive(watchdog) {

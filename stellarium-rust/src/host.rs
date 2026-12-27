@@ -1072,6 +1072,14 @@ pub fn app_override_to_config(key: &str, value: &str) -> Option<(&'static str, S
         "cpuLittleCap" => ("cpu_little_cap", cpu_cap_from_config(value)),
         "guardTemp" => ("thermal_guard_temp", value.trim().to_string()),
         "guardBat" => ("thermal_guard_battery", value.trim().to_string()),
+        "freezer" => {
+            let mapped = match value.trim().to_ascii_lowercase().as_str() {
+                "freeze" | "on" => "true",
+                "keep running" | "keep" | "whitelist" => "whitelist",
+                _ => "default",
+            };
+            ("app_freezer", mapped.to_string())
+        }
         _ => return None,
     };
     Some((
@@ -1108,6 +1116,11 @@ pub fn app_config_to_override(config_key: &str, value: &str) -> Option<(&'static
         "cpu_little_cap" => ("cpuLittleCap", cpu_cap_from_config(value)),
         "thermal_guard_temp" => ("guardTemp", value.trim().to_string()),
         "thermal_guard_battery" => ("guardBat", value.trim().to_string()),
+        "app_freezer" => match value.trim().to_ascii_lowercase().as_str() {
+            "true" | "on" | "freeze" => ("freezer", "Freeze".to_string()),
+            "whitelist" | "keep running" | "keep" => ("freezer", "Keep running".to_string()),
+            _ => return None,
+        },
         _ => return None,
     })
 }

@@ -8,7 +8,7 @@ use crate::modals::ModalOptions;
 use crate::state::{App, GpuOppInfo, HostStatus, ModalAction, Parity, Tweaks};
 
 /// The nineteen per-app override keys shown in App settings.
-pub const OVERRIDE_KEYS: [&str; 19] = [
+pub const OVERRIDE_KEYS: [&str; 20] = [
     "performanceLite",
     "preload",
     "priority",
@@ -28,6 +28,7 @@ pub const OVERRIDE_KEYS: [&str; 19] = [
     "disableAniso",
     "guardTemp",
     "guardBat",
+    "freezer",
 ];
 
 #[derive(Clone, Debug)]
@@ -154,6 +155,7 @@ fn override_key(choice: &str) -> Option<&'static str> {
         "app_disableAniso" => Some("disableAniso"),
         "app_guardTemp" => Some("guardTemp"),
         "app_guardBat" => Some("guardBat"),
+        "app_freezer" => Some("freezer"),
         _ => None,
     }
 }
@@ -248,6 +250,7 @@ pub fn override_hint_text(
         "disableAniso" => toggle("prefDisableAnisotropic", true).to_string(),
         "guardTemp" => format!("Global: {:.0}°C", parity.guard_temp),
         "guardBat" => format!("Global: {:.0}%", parity.guard_battery),
+        "freezer" => "Other apps only".to_string(),
         _ => return String::new(),
     };
     format!("Global: {value}")
@@ -711,6 +714,11 @@ impl App {
                 "Thermal Guard battery",
                 "Battery level limit used for this game only while discharging.",
                 &["Default", "10", "15", "20", "25", "30"],
+            ),
+            "app_freezer" => override_spec(
+                "App Freezer",
+                "Freeze this app while a game runs so it cannot steal CPU or RAM. Choose Keep running to whitelist it instead.",
+                &["Default", "Freeze", "Keep running"],
             ),
             "app_fpsgo" => override_spec(
                 "Per-game FPSGO",
