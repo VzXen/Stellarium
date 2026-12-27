@@ -675,6 +675,65 @@ pub fn handle_rollback_recovery() -> c_int {
     }
 }
 
+/// Panic restore must stop every AZenith background process. `/proc` scanning is
+/// used instead of pkill because toybox pkill does not reliably match the
+/// daemonized companion command line on every Android release.
+fn restore_stock_process_markers() -> [&'static str; 4] {
+    [
+        "sys.azenith-service --run",
+        "sys.azenith-rianixiathermalcore",
+        "sys.azenith-appmonitoring",
+        "sys.azenith-fpsclient",
+    ]
+}
+
+fn restore_stock_process_pids() -> Vec<i32> {
+    let markers = restore_stock_process_markers();
+    let self_pid = std::process::id() as i32;
+    let mut pids = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return pids;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let Ok(pid) = name.parse::<i32>() else { continue };
+        if pid <= 1 || pid == self_pid {
+            continue;
+        }
+        let Ok(raw) = std::fs::read(entry.path().join("cmdline")) else { continue };
+        if raw.is_empty() {
+            continue;
+        }
+        let cmdline = String::from_utf8_lossy(&raw).replace('\0', " ");
+        if markers.iter().any(|marker| cmdline.contains(marker)) {
+            pids.push(pid);
+        }
+    }
+    pids
+}
+
+fn stop_restore_stock_processes() {
+    let targets = restore_stock_process_pids();
+    if targets.is_empty() {
+        return;
+    }
+    for &pid in &targets {
+        unsafe { libc::kill(pid, libc::SIGTERM); }
+    }
+    for _ in 0..25 {
+        if restore_stock_process_pids().is_empty() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let remaining = restore_stock_process_pids();
+    for &pid in &remaining {
+        unsafe { libc::kill(pid, libc::SIGKILL); }
+    }
+    log_warn!("safety", "restore stock force-stopped remaining pids={}", remaining.len());
+}
+
 /// Panic / restore-stock: stop the supervisor and daemons, put every charging
 /// node back to normal, then persist safe defaults with every tweak disabled.
 pub fn handle_restore_stock() -> c_int {
@@ -690,20 +749,7 @@ pub fn handle_restore_stock() -> c_int {
     }
     let _ = std::fs::remove_file(format!("{config_dir}/.watchdog.pid"));
 
-    systemv("pkill -TERM -f '[s]ys.azenith-service --run' 2>/dev/null; \
-         pkill -TERM -f '[s]ys.azenith-rianixiathermalcore' 2>/dev/null; \
-         pkill -TERM -f '[s]ys.azenith-appmonitoring' 2>/dev/null; \
-         pkill -TERM -f '[s]ys.azenith-fpsclient' 2>/dev/null; \
-         i=0; while [ $i -lt 25 ]; do \
-             (pidof sys.azenith-service >/dev/null 2>&1 \
-              || pidof sys.azenith-rianixiathermalcore >/dev/null 2>&1 \
-              || pidof sys.azenith-appmonitoring >/dev/null 2>&1) || break; \
-             sleep 0.1; i=$((i+1)); \
-         done; \
-         pkill -KILL -f '[s]ys.azenith-service --run' 2>/dev/null; \
-         pkill -KILL -f '[s]ys.azenith-rianixiathermalcore' 2>/dev/null; \
-         pkill -KILL -f '[s]ys.azenith-appmonitoring' 2>/dev/null; \
-         pkill -KILL -f '[s]ys.azenith-fpsclient' 2>/dev/null");
+    stop_restore_stock_processes();
 
     let _ = crate::bypass::replay_pending_restore();
     let restored_nodes = crate::bypass::restore_all_charging_nodes();
