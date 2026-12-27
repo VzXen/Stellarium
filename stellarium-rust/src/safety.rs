@@ -200,6 +200,12 @@ fn source_label(source: &str) -> &str {
     }
 }
 
+fn version_bases_match(app: &str, module: &str) -> bool {
+    let app_base = app.split_whitespace().next().unwrap_or(app);
+    let module_base = module.split_whitespace().next().unwrap_or(module);
+    !app_base.is_empty() && app_base == module_base
+}
+
 fn config_mode_issue(mode: &str) -> Option<String> {
     let trimmed = mode.trim();
     if trimmed.is_empty() {
@@ -749,12 +755,14 @@ impl App {
                 format!("Module version {module_version}"),
                 "App version has not been reported yet".into(),
             ));
-        } else if module_version == app_version {
-            checks.push((
-                0,
-                "Module matches app version".into(),
-                format!("Both report {app_version}"),
-            ));
+        } else if version_bases_match(&app_version, &module_version) {
+            let base = app_version.split_whitespace().next().unwrap_or(&app_version);
+            let detail = if module_version == app_version {
+                format!("Both report {base}")
+            } else {
+                format!("Both on {base} · module {module_version}")
+            };
+            checks.push((0, "Module matches app version".into(), detail));
         } else {
             checks.push((
                 1,
