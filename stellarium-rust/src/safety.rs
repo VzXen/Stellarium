@@ -105,6 +105,17 @@ fn parse_bridge_state(root: &Value) -> SafetyState {
     state.now = vu64(&inner, "now");
     state.config_exists = vbool(&inner, "config_exists");
     state.config_valid = vbool(&inner, "config_valid");
+    state.config_warnings = inner
+        .get("config_warnings")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
     state.last_good = vbool(&inner, "last_good");
     state.last_good_ts = vu64(&inner, "last_good_ts");
     state.attempts = vu64(&inner, "attempts") as u32;
@@ -134,6 +145,10 @@ fn parse_bridge_state(root: &Value) -> SafetyState {
         state.service_bin = vbool(module, "service_bin");
         state.profile_bin = vbool(module, "profile_bin");
         state.config_file = vbool(module, "config_file");
+        state.config_dir_writable = vbool(module, "config_dir_writable");
+        state.module_prop_readable = vbool(module, "module_prop_readable");
+        state.config_mode = vstr(module, "config_mode");
+        state.service_mode = vstr(module, "service_mode");
     }
     state
 }
@@ -173,11 +188,29 @@ fn restored_source(source: &str) -> &str {
 
 fn source_label(source: &str) -> &str {
     match source {
-        "app" => "Stellarium app",
+        "app" | "manual" => "Manual",
+        "automation" => "Automation",
+        "auto_mode" => "Auto mode",
+        "profile" => "Profile",
+        "startup" => "Startup",
         "restore_stock" => "Restore stock",
         "cli" => "Command line",
         "" => "Unknown source",
         other => other,
+    }
+}
+
+fn config_mode_issue(mode: &str) -> Option<String> {
+    let trimmed = mode.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    match u32::from_str_radix(trimmed, 8) {
+        Ok(bits) if bits & 0o022 != 0 => {
+            Some(format!("config.json mode {trimmed} is group/world writable"))
+        }
+        Ok(_) => None,
+        Err(_) => Some(format!("config.json mode {trimmed} is unreadable")),
     }
 }
 
@@ -693,6 +726,85 @@ impl App {
             ));
         }
 
+        let app_version = self
+            .host
+            .app_version
+            .trim()
+            .trim_start_matches(['v', 'V'])
+            .to_string();
+        let module_version = state
+            .module_version
+            .trim()
+            .trim_start_matches(['v', 'V'])
+            .to_string();
+        if module_version.is_empty() {
+            checks.push((
+                1,
+                "Module version unavailable".into(),
+                "module.prop has no version field".into(),
+            ));
+        } else if app_version.is_empty() {
+            checks.push((
+                0,
+                format!("Module version {module_version}"),
+                "App version has not been reported yet".into(),
+            ));
+        } else if module_version == app_version {
+            checks.push((
+                0,
+                "Module matches app version".into(),
+                format!("Both report {app_version}"),
+            ));
+        } else {
+            checks.push((
+                1,
+                "Module version differs from app".into(),
+                format!("module {module_version} · app {app_version}"),
+            ));
+        }
+
+        let mut perm_issues = Vec::new();
+        if !state.config_dir_writable {
+            perm_issues.push("config directory is not writable".to_string());
+        }
+        if state.module_present && !state.module_prop_readable {
+            perm_issues.push("module.prop is not readable".to_string());
+        }
+        if let Some(issue) = config_mode_issue(&state.config_mode) {
+            perm_issues.push(issue);
+        }
+        if perm_issues.is_empty() {
+            let detail = if state.config_mode.is_empty() {
+                "Config directory writable; binaries executable".to_string()
+            } else {
+                format!(
+                    "config.json mode {} · config directory writable",
+                    state.config_mode
+                )
+            };
+            checks.push((0, "Permissions look correct".into(), detail));
+        } else {
+            checks.push((
+                2,
+                "Permission problem".into(),
+                perm_issues.join(" · "),
+            ));
+        }
+
+        if state.config_warnings.is_empty() {
+            checks.push((
+                0,
+                "No config anomalies".into(),
+                "All checked values are inside valid ranges".into(),
+            ));
+        } else {
+            checks.push((
+                1,
+                "Config anomalies".into(),
+                state.config_warnings.join(" · "),
+            ));
+        }
+
         if let Some(rec) = &state.recovery {
             checks.push((
                 1,
@@ -827,7 +939,7 @@ impl App {
                 self.safety.bug_path = vstr(&v, "path");
                 self.safety.bug_bytes = vu64(&v, "bytes");
                 self.safety.bug_error.clear();
-                self.toast("Redacted bug report saved to Download", "download");
+                self.toast("Redacted report bundle saved to Download", "download");
             }
             Some(v) => {
                 let error = vstr(&v, "error");
@@ -930,7 +1042,7 @@ impl App {
         } else if !state.bug_path.is_empty() {
             (
                 format!(
-                    "Saved to {} ({:.1} KB) · share sheet opened",
+                    "Saved to {} ({:.1} KB) · zip bundle · share sheet opened",
                     state.bug_path,
                     state.bug_bytes as f64 / 1024.0
                 ),
@@ -938,7 +1050,7 @@ impl App {
             )
         } else {
             (
-                "Includes device properties, safety state, config and daemon logs. Tokens, passwords, emails, IP/MAC addresses and device IDs are masked before sharing."
+                "Redacted .zip bundle: device properties, safety state, config, last session and daemon logs. Tokens, passwords, emails, IP/MAC addresses and device IDs are masked before saving or sharing."
                     .to_string(),
                 "safety-bug-status",
             )

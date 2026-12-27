@@ -411,7 +411,7 @@ fn eval_rule(
 
 fn apply_profile(ctx: &mut DaemonContext, profile: u8, summary: &str) {
     if ctx.config.auto_mode {
-        match archconfig::update(|cfg| {
+        match archconfig::update_with_source("automation", |cfg| {
             cfg.auto_mode = false;
         }) {
             Ok(new_cfg) => {

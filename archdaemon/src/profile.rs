@@ -293,12 +293,12 @@ pub fn restore_saved_renderer(ctx: &mut DaemonContext) {
         if ctx.saved_renderer_str() == "default" {
             systemv("sys.azenith-profilesettings setrender default");
             ctx.config.renderer = "default".to_string();
-            let _ = archconfig::update(|c| c.renderer = "default".to_string());
+            let _ = archconfig::update_with_source("auto_mode", |c| c.renderer = "default".to_string());
         } else {
             systemv(&format!("sys.azenith-profilesettings setrender {}", ctx.saved_renderer_str()));
             let restored = ctx.saved_sys_renderer_str().to_string();
             ctx.config.renderer = restored.clone();
-            let _ = archconfig::update(|c| c.renderer = restored);
+            let _ = archconfig::update_with_source("auto_mode", |c| c.renderer = restored);
         }
     }
     ctx.profile.saved_renderer = [0; 92];

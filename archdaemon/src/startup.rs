@@ -226,7 +226,7 @@ pub fn migrate_props_to_json_once() {
             }
         }
 
-        match archconfig::save(&cfg) {
+        match archconfig::save_with_source("startup", &cfg) {
             Ok(_) => {
                 log_info!(
                     "config",

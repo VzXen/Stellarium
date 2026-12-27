@@ -329,7 +329,7 @@ fn process_api_file_event(ctx: &mut DaemonContext, wd: i32, mask: u32, rec: &mut
                     if let Some(b) = archconfig::parse_bool_flexible(&ai_state) {
                         if ctx.config.auto_mode != b {
                             ctx.config.auto_mode = b;
-                            let _ = archconfig::update(|c| c.auto_mode = b);
+                            let _ = archconfig::update_with_source("auto_mode", |c| c.auto_mode = b);
                         }
                     }
                     if ctx.is_initialize_complete && ctx.prev_ai_state_str() != ai_state {
@@ -481,7 +481,7 @@ fn process_event(
                         if let Some(b) = archconfig::parse_bool_flexible(&ai_state) {
                             if ctx.config.auto_mode != b {
                                 ctx.config.auto_mode = b;
-                                let _ = archconfig::update(|c| c.auto_mode = b);
+                                let _ = archconfig::update_with_source("auto_mode", |c| c.auto_mode = b);
                             }
                         }
                         if ctx.is_initialize_complete && ctx.prev_ai_state_str() != ai_state {
@@ -539,7 +539,7 @@ fn process_event(
                 let trimmed = s.trim().to_string();
                 if !trimmed.is_empty() && ctx.config.freq_offset != trimmed {
                     ctx.config.freq_offset = trimmed.clone();
-                    let _ = archconfig::update(|c| c.freq_offset = trimmed);
+                    let _ = archconfig::update_with_source("profile", |c| c.freq_offset = trimmed);
                     log_info!("inotify", "freqoffset updated value={}", ctx.config_freqoffset_str());
                 }
             }

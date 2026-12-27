@@ -22,6 +22,8 @@ import android.os.PowerManager;
  */
 final class DaemonNotifications {
     static final String CHANNEL_ID = "stellarium_daemon_status";
+    private static final String ALERT_CHANNEL_ID = "stellarium_safety_alerts";
+    private static final int ALERT_NOTIFICATION_ID = 0x2848;
     private static final int NOTIFICATION_ID = 0x2847;
     private static final String PREFS = "stellarium_status_card";
     private static final String KEY_PROFILE = "profile";
@@ -115,6 +117,59 @@ final class DaemonNotifications {
         channel.setShowBadge(false);
         channel.setSound(null, null);
         manager.createNotificationChannel(channel);
+    }
+
+    /**
+     * Posts a non-ongoing safety alert, used by the watchdog and recovery
+     * broadcasts that are not profile transitions (daemon restarted, config
+     * rollback). Uses its own high-priority channel so it reaches the user.
+     */
+    static void showAlert(Context context, String title, String text) {
+        if (context == null) {
+            return;
+        }
+        Context app = context.getApplicationContext();
+        if (app == null) {
+            app = context;
+        }
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        if (manager == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    ALERT_CHANNEL_ID,
+                    "AZenith safety alerts",
+                    NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Watchdog restarts and automatic config rollback notices.");
+            manager.createNotificationChannel(channel);
+        }
+        Intent open = new Intent(app, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent content = PendingIntent.getActivity(app, 1, open, flags);
+        Notification.Builder builder = new Notification.Builder(app, ALERT_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_zenith_notification)
+                .setContentTitle(title == null ? "AZenith" : title)
+                .setContentText(text == null ? "" : text)
+                .setStyle(new Notification.BigTextStyle().bigText(text == null ? "" : text))
+                .setContentIntent(content)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFF6C8CFF);
+        try {
+            manager.notify(ALERT_NOTIFICATION_ID, builder.build());
+        } catch (Exception ignored) {
+        }
     }
 
     static synchronized void update(Context context, int profile, boolean running) {

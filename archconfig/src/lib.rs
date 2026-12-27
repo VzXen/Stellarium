@@ -1177,10 +1177,20 @@ pub fn update<F>(mutator: F) -> io::Result<AZenithConfig>
 where
     F: FnOnce(&mut AZenithConfig),
 {
-    update_at(
+    update_with_source("manual", mutator)
+}
+
+/// Like [`update`], but records `source` in the audit trail
+/// (`manual`, `automation`, `auto_mode`, `startup`, ...).
+pub fn update_with_source<F>(source: &str, mutator: F) -> io::Result<AZenithConfig>
+where
+    F: FnOnce(&mut AZenithConfig),
+{
+    update_at_with_source(
         Path::new(CONFIG_PATH),
         Path::new(CONFIG_LOCK_PATH),
         Some(Path::new(APP_CONFIG_MIRROR_PATH)),
+        source,
         mutator,
     )
 }
@@ -1188,8 +1198,13 @@ where
 /// Atomically save a complete `AZenithConfig` to `CONFIG_PATH` under `.config.lock`
 /// and mirror to `/data/data/zx.azenith/API/config.json`.
 pub fn save(cfg: &AZenithConfig) -> io::Result<()> {
+    save_with_source("manual", cfg)
+}
+
+/// Like [`save`], but records `source` in the audit trail.
+pub fn save_with_source(source: &str, cfg: &AZenithConfig) -> io::Result<()> {
     let cloned = cfg.clone();
-    update(|c| *c = cloned).map(|_| ())
+    update_with_source(source, |c| *c = cloned).map(|_| ())
 }
 
 /// Sync the current `CONFIG_PATH` to `/data/data/zx.azenith/API/config.json` (used by `--setup-access`).
@@ -1204,6 +1219,20 @@ pub fn update_at<F>(
     config_path: &Path,
     lock_path: &Path,
     mirror_path: Option<&Path>,
+    mutator: F,
+) -> io::Result<AZenithConfig>
+where
+    F: FnOnce(&mut AZenithConfig),
+{
+    update_at_with_source(config_path, lock_path, mirror_path, "manual", mutator)
+}
+
+/// Testable implementation of [`update_with_source`] with explicit paths.
+pub fn update_at_with_source<F>(
+    config_path: &Path,
+    lock_path: &Path,
+    mirror_path: Option<&Path>,
+    source: &str,
     mutator: F,
 ) -> io::Result<AZenithConfig>
 where
@@ -1227,7 +1256,7 @@ where
     mutator(&mut cfg);
 
     persist_config_in_dir(config_path, mirror_path, &cfg)?;
-    safety::audit_config_change(config_path, "app", &before, &cfg);
+    safety::audit_config_change(config_path, source, &before, &cfg);
 
     Ok(cfg)
 }

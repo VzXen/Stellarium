@@ -37,10 +37,15 @@ public final class DaemonStatusReceiver extends BroadcastReceiver {
             return;
         }
         int profile = profileFor(title);
-        if (profile <= 0) {
+        if (profile > 0) {
+            DaemonNotifications.update(context.getApplicationContext(), profile, true);
             return;
         }
-        DaemonNotifications.update(context.getApplicationContext(), profile, true);
+        String text = intent.getStringExtra("notifytext");
+        String message = text == null ? "" : text.trim();
+        if (!message.isEmpty()) {
+            DaemonNotifications.showAlert(context.getApplicationContext(), title, message);
+        }
     }
 
     private static int profileFor(String title) {

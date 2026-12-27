@@ -44,6 +44,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -1720,6 +1722,11 @@ public final class RootBridge {
                     + "[ -x " + q(SERVICE_BIN) + " ] && echo service=1 || echo service=0; "
                     + "[ -x " + q(PROFILE_BIN) + " ] && echo profilesettings=1 || echo profilesettings=0; "
                     + "[ -f " + q(CONFIG_PATH) + " ] && echo config=1 || echo config=0; "
+                    + "echo @@PERMS; "
+                    + "[ -w /data/adb/.config/AZenith ] && echo dir_writable=1 || echo dir_writable=0; "
+                    + "[ -r /data/adb/modules/AZenith/module.prop ] && echo module_readable=1 || echo module_readable=0; "
+                    + "echo config_mode=$(stat -c '%a' " + q(CONFIG_PATH) + " 2>/dev/null); "
+                    + "echo service_mode=$(stat -c '%a' " + q(SERVICE_BIN) + " 2>/dev/null); "
                     + "echo @@SAFETY; " + SERVICE_BIN + " --safety-status 2>&1; "
                     + "echo @@DONE";
             Result result = exec(script, 25);
@@ -1764,6 +1771,21 @@ public final class RootBridge {
             module.put("service_bin", bins.contains("service=1"));
             module.put("profile_bin", bins.contains("profilesettings=1"));
             module.put("config_file", bins.contains("config=1"));
+            String perms = sections.getOrDefault("PERMS", "");
+            String configMode = "";
+            String serviceMode = "";
+            for (String line : perms.split("\n")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("config_mode=")) {
+                    configMode = trimmed.substring("config_mode=".length()).trim();
+                } else if (trimmed.startsWith("service_mode=")) {
+                    serviceMode = trimmed.substring("service_mode=".length()).trim();
+                }
+            }
+            module.put("config_dir_writable", perms.contains("dir_writable=1"));
+            module.put("module_prop_readable", perms.contains("module_readable=1"));
+            module.put("config_mode", configMode);
+            module.put("service_mode", serviceMode);
             out.put("module", module);
             return out.toString();
         } catch (Exception ignored) {
@@ -1885,20 +1907,26 @@ public final class RootBridge {
                 return out.toString();
             }
             final String report = buildBugReportText();
+            byte[] archive = buildBugReportZip(report);
+            if (archive.length == 0) {
+                out.put("error", "Could not assemble the bug report bundle");
+                return out.toString();
+            }
             String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
-            String target = DOWNLOAD_DIR + "/Stellarium_BugReport_" + stamp + ".txt";
-            if (!writeFile(target, report)) {
-                out.put("error", "Could not write the bug report to Download");
+            String target = DOWNLOAD_DIR + "/Stellarium_BugReport_" + stamp + ".zip";
+            if (!writeBytes(target, archive)) {
+                out.put("error", "Could not write the bug report bundle to Download");
                 return out.toString();
             }
             MediaScannerConnection.scanFile(
-                    context, new String[]{target}, new String[]{"text/plain"}, null);
+                    context, new String[]{target}, new String[]{"application/zip"}, null);
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
                     Intent send = new Intent(Intent.ACTION_SEND);
                     send.setType("text/plain");
                     send.putExtra(Intent.EXTRA_SUBJECT, "Stellarium redacted bug report");
-                    send.putExtra(Intent.EXTRA_TEXT, report);
+                    send.putExtra(Intent.EXTRA_TEXT,
+                            "Stellarium redacted bug report bundle saved to:\n" + target + "\n\n" + report);
                     Intent chooser = Intent.createChooser(send, "Share Stellarium bug report");
                     chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     context.startActivity(chooser);
@@ -1907,8 +1935,9 @@ public final class RootBridge {
             });
             out.put("ok", true);
             out.put("path", target);
-            out.put("bytes", report.getBytes(StandardCharsets.UTF_8).length);
+            out.put("bytes", archive.length);
             out.put("redacted", true);
+            out.put("archive", true);
             return out.toString();
         } catch (Exception error) {
             try {
@@ -2015,6 +2044,9 @@ public final class RootBridge {
             }
         }
 
+        sb.append("\n[Last session (redacted)]\n");
+        sb.append(redactedLastSessionJson()).append('\n');
+
         sb.append("\n[Daemon logs (redacted)]\n");
         JSONObject tail = parseObject(logTail());
         String logText = tail.optString("text", "");
@@ -2038,6 +2070,103 @@ public final class RootBridge {
             text = text.substring(0, cut) + "\n[report truncated to 180 KB]\n";
         }
         return text;
+    }
+
+    /** Assembles the redacted zip bundle: report, config, last session and daemon logs. */
+    private byte[] buildBugReportZip(String report) {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(buffer, StandardCharsets.UTF_8)) {
+            putZipEntry(zip, "report.txt", report);
+            putZipEntry(zip, "config.json", redactedConfigJson());
+            putZipEntry(zip, "last-session.json", redactedLastSessionJson());
+            putZipEntry(zip, "daemon-log.txt", redactedDaemonLogText());
+        } catch (Exception ignored) {
+            return new byte[0];
+        }
+        return buffer.toByteArray();
+    }
+
+    private static void putZipEntry(ZipOutputStream zip, String name, String content) throws Exception {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(content.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    /** Config values with sensitive keys replaced, safe for the zip bundle. */
+    private String redactedConfigJson() {
+        JSONObject config = parseObject(readFile(CONFIG_PATH));
+        if (config.length() == 0) {
+            return "{\n  \"error\": \"config.json missing or unreadable\"\n}";
+        }
+        JSONObject clean = new JSONObject();
+        try {
+            List<String> names = new ArrayList<>();
+            java.util.Iterator<String> keys = config.keys();
+            while (keys.hasNext()) {
+                names.add(keys.next());
+            }
+            Collections.sort(names);
+            for (String name : names) {
+                Object value = config.opt(name);
+                if (isSensitiveKey(name)) {
+                    clean.put(name, "[REDACTED]");
+                } else if (value == null || value == JSONObject.NULL) {
+                    clean.put(name, JSONObject.NULL);
+                } else if (value instanceof Boolean || value instanceof Number) {
+                    clean.put(name, value);
+                } else {
+                    clean.put(name, redactSensitive(String.valueOf(value)));
+                }
+            }
+            return clean.toString(2);
+        } catch (Exception ignored) {
+            return "{}";
+        }
+    }
+
+    /** Newest completed game session from history, with sensitive text masked. */
+    private String redactedLastSessionJson() {
+        String raw = readFile(SESSION_HISTORY_PATH).trim();
+        if (raw.isEmpty()) {
+            raw = readFile(SESSION_HISTORY_MIRROR).trim();
+        }
+        if (raw.isEmpty()) {
+            return "{\n  \"status\": \"no completed game sessions recorded\"\n}";
+        }
+        try {
+            JSONArray sessions = new JSONArray(raw);
+            if (sessions.length() == 0) {
+                return "{\n  \"status\": \"no completed game sessions recorded\"\n}";
+            }
+            JSONObject latest = sessions.optJSONObject(0);
+            if (latest == null) {
+                return "{}";
+            }
+            return redactSensitive(latest.toString(2));
+        } catch (Exception ignored) {
+            return "{\n  \"status\": \"session history unreadable\"\n}";
+        }
+    }
+
+    private String redactedDaemonLogText() {
+        JSONObject tail = parseObject(logTail());
+        String logText = tail.optString("text", "");
+        if (logText.trim().isEmpty()) {
+            return "(no daemon logs)\n";
+        }
+        return redactSensitive(logText);
+    }
+
+    private boolean writeBytes(String path, byte[] data) {
+        int slash = path.lastIndexOf('/');
+        String dir = slash > 0 ? path.substring(0, slash) : "/";
+        String encoded = Base64.encodeToString(data, Base64.NO_WRAP);
+        String command = "mkdir -p " + q(dir)
+                + " && printf %s " + q(encoded)
+                + " | base64 -d > " + q(path + ".tmp")
+                + " && chmod 644 " + q(path + ".tmp")
+                + " && mv -f " + q(path + ".tmp") + " " + q(path);
+        return exec(command, 25).code == 0;
     }
 
     private static boolean isSensitiveKey(String key) {

@@ -568,6 +568,44 @@ fn pid_alive(pid: i32) -> bool {
     pid > 1 && unsafe { libc::kill(pid, 0) } == 0
 }
 
+fn config_anomalies(cfg: &archconfig::AZenithConfig) -> Vec<String> {
+    let mut out = Vec::new();
+    if !(30..=90).contains(&cfg.thermal_guard_temp) {
+        out.push(format!(
+            "thermal_guard_temp {} outside 30-90 C",
+            cfg.thermal_guard_temp
+        ));
+    }
+    if !(1..=60).contains(&cfg.thermal_guard_battery) {
+        out.push(format!(
+            "thermal_guard_battery {} outside 1-60%",
+            cfg.thermal_guard_battery
+        ));
+    }
+    if !(5..=120).contains(&cfg.launch_boost_duration) {
+        out.push(format!(
+            "launch_boost_duration {} outside 5-120 s",
+            cfg.launch_boost_duration
+        ));
+    }
+    if !(1..=100).contains(&cfg.bypass_chg_threshold) {
+        out.push(format!(
+            "bypass_chg_threshold {} outside 1-100%",
+            cfg.bypass_chg_threshold
+        ));
+    }
+    if !(1..=100).contains(&cfg.auto_cutoff_threshold) {
+        out.push(format!(
+            "auto_cutoff_threshold {} outside 1-100%",
+            cfg.auto_cutoff_threshold
+        ));
+    }
+    if cfg.version != 1 {
+        out.push(format!("schema version {} (expected 1)", cfg.version));
+    }
+    out
+}
+
 pub fn handle_safety_status() -> c_int {
     use archconfig::safety;
     let path = std::path::Path::new(archconfig::CONFIG_PATH);
@@ -577,6 +615,11 @@ pub fn handle_safety_status() -> c_int {
         .as_deref()
         .map(|r| serde_json::from_str::<archconfig::AZenithConfig>(r).is_ok())
         .unwrap_or(false);
+    let config_warnings = raw
+        .as_deref()
+        .and_then(|r| serde_json::from_str::<archconfig::AZenithConfig>(r).ok())
+        .map(|cfg| config_anomalies(&cfg))
+        .unwrap_or_default();
     let last_good = safety::load_last_good(path).is_some();
     let last_good_ts = std::fs::metadata(safety::last_good_path(path))
         .ok()
@@ -588,6 +631,7 @@ pub fn handle_safety_status() -> c_int {
     let out = serde_json::json!({
         "config_exists": config_exists,
         "config_valid": config_valid,
+        "config_warnings": config_warnings,
         "last_good": last_good,
         "last_good_ts": last_good_ts,
         "attempts": safety::read_attempts(path),
