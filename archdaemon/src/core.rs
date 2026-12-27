@@ -420,7 +420,7 @@ pub struct BoostState {
 // ---------------------------------------------------------------------------
 // DaemonContext
 // ---------------------------------------------------------------------------
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct DaemonContext {
     pub is_initialize_complete: bool,
     pub dnd_enabled: bool,
@@ -450,6 +450,7 @@ pub struct DaemonContext {
     pub guard: GuardState,
     pub boost: BoostState,
     pub automation: crate::automation::AutomationEngine,
+    pub recorder: crate::recorder::Recorder,
     /// Last raw Battery Saver reading and the debounced value actually acted
     /// on. Android toggles Battery Saver around the 15% mark, so acting on the
     /// raw flag made the daemon bounce Eco <-> Balanced every few seconds.
@@ -482,6 +483,7 @@ impl DaemonContext {
             guard: GuardState::default(),
             boost: BoostState::default(),
             automation: crate::automation::AutomationEngine::default(),
+            recorder: crate::recorder::Recorder::new(),
             low_power_raw: false,
             low_power_active: false,
             low_power_changed_ms: 0,

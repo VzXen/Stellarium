@@ -371,6 +371,16 @@ impl App {
                 .as_ref()
                 .map(|draft| draft.profile.to_string())
                 .unwrap_or_else(|| "2".to_string()),
+            "automation_action" => self
+                .pending_automation
+                .as_ref()
+                .map(|draft| draft.action.clone())
+                .unwrap_or_else(|| "profile".to_string()),
+            "automation_refresh_rate" | "automation_tweak_key" => self
+                .pending_automation
+                .as_ref()
+                .map(|draft| draft.action_value.clone())
+                .unwrap_or_default(),
             key if key.starts_with("profileRefresh_") => key
                 .strip_prefix("profileRefresh_")
                 .and_then(|raw| raw.parse::<u8>().ok())
@@ -1121,6 +1131,66 @@ impl App {
                     ("unplugged", "Charger disconnected", "When the charger is unplugged"),
                 ]),
             },
+            "automation_action" => ChoiceSpec {
+                title: "What should this rule do?".into(),
+                subtitle: "Pick the action the daemon runs when the trigger matches.".into(),
+                foot: "The daemon applies the action through the normal config path, so each change is recorded in the audit log with the automation source. Rules can also be tested from the list without changing anything.".into(),
+                options: opts(&[
+                    ("profile", "Switch profile", "Performance, Balanced or Eco"),
+                    ("bypass_on", "Bypass charging on", "Enable charging bypass"),
+                    ("bypass_off", "Bypass charging off", "Disable charging bypass"),
+                    ("refresh_rate", "Refresh rate", "Auto or a fixed Hz"),
+                    ("thermal_core_on", "ThermalCore on", "Enable ThermalCore"),
+                    ("thermal_core_off", "ThermalCore off", "Disable ThermalCore"),
+                    ("recorder_start", "Start FPS recorder", "Record the running game"),
+                    ("recorder_stop", "Stop FPS recorder", "Finalize the recording"),
+                    ("dnd_on", "Do Not Disturb on", "Enable DND"),
+                    ("dnd_off", "Do Not Disturb off", "Disable DND"),
+                    ("tweak_on", "Turn a tweak on", "Enable one boolean setting"),
+                    ("tweak_off", "Turn a tweak off", "Disable one boolean setting"),
+                ]),
+            },
+            "automation_refresh_rate" => ChoiceSpec {
+                title: "Refresh rate".into(),
+                subtitle: "Rate applied when the rule fires".into(),
+                foot: "Auto clears the per-app refresh-rate overrides so Android chooses; a fixed rate applies it through the daemon refresh-rate helper.".into(),
+                options: opts(&[
+                    ("auto", "Auto", "Let Android pick the rate"),
+                    ("60", "60 Hz", "Fixed 60 Hz"),
+                    ("90", "90 Hz", "Fixed 90 Hz"),
+                    ("120", "120 Hz", "Fixed 120 Hz"),
+                    ("144", "144 Hz", "Fixed 144 Hz"),
+                ]),
+            },
+            "automation_tweak_key" => ChoiceSpec {
+                title: "Tweak to change".into(),
+                subtitle: "Only boolean settings can be switched by a rule".into(),
+                foot: "The after value is written to config.json with the automation audit source. Core switches such as auto_mode, disable_tweak and bypass_path are intentionally not available.".into(),
+                options: opts(&[
+                    ("launch_boost", "Launch boost", "Boost on game launch"),
+                    ("thermal_guard", "Thermal guard", "Throttle near the temperature cap"),
+                    ("sustained_gaming", "Sustained gaming", "Long-session governor profile"),
+                    ("dynamic_gpu_cap", "Dynamic GPU cap", "Adapt GPU ceiling"),
+                    ("app_preload", "App preload", "Preload game libraries"),
+                    ("ged_aniso", "GED anisotropic", "Texture filtering tweak"),
+                    ("fstrim", "FSTRIM", "Trim free blocks on launch"),
+                    ("gaming_io", "Gaming I/O", "I/O tuning"),
+                    ("gaming_memory", "Gaming memory", "Memory tuning"),
+                    ("justintime", "Just-in-time compile", "JIT tuning"),
+                    ("kill_logd", "Kill logd", "Stop logging during games"),
+                    ("ksm", "KSM", "Kernel same-page merging"),
+                    ("schedtunes", "Schedtunes", "CPU scheduler tuning"),
+                    ("sf_image", "SF image pipeline", "SurfaceFlinger image pipeline"),
+                    ("sfl", "SurfaceFlinger latency", "SF latency tuning"),
+                    ("touch_rate", "Touch rate", "Touch sampling tweak"),
+                    ("ue4_affinity", "UE4 affinity", "Unreal Engine CPU affinity"),
+                    ("use_fpsgo", "MediaTek FPSGO", "Use FPSGO"),
+                    ("fpsged", "FPSGED", "FPSGO parameters"),
+                    ("mali_sched", "Mali scheduler", "GPU scheduling tweak"),
+                    ("clear_bg", "Clear background", "Free background apps"),
+                    ("disable_trace", "Disable tracing", "Turn off trace during games"),
+                ]),
+            },
             "automation_profile" => ChoiceSpec {
                 title: "Switch to profile".into(),
                 subtitle: "The profile this automation rule applies.".into(),
@@ -1442,9 +1512,19 @@ impl App {
             return;
         };
         if key == "automation_charging" {
-            // The choice reopens the profile sheet, so do not close it after.
+            // The choice opens the action picker next, so do not close it after.
             self.close_sheet();
             self.automation_set_charging(value);
+            return;
+        }
+        if key == "automation_action" {
+            self.close_sheet();
+            self.automation_set_action(value);
+            return;
+        }
+        if key == "automation_refresh_rate" || key == "automation_tweak_key" {
+            self.close_sheet();
+            self.automation_set_action_value(value);
             return;
         }
         if key == "automation_profile" {

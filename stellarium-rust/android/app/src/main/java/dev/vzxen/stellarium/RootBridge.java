@@ -1283,6 +1283,66 @@ public final class RootBridge {
         if (profile < 1 || profile > 3) {
             return false;
         }
+        int priority = rule.optInt("priority", 0);
+        if (priority < -999 || priority > 999) {
+            return false;
+        }
+        int lockMinutes = rule.optInt("lock_minutes", 0);
+        if (lockMinutes < 0 || lockMinutes > 720) {
+            return false;
+        }
+        String action = rule.optString("action", "profile");
+        String actionValue = rule.optString("action_value", "");
+        switch (action) {
+            case "profile":
+                if (!actionValue.isEmpty()) {
+                    try {
+                        int target = Integer.parseInt(actionValue);
+                        if (target < 1 || target > 3) {
+                            return false;
+                        }
+                    } catch (NumberFormatException error) {
+                        return false;
+                    }
+                }
+                break;
+            case "refresh_rate":
+                if (!actionValue.equals("auto")) {
+                    try {
+                        int hz = Integer.parseInt(actionValue);
+                        if (hz < 30 || hz > 240) {
+                            return false;
+                        }
+                    } catch (NumberFormatException error) {
+                        return false;
+                    }
+                }
+                break;
+            case "tweak_on":
+            case "tweak_off":
+                if (!actionValue.matches("[a-z][a-z0-9_]{0,47}")
+                        || actionValue.equals("auto_mode")
+                        || actionValue.equals("disable_tweak")
+                        || actionValue.equals("bypass_path")
+                        || actionValue.equals("bypass_chg")) {
+                    return false;
+                }
+                break;
+            case "bypass_on":
+            case "bypass_off":
+            case "thermal_core_on":
+            case "thermal_core_off":
+            case "recorder_start":
+            case "recorder_stop":
+            case "dnd_on":
+            case "dnd_off":
+                if (!actionValue.isEmpty()) {
+                    return false;
+                }
+                break;
+            default:
+                return false;
+        }
         switch (trigger) {
             case "time":
                 return value.matches("([01]?\\d|2[0-3]):[0-5]?\\d");

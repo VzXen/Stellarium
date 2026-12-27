@@ -298,6 +298,54 @@ pub fn read_int(path: impl AsRef<Path>) -> Option<i64> {
     std::fs::read_to_string(path.as_ref()).ok()?.trim().parse::<i64>().ok()
 }
 
+impl std::fmt::Debug for Recorder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Recorder")
+            .field("active", &self.active.is_some())
+            .finish()
+    }
+}
+
+impl Default for Recorder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Automation actions bypass the manual-command debounce so a stop followed
+/// by a rule-driven start at the same tick still takes effect.
+pub fn automation_action(ctx: &mut DaemonContext, cmd: &str) {
+    let mut rec = std::mem::take(&mut ctx.recorder);
+    rec.last_cmd_millis = 0;
+    rec.handle_cmd(ctx, cmd);
+    ctx.recorder = rec;
+}
+
+/// Recorder command through the shared context (used by inotify API files).
+pub fn run_cmd(ctx: &mut DaemonContext, cmd: &str) {
+    let mut rec = std::mem::take(&mut ctx.recorder);
+    rec.handle_cmd(ctx, cmd);
+    ctx.recorder = rec;
+}
+
+pub fn finalize_ctx(ctx: &mut DaemonContext, reason: StopReason) {
+    let mut rec = std::mem::take(&mut ctx.recorder);
+    rec.finalize(ctx, reason);
+    ctx.recorder = rec;
+}
+
+pub fn tick_ctx(ctx: &mut DaemonContext) {
+    let mut rec = std::mem::take(&mut ctx.recorder);
+    rec.tick(ctx);
+    ctx.recorder = rec;
+}
+
+pub fn tick_auto_record_ctx(ctx: &mut DaemonContext) {
+    let mut rec = std::mem::take(&mut ctx.recorder);
+    rec.tick_auto_record(ctx);
+    ctx.recorder = rec;
+}
+
 impl Recorder {
     pub fn new() -> Self {
         Self { active: None, last_cmd_millis: 0, auto_suppressed_pkg: None }

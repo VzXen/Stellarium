@@ -3120,13 +3120,30 @@
                     </div>
 
                     <div class="gs-set-pane" data-gs-pane="automation">
-                      <header><h2>Automation</h2><p>Switch profiles on a schedule, battery level, charger change or Game Space launch.</p></header>
+                      <header><h2>Automation</h2><p>Run an action on a schedule, battery level, charger change, temperature, screen state or Game Space launch.</p></header>
                       <div class="gs-set-grid">
                         <div class="gs-set-row">
                           <span class="gs-set-icon"><svg class="i"><use href="#i-clock"/></svg></span>
                           <span class="gs-set-main"><strong>Rule host</strong><small id="automationHostNote">Rules are evaluated by the AZenith daemon, even when Stellarium is closed.</small></span>
                           <span class="chip chip-dim" id="automationHostChip">Host offline</span>
                         </div>
+                      </div>
+                      <div class="gs-set-grid gs-recorder-list" role="group" aria-label="Automation presets">
+                        <button class="gs-set-row" data-action="automation-preset" data-preset="night_eco">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                          <span class="gs-set-main"><strong>Night Eco preset</strong><small>22:00 → Eco for 8 hours</small></span>
+                          <span class="gs-set-value">Add</span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-preset" data-preset="charging_game">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-zap"/></svg></span>
+                          <span class="gs-set-main"><strong>Charging Game preset</strong><small>Charger plugged → bypass charging on</small></span>
+                          <span class="gs-set-value">Add</span>
+                        </button>
+                        <button class="gs-set-row" data-action="automation-preset" data-preset="thermal_pause">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-thermometer"/></svg></span>
+                          <span class="gs-set-main"><strong>Thermal Pause preset</strong><small>SoC ≥ 45°C → Balanced</small></span>
+                          <span class="gs-set-value">Add</span>
+                        </button>
                       </div>
                       <div class="gs-set-grid gs-auto-add-grid" role="group" aria-label="Add automation rule">
                         <button class="gs-set-row" data-action="automation-add" data-trigger="time">
@@ -3170,7 +3187,7 @@
                           <span class="gs-set-value">Run</span>
                         </button>
                       </div>
-                      <p class="gs-pane-note">Rules are stored in /data/adb/.config/AZenith/automation.json and evaluated by the AZenith daemon even while Stellarium is closed. Without the daemon, the app falls back to checking time, battery, charger and temperature rules only while Stellarium is open.</p>
+                      <p class="gs-pane-note">Rules are stored in /data/adb/.config/AZenith/automation.json and evaluated by the AZenith daemon even while Stellarium is closed. Each rule can switch profile, toggle bypass charging, set the refresh rate, toggle ThermalCore or DND, start/stop the FPS recorder or change one boolean tweak. Higher-priority rules win when several match, and a profile rule with a lock pauses other rules until the timer expires. Without the daemon, the app falls back to checking time, battery, charger and temperature profile rules only while Stellarium is open.</p>
                     </div>
 
                     <div class="gs-set-pane" data-gs-pane="appearance">

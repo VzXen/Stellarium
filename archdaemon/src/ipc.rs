@@ -25,7 +25,7 @@ use crate::core::{
 use crate::log_info;
 use crate::monitor::{read_app_status, reload_gamelist_cache};
 use crate::profile::{apply_balanced_profile, update_game_info};
-use crate::recorder::{Recorder, RECORD_CMD_PATH};
+use crate::recorder::RECORD_CMD_PATH;
 use crate::sysprop::set;
 use crate::fileops;
 
@@ -166,7 +166,6 @@ fn add_file_watch(fd: i32, path: &str) -> i32 {
 pub fn process_inotify_events(
     inotify_fd: i32,
     ctx: &mut DaemonContext,
-    rec: &mut Recorder,
     timeout_ms: i32,
 ) -> bool {
     if inotify_fd < 0 {
@@ -176,7 +175,7 @@ pub fn process_inotify_events(
     // Re-arm API file watches whose inode was replaced (rename-based writes)
     // or missing at setup. No-op when both are live. A watch that appears
     // late (first `record_cmd`) is processed immediately on arming.
-    retry_api_file_watches(inotify_fd, ctx, rec);
+    retry_api_file_watches(inotify_fd, ctx);
 
     let pipe_read = crate::core::JAVA_LOCK_PIPE_READ
         .get()
@@ -230,7 +229,7 @@ pub fn process_inotify_events(
         event_count += 1;
         let buf = &aligned.0;
         for_each_inotify_event(buf, len as usize, |wd, name, mask| {
-            process_event(ctx, wd, name, mask, rec);
+            process_event(ctx, wd, name, mask);
         });
     }
     if event_count > 0 {
@@ -274,7 +273,7 @@ fn for_each_inotify_event<F: FnMut(i32, &str, u32)>(buf: &[u8], len: usize, mut 
 
 /// Re-add the API file watches whose inode was replaced (rename-based
 /// writers) or was missing at setup.
-fn retry_api_file_watches(inotify_fd: i32, ctx: &mut DaemonContext, rec: &mut Recorder) {
+fn retry_api_file_watches(inotify_fd: i32, ctx: &mut DaemonContext) {
     if WD_API_PROFILE.load(Ordering::Relaxed) < 0 {
         let wd = add_file_watch(inotify_fd, API_PROFILE_PATH);
         WD_API_PROFILE.store(wd, Ordering::Relaxed);
@@ -293,7 +292,7 @@ fn retry_api_file_watches(inotify_fd: i32, ctx: &mut DaemonContext, rec: &mut Re
                 // The file was created while we had no watch (e.g. the very first
                 // command): process its content now.
                 if let Ok(s) = std::fs::read_to_string(RECORD_CMD_PATH) {
-                    rec.handle_cmd(ctx, s.trim());
+                    crate::recorder::run_cmd(ctx, s.trim());
                 }
             }
         }
@@ -302,7 +301,7 @@ fn retry_api_file_watches(inotify_fd: i32, ctx: &mut DaemonContext, rec: &mut Re
 
 /// Handle one API file-watch event (no name): read & apply the file's fresh
 /// content, then re-arm the watch if the inode was replaced (rename).
-fn process_api_file_event(ctx: &mut DaemonContext, wd: i32, mask: u32, rec: &mut Recorder) {
+fn process_api_file_event(ctx: &mut DaemonContext, wd: i32, mask: u32) {
     // NOTE: process content FIRST — re-arming updates the stored wd, and the
     // event's wd refers to the OLD inode watch.
     if wd == WD_API_PROFILE.load(Ordering::Relaxed) {
@@ -317,7 +316,7 @@ fn process_api_file_event(ctx: &mut DaemonContext, wd: i32, mask: u32, rec: &mut
         }
     } else if  wd == WD_REC_CMD.load(Ordering::Relaxed) {
         if let Ok(s) = crate::fileops::read_string_result(RECORD_CMD_PATH) {
-            rec.handle_cmd(ctx, s.trim());
+            crate::recorder::run_cmd(ctx, s.trim());
         }
     } else if wd == WD_API_MODES.load(Ordering::Relaxed) {
         if let Ok(fp) = std::fs::File::open(DAEMON_MODES) {
@@ -382,11 +381,10 @@ fn process_event(
     wd: i32,
     name: &str,
     mask: u32,
-    rec: &mut Recorder,
 ) {
     // File-watch events (API/ files) have no name — route by wd.
     if name.is_empty() {
-        process_api_file_event(ctx, wd, mask, rec);
+        process_api_file_event(ctx, wd, mask);
         return;
     }
 
@@ -546,6 +544,12 @@ fn process_event(
         }
         _ => {}
     }
+}
+
+/// Lets daemon automation apply a config change through the same watcher
+/// path used for app edits, so in-memory state and hardware re-apply line up.
+pub(crate) fn apply_config_change_from_automation(ctx: &mut DaemonContext) {
+    handle_config_json_event(ctx);
 }
 
 fn handle_config_json_event(ctx: &mut DaemonContext) {

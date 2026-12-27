@@ -540,6 +540,11 @@ pub struct AutomationRule {
     pub trigger: String,
     pub value: String,
     pub profile: u8,
+    pub action: String,
+    pub action_value: String,
+    pub priority: i32,
+    pub lock_minutes: u32,
+    pub name: String,
     pub enabled: bool,
 }
 
@@ -550,6 +555,11 @@ impl Default for AutomationRule {
             trigger: "game".into(),
             value: "any".into(),
             profile: 2,
+            action: "profile".into(),
+            action_value: String::new(),
+            priority: 0,
+            lock_minutes: 0,
+            name: String::new(),
             enabled: true,
         }
     }
@@ -561,6 +571,10 @@ pub struct AutomationDraft {
     pub trigger: String,
     pub value: String,
     pub profile: u8,
+    pub action: String,
+    pub action_value: String,
+    pub priority: i32,
+    pub lock_minutes: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -791,6 +805,7 @@ pub enum ModalAction {
     ClearLogs,
     DnsHostname,
     AutomationValue,
+    AutomationLock,
     RestoreStock,
 }
 

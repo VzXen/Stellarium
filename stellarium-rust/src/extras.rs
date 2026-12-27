@@ -202,32 +202,112 @@ pub fn sanitize_rule(trigger: &str, value: &str, profile: u8) -> Option<(String,
     }
 }
 
-/// Loads persisted rules, dropping malformed entries.
-pub fn sanitize_loaded_rules(raw: Vec<AutomationRule>) -> Vec<AutomationRule> {
-    let mut out = Vec::new();
-    for rule in raw.into_iter().take(32) {
-        let id: String = rule
-            .id
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-            .take(48)
-            .collect();
-        if id.is_empty() {
-            continue;
-        }
-        let Some((trigger, value, profile)) =
-            sanitize_rule(&rule.trigger, &rule.value, rule.profile)
-        else {
-            continue;
-        };
-        out.push(AutomationRule {
-            id,
-            trigger,
-            value,
-            profile,
-            enabled: rule.enabled,
-        });
+pub fn canonical_action(action: &str) -> &'static str {
+    match action.trim() {
+        "bypass_on" => "bypass_on",
+        "bypass_off" => "bypass_off",
+        "refresh_rate" => "refresh_rate",
+        "thermal_core_on" => "thermal_core_on",
+        "thermal_core_off" => "thermal_core_off",
+        "recorder_start" => "recorder_start",
+        "recorder_stop" => "recorder_stop",
+        "dnd_on" => "dnd_on",
+        "dnd_off" => "dnd_off",
+        "tweak_on" => "tweak_on",
+        "tweak_off" => "tweak_off",
+        _ => "profile",
     }
+}
+
+fn valid_tweak_key(key: &str) -> bool {
+    let mut chars = key.chars();
+    let Some(first) = chars.next() else { return false; };
+    if !first.is_ascii_lowercase() { return false; }
+    if key.len() > 48
+        || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    {
+        return false;
+    }
+    !matches!(key, "auto_mode" | "disable_tweak" | "bypass_path" | "bypass_chg")
+}
+
+/// Canonicalizes a complete rule including action, priority and lock.
+pub fn sanitize_full_rule(rule: &AutomationRule) -> Option<AutomationRule> {
+    let id: String = rule
+        .id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(48)
+        .collect();
+    if id.is_empty() {
+        return None;
+    }
+    let action = canonical_action(&rule.action);
+    let raw_action_value = rule.action_value.trim();
+    let (profile, action_value) = match action {
+        "profile" => {
+            let parsed = if raw_action_value.is_empty() {
+                rule.profile
+            } else {
+                raw_action_value.parse::<u8>().unwrap_or(0)
+            };
+            let profile = if (1..=3).contains(&parsed) {
+                parsed
+            } else if (1..=3).contains(&rule.profile) {
+                rule.profile
+            } else {
+                return None;
+            };
+            (profile, profile.to_string())
+        }
+        "refresh_rate" => {
+            let value = if raw_action_value.eq_ignore_ascii_case("auto") {
+                "auto".to_string()
+            } else {
+                let hz: u32 = raw_action_value.parse().ok()?;
+                if !(30..=240).contains(&hz) { return None; }
+                hz.to_string()
+            };
+            (2, value)
+        }
+        "tweak_on" | "tweak_off" => {
+            if !valid_tweak_key(raw_action_value) {
+                return None;
+            }
+            (2, raw_action_value.to_string())
+        }
+        _ => (2, String::new()),
+    };
+    let (trigger, value, _) = sanitize_rule(&rule.trigger, &rule.value, profile)?;
+    let name: String = rule
+        .name
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(48)
+        .collect();
+    Some(AutomationRule {
+        id,
+        trigger,
+        value,
+        profile,
+        action: action.to_string(),
+        action_value,
+        priority: rule.priority.clamp(-999, 999),
+        lock_minutes: rule.lock_minutes.min(720),
+        name,
+        enabled: rule.enabled,
+    })
+}
+
+/// Loads persisted rules, dropping malformed entries and sorting by priority.
+pub fn sanitize_loaded_rules(raw: Vec<AutomationRule>) -> Vec<AutomationRule> {
+    let mut out: Vec<AutomationRule> = raw
+        .into_iter()
+        .take(32)
+        .filter_map(|rule| sanitize_full_rule(&rule))
+        .collect();
+    out.sort_by(|a, b| b.priority.cmp(&a.priority));
     out
 }
 
@@ -250,60 +330,63 @@ pub fn rule_icon(trigger: &str) -> &'static str {
     }
 }
 
+pub fn rule_action_label(rule: &AutomationRule) -> String {
+    match rule.action.as_str() {
+        "bypass_on" => "Bypass charging on".into(),
+        "bypass_off" => "Bypass charging off".into(),
+        "refresh_rate" => {
+            if rule.action_value == "auto" {
+                "Refresh rate Auto".into()
+            } else {
+                format!("Refresh rate {} Hz", rule.action_value)
+            }
+        }
+        "thermal_core_on" => "ThermalCore on".into(),
+        "thermal_core_off" => "ThermalCore off".into(),
+        "recorder_start" => "Start FPS recorder".into(),
+        "recorder_stop" => "Stop FPS recorder".into(),
+        "dnd_on" => "Do Not Disturb on".into(),
+        "dnd_off" => "Do Not Disturb off".into(),
+        "tweak_on" => format!("{} on", rule.action_value),
+        "tweak_off" => format!("{} off", rule.action_value),
+        _ => rule_profile_label(rule.profile).to_string(),
+    }
+}
+
 /// One-line description shared by the rule list and its toast.
 pub fn rule_summary(rule: &AutomationRule) -> String {
-    match rule.trigger.as_str() {
-        "time" => format!("At {} → {}", rule.value, rule_profile_label(rule.profile)),
-        "battery" => format!(
-            "Battery at or below {}% → {}",
-            rule.value,
-            rule_profile_label(rule.profile)
-        ),
+    let target = rule_action_label(rule);
+    let base = match rule.trigger.as_str() {
+        "time" => format!("At {} → {}", rule.value, target),
+        "battery" => format!("Battery at or below {}% → {}", rule.value, target),
         "charging" => format!(
             "Charger {} → {}",
-            if rule.value == "unplugged" {
-                "unplugged"
-            } else {
-                "plugged in"
-            },
-            rule_profile_label(rule.profile)
+            if rule.value == "unplugged" { "unplugged" } else { "plugged in" },
+            target
         ),
-        "temp" => format!(
-            "SoC at or above {}°C → {}",
-            rule.value,
-            rule_profile_label(rule.profile)
-        ),
-        "screen_on" => format!(
-            "Screen on → {}",
-            rule_profile_label(rule.profile)
-        ),
-        "screen_off" => format!(
-            "Screen off → {}",
-            rule_profile_label(rule.profile)
-        ),
+        "temp" => format!("SoC at or above {}°C → {}", rule.value, target),
+        "screen_on" => format!("Screen on → {}", target),
+        "screen_off" => format!("Screen off → {}", target),
         "game" => {
             if rule.value == "any" {
-                format!("Game starts → {}", rule_profile_label(rule.profile))
+                format!("Game starts → {}", target)
             } else {
-                format!(
-                    "Launch {} → {}",
-                    rule.value,
-                    rule_profile_label(rule.profile)
-                )
+                format!("Launch {} → {}", rule.value, target)
             }
         }
         "game_stop" => {
             if rule.value == "any" {
-                format!("Game closes → {}", rule_profile_label(rule.profile))
+                format!("Game closes → {}", target)
             } else {
-                format!(
-                    "{} closes → {}",
-                    rule.value,
-                    rule_profile_label(rule.profile)
-                )
+                format!("{} closes → {}", rule.value, target)
             }
         }
-        _ => format!("Rule → {}", rule_profile_label(rule.profile)),
+        _ => format!("Rule → {}", target),
+    };
+    if rule.lock_minutes > 0 {
+        format!("{} · locks {}m", base, rule.lock_minutes)
+    } else {
+        base
     }
 }
 
@@ -374,14 +457,17 @@ pub fn eval_automation_rule(
 
 /// First enabled game-launch rule matching `pkg` (or `any`).
 pub fn matching_game_rule(rules: &[AutomationRule], pkg: &str) -> Option<(u8, String)> {
-    rules
+    let mut matches: Vec<&AutomationRule> = rules
         .iter()
-        .find(|rule| {
+        .filter(|rule| {
             rule.enabled
+                && rule.action == "profile"
                 && rule.trigger == "game"
                 && (rule.value == "any" || rule.value == pkg)
         })
-        .map(|rule| (rule.profile, rule_summary(rule)))
+        .collect();
+    matches.sort_by(|a, b| b.priority.cmp(&a.priority));
+    matches.first().map(|rule| (rule.profile, rule_summary(rule)))
 }
 
 /// Text shown for an automation rule value in sheet/row contexts.
@@ -1389,6 +1475,22 @@ impl App {
             self.automation_last_fired.clear();
             self.automation_last_fired_at = 0;
         }
+        if let Some(remaining) = value
+            .get("status")
+            .and_then(|status| status.get("lock"))
+            .and_then(|lock| lock.get("remaining_secs"))
+            .and_then(Value::as_u64)
+        {
+            if remaining > 0 {
+                let minutes = (remaining + 59) / 60;
+                let prefix = format!("Profile locked {}m", minutes);
+                self.automation_last_fired = if self.automation_last_fired.is_empty() {
+                    prefix
+                } else {
+                    format!("{} · {}", prefix, self.automation_last_fired)
+                };
+            }
+        }
     }
 
     pub fn render_automation(&self) {
@@ -1463,6 +1565,7 @@ impl App {
   <button class="switch {on}" data-action="automation-toggle" data-rule-id="{id}" role="switch" aria-checked="{checked}" aria-label="Toggle automation rule">
     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
   </button>
+  <button class="reset-btn" data-action="automation-test" data-rule-id="{id}" aria-label="Test automation rule" title="Test rule (dry run)"><svg class="i"><use href="#i-play"/></svg></button>
   <button class="reset-btn" data-action="automation-delete" data-rule-id="{id}" aria-label="Delete automation rule" title="Delete rule"><svg class="i"><use href="#i-trash"/></svg></button>
 </div>"##,
                         icon = rule_icon(&rule.trigger),
@@ -1493,16 +1596,18 @@ impl App {
                     _ => String::new(),
                 },
                 profile: 2,
+                action: "profile".into(),
+                action_value: String::new(),
+                priority: 0,
+                lock_minutes: 0,
             },
             _ => return,
         };
         self.pending_automation = Some(draft);
         match trigger {
-            "game" | "game_stop" | "screen_on" | "screen_off" => {
-                self.open_choice("automation_profile")
-            }
             "charging" => self.open_choice("automation_charging"),
-            _ => self.prompt_automation_value(),
+            "time" | "battery" | "temp" => self.prompt_automation_value(),
+            _ => self.open_choice("automation_action"),
         }
     }
 
@@ -1519,7 +1624,7 @@ impl App {
         options.tone = "neutral".into();
         match draft.trigger.as_str() {
             "time" => {
-                options.body = "When the clock reaches this 24-hour time, the profile changes once."
+                options.body = "When the clock reaches this 24-hour time, the rule runs once."
                     .into();
                 options.icon = "i-clock".into();
                 options.input = Some(ModalInput {
@@ -1531,7 +1636,7 @@ impl App {
             }
             "battery" => {
                 options.body =
-                    "When the battery drops to or below this percentage, the profile changes once."
+                    "When the battery drops to or below this percentage, the rule runs once."
                         .into();
                 options.icon = "i-battery".into();
                 options.input = Some(ModalInput {
@@ -1543,7 +1648,7 @@ impl App {
             }
             "temp" => {
                 options.body =
-                    "When the SoC reaches or exceeds this temperature in °C, the profile changes once."
+                    "When the SoC reaches or exceeds this temperature in °C, the rule runs once."
                         .into();
                 options.icon = "i-thermometer".into();
                 options.input = Some(ModalInput {
@@ -1593,7 +1698,7 @@ impl App {
         };
         draft.value = normalized;
         self.pending_automation = Some(draft);
-        self.open_choice("automation_profile");
+        self.open_choice("automation_action");
         true
     }
 
@@ -1605,7 +1710,30 @@ impl App {
                 "plugged".into()
             };
         }
-        self.open_choice("automation_profile");
+        self.open_choice("automation_action");
+    }
+
+    /// User picked what the rule should do next. Actions that need a value
+    /// open a second choice; the rest commit immediately.
+    pub fn automation_set_action(&mut self, action: &str) {
+        let action = canonical_action(action).to_string();
+        if let Some(draft) = self.pending_automation.as_mut() {
+            draft.action = action.clone();
+            draft.action_value.clear();
+        }
+        match action.as_str() {
+            "profile" => self.open_choice("automation_profile"),
+            "refresh_rate" => self.open_choice("automation_refresh_rate"),
+            "tweak_on" | "tweak_off" => self.open_choice("automation_tweak_key"),
+            _ => self.automation_commit(),
+        }
+    }
+
+    pub fn automation_set_action_value(&mut self, value: &str) {
+        if let Some(draft) = self.pending_automation.as_mut() {
+            draft.action_value = value.trim().to_string();
+        }
+        self.automation_commit();
     }
 
     /// Persists rules to the localStorage mirror and the daemon automation
@@ -1624,27 +1752,57 @@ impl App {
     }
 
     pub fn automation_finish(&mut self, profile: u8) {
-        let Some(draft) = self.pending_automation.take() else {
-            return;
-        };
-        let Some((trigger, value, profile)) =
-            sanitize_rule(&draft.trigger, &draft.value, profile)
-        else {
-            self.toast("That automation rule is not valid", "alert");
-            return;
-        };
+        if let Some(draft) = self.pending_automation.as_mut() {
+            draft.action = "profile".into();
+            draft.profile = profile;
+            draft.action_value = profile.to_string();
+        }
+        let mut options = ModalOptions::new("Profile lock");
+        options.body = "Optional. Hold this profile and pause other rules for the chosen number of minutes. Enter 0 for no lock.".into();
+        options.icon = "i-lock".into();
+        options.tone = "neutral".into();
+        options.input = Some(ModalInput {
+            value: "0".into(),
+            placeholder: "Minutes (0-720)".into(),
+            max_length: 3,
+            label: "Lock minutes".into(),
+        });
+        options.confirm_label = "Save rule".into();
+        options.action = Some(ModalAction::AutomationLock);
+        self.open_modal(options);
+    }
+
+    pub fn automation_finish_with_lock(&mut self, minutes: u32) {
+        if let Some(draft) = self.pending_automation.as_mut() {
+            draft.lock_minutes = minutes;
+        }
+        self.automation_commit();
+    }
+
+    fn push_new_rule(&mut self, draft: AutomationDraft, name: &str) -> bool {
         self.automation_seq = self.automation_seq.wrapping_add(1);
         let stamp = js_sys::Date::now() as u64;
         let id = format!("rule-{stamp:x}-{}", self.automation_seq);
-        let rule = AutomationRule {
-            id: id.clone(),
-            trigger,
-            value,
-            profile,
+        let raw = AutomationRule {
+            id,
+            trigger: draft.trigger,
+            value: draft.value,
+            profile: draft.profile,
+            action: draft.action,
+            action_value: draft.action_value,
+            priority: draft.priority,
+            lock_minutes: draft.lock_minutes,
+            name: name.to_string(),
             enabled: true,
         };
+        let Some(rule) = sanitize_full_rule(&raw) else {
+            self.toast("That automation rule is not valid", "alert");
+            return false;
+        };
+        let id = rule.id.clone();
         let summary = rule_summary(&rule);
         self.automation_rules.push(rule);
+        self.automation_rules.sort_by(|a, b| b.priority.cmp(&a.priority));
         self.automation_active.remove(&id);
         self.automation_fired.remove(&id);
         self.automation_migrated = true;
@@ -1657,6 +1815,75 @@ impl App {
             self.toast(&format!("Automation · {summary}"), "sparkles");
         }
         self.render_automation();
+        true
+    }
+
+    fn automation_commit(&mut self) {
+        let Some(draft) = self.pending_automation.take() else {
+            return;
+        };
+        self.push_new_rule(draft, "");
+    }
+
+    /// Adds one of the built-in starter presets. The user can edit or delete
+    /// the resulting rule like any other rule.
+    pub fn automation_add_preset(&mut self, key: &str) {
+        let draft = match key {
+            "night_eco" => AutomationDraft {
+                trigger: "time".into(),
+                value: "22:00".into(),
+                profile: 3,
+                action: "profile".into(),
+                action_value: "3".into(),
+                priority: 10,
+                lock_minutes: 480,
+            },
+            "charging_game" => AutomationDraft {
+                trigger: "charging".into(),
+                value: "plugged".into(),
+                profile: 2,
+                action: "bypass_on".into(),
+                action_value: String::new(),
+                priority: 20,
+                lock_minutes: 0,
+            },
+            "thermal_pause" => AutomationDraft {
+                trigger: "temp".into(),
+                value: "45".into(),
+                profile: 2,
+                action: "profile".into(),
+                action_value: "2".into(),
+                priority: 30,
+                lock_minutes: 0,
+            },
+            _ => return,
+        };
+        let name = match key {
+            "night_eco" => "Night Eco",
+            "charging_game" => "Charging Game",
+            _ => "Thermal Pause",
+        };
+        self.push_new_rule(draft, name);
+    }
+
+    /// Dry-run preview for one rule: shows exactly what the rule would do
+    /// without writing config, rule state or audit entries.
+    pub fn automation_test(&mut self, id: &str) {
+        let Some(rule) = self.automation_rules.iter().find(|rule| rule.id == id) else {
+            return;
+        };
+        let summary = rule_summary(rule);
+        let mut options = ModalOptions::new(if rule.name.is_empty() { "Test automation rule" } else { rule.name.as_str() });
+        options.icon = "i-sparkles".into();
+        options.tone = "neutral".into();
+        options.body = format!(
+            "{summary}\n\nDry run: nothing changed now. When the trigger matches, the daemon runs: {} ({}){}.",
+            rule_action_label(rule),
+            rule.action_value,
+            if rule.priority != 0 { format!(" · priority {}", rule.priority) } else { String::new() }
+        );
+        options.confirm_label = "Close".into();
+        self.open_modal(options);
     }
 
     pub fn automation_toggle(&mut self, id: &str) {
@@ -1803,6 +2030,11 @@ mod tests {
             trigger,
             value,
             profile,
+            action: "profile".into(),
+            action_value: profile.to_string(),
+            priority: 0,
+            lock_minutes: 0,
+            name: String::new(),
             enabled: true,
         }
     }
@@ -1927,6 +2159,7 @@ mod tests {
                 value: "7:00".into(),
                 profile: 1,
                 enabled: true,
+                ..AutomationRule::default()
             },
             AutomationRule {
                 id: "".into(),
@@ -1934,6 +2167,7 @@ mod tests {
                 value: "08:00".into(),
                 profile: 1,
                 enabled: true,
+                ..AutomationRule::default()
             },
             AutomationRule {
                 id: "bad-1".into(),
@@ -1941,6 +2175,7 @@ mod tests {
                 value: "900".into(),
                 profile: 2,
                 enabled: true,
+                ..AutomationRule::default()
             },
         ];
         let clean = sanitize_loaded_rules(loaded);

@@ -101,8 +101,7 @@ pub fn main_daemon() -> c_int {
     // sure a fresh daemon starts from a normal charging state.
     crate::bypass::restore_auto_cutoff();
 
-    let mut recorder = crate::recorder::Recorder::new();
-    recorder.recover(&ctx);
+    ctx.recorder.recover(&ctx);
     let mut summary = crate::session_summary::SessionSummary::new();
     let mut last_health_mark = std::time::Instant::now();
     wait_for_java_companion(&mut ctx);
@@ -243,7 +242,7 @@ pub fn main_daemon() -> c_int {
         // Recorder sampling: wake exactly at the next sample deadline. A
         // fixed 1000 ms poll plus loop work drifts ~10 ms/tick and every
         // ~95 ticks tick() has to write two rows from one snapshot.
-        if let Some(ms) = recorder.ms_until_next_tick() {
+        if let Some(ms) = ctx.recorder.ms_until_next_tick() {
             if poll_timeout < 0 || poll_timeout > ms {
                 poll_timeout = ms;
             }
@@ -294,7 +293,7 @@ pub fn main_daemon() -> c_int {
             }
         }
 
-        let should_exit = process_inotify_events(inotify_fd, &mut ctx, &mut recorder, poll_timeout);
+        let should_exit = process_inotify_events(inotify_fd, &mut ctx, poll_timeout);
         need_loop = false;
 
         log_debug!("daemon", "tick focused={} screen={} mode={} game={} need_checkup={} poll_timeout={}",
@@ -308,7 +307,7 @@ pub fn main_daemon() -> c_int {
 
         if crate::core::java_daemon_died() {
             log_fatal!("daemon", "java companion lock released, stopping daemon");
-            recorder.finalize(&mut ctx, crate::recorder::StopReason::DaemonStop);
+            crate::recorder::finalize_ctx(&mut ctx, crate::recorder::StopReason::DaemonStop);
             notify("Daemon Error", "Java companion daemon crashed. Stopping AZenith.", false, 0, None);
             set("sys.azenith.service", "");
             set("sys.azenith.state", "stopped");
@@ -316,26 +315,26 @@ pub fn main_daemon() -> c_int {
         }
 
         if should_exit {
-            recorder.finalize(&mut ctx, crate::recorder::StopReason::DaemonStop);
+            crate::recorder::finalize_ctx(&mut ctx, crate::recorder::StopReason::DaemonStop);
             break;
         }
 
         if crate::util::exit_signal() {
             log_info!("daemon", "shutdown signal received, finalizing recorder");
-            recorder.finalize(&mut ctx, crate::recorder::StopReason::DaemonStop);
+            crate::recorder::finalize_ctx(&mut ctx, crate::recorder::StopReason::DaemonStop);
             break;
         }
 
         // Recorder sampling tick: runs before any `continue` path below so
         // profile logic can never starve it. Flushes/stops are driven from
         // here; sampling cadence comes from the 1s poll cap while active.
-        recorder.tick(&mut ctx);
-        recorder.tick_auto_record(&mut ctx);
+        crate::recorder::tick_ctx(&mut ctx);
+        crate::recorder::tick_auto_record_ctx(&mut ctx);
 
         // Session summary runs before any `continue` path as well, so the
         // notification is emitted even when the game closes inside a branch
         // that would otherwise skip the rest of the loop.
-        summary.tick(&ctx, recorder.is_active());
+        summary.tick(&ctx, ctx.recorder.is_active());
 
         let real_screen_state = get_screenstate(&ctx.current_system_cache);
 

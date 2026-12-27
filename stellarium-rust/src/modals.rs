@@ -422,6 +422,29 @@ impl App {
                     close = false;
                 }
             }
+            Some(ModalAction::AutomationLock) => {
+                let value = input.unwrap_or_default();
+                let minutes = if value.trim().is_empty() {
+                    Ok(0u32)
+                } else {
+                    value.trim().parse::<u32>().map_err(|_| ())
+                };
+                match minutes {
+                    Ok(minutes) if minutes <= 720 => {
+                        self.automation_finish_with_lock(minutes);
+                    }
+                    _ => {
+                        self.toast("Enter a lock between 0 and 720 minutes", "alert");
+                        if let Some(el) = dom::by_id("modalInput") {
+                            if let Some(field) = el.dyn_ref::<HtmlInputElement>() {
+                                let _ = field.focus();
+                                field.select();
+                            }
+                        }
+                        close = false;
+                    }
+                }
+            }
             None => {}
         }
         if close {

@@ -867,6 +867,14 @@ impl App {
                 self.automation_begin(&trigger);
             }
             "automation-run" => self.run_automation_tick(),
+            "automation-preset" => {
+                let preset = dom::get_attr_el(&action_el, "data-preset").unwrap_or_default();
+                self.automation_add_preset(&preset);
+            }
+            "automation-test" => {
+                let id = dom::get_attr_el(&action_el, "data-rule-id").unwrap_or_default();
+                self.automation_test(&id);
+            }
             "automation-toggle" => {
                 let id = dom::get_attr_el(&action_el, "data-rule-id").unwrap_or_default();
                 self.automation_toggle(&id);
