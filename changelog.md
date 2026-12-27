@@ -69,6 +69,7 @@
 - Stellarium Doctor now compares the module and app on their semantic version, so the pinned `5.7.1 (2847-...)` module.prop matches the `5.7.1` app instead of warning about a false mismatch
 - The module watchdog now also supervises the app monitoring companion: if it exits after an ActivityManager restart it is launched again before the daemon restarts, so the daemon no longer loops with "java companion absent" after a framework restart
 - Restore stock now stops every AZenith background process by scanning `/proc` and signalling the daemon, thermalcore, companion and FPS client directly instead of relying on `pkill -f`, so the app monitoring companion no longer survives a panic restore
+- The Stellarium Doctor recovery row no longer says `ago ago`, since the relative time already includes the suffix (`Stock settings restored · 6m ago · restored safe defaults`)
 
 ## Stellarium 5.7.0
 ### • Changelog

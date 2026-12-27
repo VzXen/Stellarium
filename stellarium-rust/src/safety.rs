@@ -818,7 +818,7 @@ impl App {
                 1,
                 "Recovery recorded".into(),
                 format!(
-                    "{} · {} ago · restored {}",
+                    "{} · {} · restored {}",
                     recovery_reason(&rec.reason),
                     relative_time(rec.at, state.now),
                     restored_source(&rec.restored_from)
