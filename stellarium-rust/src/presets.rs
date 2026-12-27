@@ -18,7 +18,9 @@ use crate::state::{App, AutomationRule};
 use crate::themes::{self, ThemePack, MAX_CUSTOM_PACKS};
 
 pub const SCHEMA: &str = "stellarium-preset";
+pub const PACK_SCHEMA: &str = "stellarium-preset-pack";
 pub const VERSION: u32 = 1;
+pub const MAX_PACK_PRESETS: usize = 50;
 const IMPORT_PREFIX: &str = "stellarium://import";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -201,6 +203,28 @@ pub fn validate_preset(mut file: PresetFile) -> Result<PresetFile, String> {
             file.data = serde_json::to_value(clean)
                 .map_err(|_| "Could not normalize theme preset".to_string())?;
         }
+        "pack" => {
+            let raw: Vec<PresetFile> = serde_json::from_value(file.data.clone())
+                .map_err(|_| "Preset pack contents are not valid".to_string())?;
+            if raw.is_empty() {
+                return Err("Preset pack is empty".into());
+            }
+            if raw.len() > MAX_PACK_PRESETS {
+                return Err(format!("Preset pack has more than {MAX_PACK_PRESETS} presets"));
+            }
+            let mut clean = Vec::new();
+            for item in raw {
+                if item.kind == "pack" {
+                    return Err("Preset packs cannot contain another pack".into());
+                }
+                clean.push(validate_preset(item)?);
+            }
+            if file.name.is_empty() {
+                file.name = format!("Community pack · {}", clean.len());
+            }
+            file.data = serde_json::to_value(clean)
+                .map_err(|_| "Could not normalize preset pack".to_string())?;
+        }
         _ => return Err("Unknown preset type".into()),
     }
     if file.name.is_empty() {
@@ -234,7 +258,24 @@ pub fn parse_preset_input(input: &str) -> Result<PresetFile, String> {
     if raw.len() > 64 * 1024 {
         return Err("Preset payload is too large".into());
     }
-    let file: PresetFile = serde_json::from_str(&raw)
+    let value: Value = serde_json::from_str(&raw)
+        .map_err(|_| "That text is not a Stellarium preset JSON".to_string())?;
+    if value.get("schema").and_then(|v| v.as_str()) == Some(PACK_SCHEMA) {
+        if value.get("version").and_then(|v| v.as_u64()) != Some(VERSION as u64) {
+            return Err(format!("Preset pack version is not supported (expected {VERSION})"));
+        }
+        let name = value.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let presets = value.get("presets").cloned().unwrap_or(Value::Null);
+        let file = PresetFile {
+            schema: SCHEMA.into(),
+            version: VERSION,
+            kind: "pack".into(),
+            name,
+            data: presets,
+        };
+        return validate_preset(file);
+    }
+    let file: PresetFile = serde_json::from_value(value)
         .map_err(|_| "That text is not a Stellarium preset JSON".to_string())?;
     validate_preset(file)
 }
@@ -363,6 +404,151 @@ pub fn export_theme(state: &mut App, index: usize) {
     export_preset(state, file);
 }
 
+pub fn export_pack(state: &mut App) {
+    let mut presets: Vec<PresetFile> = Vec::new();
+    for app in &state.apps {
+        let mut overrides = BTreeMap::new();
+        for key in OVERRIDE_KEYS {
+            if let Some(value) = app.overrides.get(key) {
+                if backup::override_value_allowed(key, value) {
+                    overrides.insert(key.to_string(), value.trim().to_string());
+                }
+            }
+        }
+        if overrides.is_empty() {
+            continue;
+        }
+        presets.push(PresetFile {
+            schema: SCHEMA.into(),
+            version: VERSION,
+            kind: "app_override".into(),
+            name: format!("{} overrides", app.name),
+            data: serde_json::json!({"pkg": app.pkg, "name": app.name, "overrides": overrides}),
+        });
+    }
+    for rule in &state.automation_rules {
+        if let Some(clean) = extras::sanitize_full_rule(rule) {
+            let name = if clean.name.is_empty() {
+                extras::rule_summary(&clean)
+            } else {
+                clean.name.clone()
+            };
+            presets.push(PresetFile {
+                schema: SCHEMA.into(),
+                version: VERSION,
+                kind: "automation_rule".into(),
+                name,
+                data: serde_json::to_value(clean).unwrap_or(Value::Null),
+            });
+        }
+    }
+    for pack in &state.theme_custom {
+        if let Some(clean) = themes::sanitize_pack(pack.clone()) {
+            presets.push(PresetFile {
+                schema: SCHEMA.into(),
+                version: VERSION,
+                kind: "theme".into(),
+                name: clean.name.clone(),
+                data: serde_json::to_value(clean).unwrap_or(Value::Null),
+            });
+        }
+    }
+    if presets.is_empty() {
+        state.preset_error = "Nothing to pack yet: save an app override, automation rule or custom theme first".into();
+        state.render_preset_sheet();
+        return;
+    }
+    presets.truncate(MAX_PACK_PRESETS);
+    let file = PresetFile {
+        schema: SCHEMA.into(),
+        version: VERSION,
+        kind: "pack".into(),
+        name: format!("Community pack · {}", presets.len()),
+        data: serde_json::to_value(presets).unwrap_or(Value::Null),
+    };
+    export_preset(state, file);
+}
+
+/// Built-in example pack shown in the share sheet. It contains one app
+/// override, one automation rule and one theme pack so users can preview the
+/// combined format before importing community packs.
+pub fn sample_pack_file() -> PresetFile {
+    let app = PresetFile {
+        schema: SCHEMA.into(),
+        version: VERSION,
+        kind: "app_override".into(),
+        name: "Soul Knight tuned".into(),
+        data: serde_json::json!({
+            "pkg": "com.ChillyRoom.DungeonShooter",
+            "name": "Soul Knight",
+            "overrides": {"dnd": "On", "launchBoost": "On", "freezer": "Freeze", "guardTemp": "42"}
+        }),
+    };
+    let rule = PresetFile {
+        schema: SCHEMA.into(),
+        version: VERSION,
+        kind: "automation_rule".into(),
+        name: "Night Eco sample".into(),
+        data: serde_json::json!({
+            "id": "sample-night-eco",
+            "trigger": "time",
+            "value": "22:00",
+            "profile": 3,
+            "action": "profile",
+            "action_value": "3",
+            "priority": 5,
+            "lock_minutes": 480,
+            "name": "Night Eco sample",
+            "enabled": true
+        }),
+    };
+    let theme = PresetFile {
+        schema: SCHEMA.into(),
+        version: VERSION,
+        kind: "theme".into(),
+        name: "Midnight sample".into(),
+        data: serde_json::json!({
+            "name": "Midnight sample",
+            "theme": "dark",
+            "palette": "periwinkle",
+            "corners": "rounded",
+            "nav_style": "floating",
+            "tab_labels": "selected",
+            "gradient": 50.0,
+            "accent_intensity": 100.0,
+            "nav_radius": 20.0,
+            "nav_vibrant": true,
+            "blur": true,
+            "banner_theme_mode": "auto",
+            "banner_theme": "night"
+        }),
+    };
+    PresetFile {
+        schema: SCHEMA.into(),
+        version: VERSION,
+        kind: "pack".into(),
+        name: "Stellarium starter pack".into(),
+        data: serde_json::json!([app, rule, theme]),
+    }
+}
+
+pub fn preview_sample_pack(state: &mut App) {
+    let file = sample_pack_file();
+    match validate_preset(file) {
+        Ok(clean) => {
+            state.preset_note = format!("Ready to import · {} · {}", kind_label(&clean.kind), clean.name);
+            state.preset_error.clear();
+            state.preset_preview = Some(clean);
+        }
+        Err(error) => {
+            state.preset_preview = None;
+            state.preset_note.clear();
+            state.preset_error = error;
+        }
+    }
+    state.render_preset_sheet();
+}
+
 fn describe(file: &PresetFile) -> Vec<String> {
     match file.kind.as_str() {
         "app_override" => match serde_json::from_value::<AppPresetData>(file.data.clone()) {
@@ -390,6 +576,19 @@ fn describe(file: &PresetFile) -> Vec<String> {
             ],
             Err(_) => Vec::new(),
         },
+        "pack" => match serde_json::from_value::<Vec<PresetFile>>(file.data.clone()) {
+            Ok(items) => {
+                let mut lines = vec![format!("Pack with {} preset(s)", items.len())];
+                for item in items.iter().take(12) {
+                    lines.push(format!("{} · {}", kind_label(&item.kind), item.name));
+                }
+                if items.len() > 12 {
+                    lines.push(format!("... and {} more", items.len() - 12));
+                }
+                lines
+            }
+            Err(_) => Vec::new(),
+        },
         _ => Vec::new(),
     }
 }
@@ -399,6 +598,7 @@ fn kind_label(kind: &str) -> &'static str {
         "app_override" => "App overrides",
         "automation_rule" => "Automation rule",
         "theme" => "Theme pack",
+        "pack" => "Preset pack",
         _ => "Preset",
     }
 }
@@ -442,6 +642,7 @@ pub fn apply_preview(state: &mut App) {
         "app_override" => apply_app(state, &file),
         "automation_rule" => apply_rule(state, &file),
         "theme" => apply_theme(state, &file),
+        "pack" => apply_pack(state, &file),
         _ => Err("Unknown preset type".to_string()),
     };
     match result {
@@ -458,6 +659,37 @@ pub fn apply_preview(state: &mut App) {
             state.toast(&error, "alert");
             state.render_preset_sheet();
         }
+    }
+}
+
+fn apply_pack(state: &mut App, file: &PresetFile) -> Result<String, String> {
+    let items: Vec<PresetFile> = serde_json::from_value(file.data.clone())
+        .map_err(|_| "Preset pack is no longer valid".to_string())?;
+    if items.is_empty() {
+        return Err("Preset pack is empty".into());
+    }
+    let mut applied = 0usize;
+    let mut failures: Vec<String> = Vec::new();
+    for item in &items {
+        let clean = validate_preset(item.clone())?;
+        let result = match clean.kind.as_str() {
+            "app_override" => apply_app(state, &clean),
+            "automation_rule" => apply_rule(state, &clean),
+            "theme" => apply_theme(state, &clean),
+            _ => Err("Unknown preset type".to_string()),
+        };
+        match result {
+            Ok(_) => applied += 1,
+            Err(error) => failures.push(format!("{}: {error}", clean.name)),
+        }
+    }
+    if applied == 0 {
+        return Err(format!("No presets from that pack could be applied · {}", failures.join("; ")));
+    }
+    if failures.is_empty() {
+        Ok(format!("Imported {} preset(s) from the pack", applied))
+    } else {
+        Ok(format!("Imported {applied} preset(s); skipped {}: {}", failures.len(), failures.join("; ")))
     }
 }
 

@@ -1605,9 +1605,11 @@ pub fn handle_dynamic_bypass(ctx: &mut DaemonContext) {
 
 /// Auto Cut-Off Charging is a separate feature from bypass charging: it stops
 /// normal charging at a user-selected battery level and resumes it as soon as
-/// the level drops back below that value. It only acts outside gaming and the
-/// Performance profile, and never while bypass charging is applied because the
-/// bypass path may itself be `en_power_path`.
+/// the level drops back below that value. Scheduled charge hold extends this:
+/// charging stops at `charge_hold_level` until the local clock reaches
+/// `charge_hold_until` (HH:MM), then charges normally until unplugged. It only
+/// acts outside gaming and the Performance profile, and never while bypass
+/// charging is applied because the bypass path may itself be `en_power_path`.
 pub fn handle_auto_cutoff(ctx: &mut DaemonContext) {
     let node = AUTO_CUTOFF_NODE;
 
@@ -1616,14 +1618,17 @@ pub fn handle_auto_cutoff(ctx: &mut DaemonContext) {
         return;
     }
 
+    let schedule = ctx.config.charge_hold_enabled;
     // Feature off: release a cutoff we may have applied, then stop writing.
-    if !ctx.config.auto_cutoff_charging {
+    if !ctx.config.auto_cutoff_charging && !schedule {
         if ctx.bypass.auto_cutoff_applied {
             if echo_to_file(node, "1", 0) == 0 {
                 ctx.bypass.auto_cutoff_applied = false;
                 log_info!("bypass", "auto cutoff released reason=feature_off");
             }
         }
+        ctx.bypass.charge_hold_deadline = 0;
+        ctx.bypass.charge_hold_released = false;
         return;
     }
 
@@ -1661,23 +1666,71 @@ pub fn handle_auto_cutoff(ctx: &mut DaemonContext) {
                 log_info!("bypass", "auto cutoff released reason=unplugged");
             }
         }
+        // A fresh charging session gets a fresh schedule window.
+        ctx.bypass.charge_hold_deadline = 0;
+        ctx.bypass.charge_hold_released = false;
         return;
+    }
+
+    // Scheduled hold: stop at the hold level until the target local clock time,
+    // then allow charging to continue normally for the rest of this plug-in.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let mut threshold: i32;
+    if schedule {
+        if ctx.bypass.charge_hold_deadline == 0 && !ctx.bypass.charge_hold_released {
+            ctx.bypass.charge_hold_deadline =
+                crate::battery::next_time_epoch(&ctx.config.charge_hold_until);
+            log_info!(
+                "bypass",
+                "charge hold scheduled level={} until={} deadline={}",
+                ctx.config.charge_hold_level,
+                ctx.config.charge_hold_until,
+                ctx.bypass.charge_hold_deadline
+            );
+        }
+        if !ctx.bypass.charge_hold_released
+            && ctx.bypass.charge_hold_deadline > 0
+            && now >= ctx.bypass.charge_hold_deadline
+        {
+            ctx.bypass.charge_hold_released = true;
+            if ctx.bypass.auto_cutoff_applied && echo_to_file(node, "1", 0) == 0 {
+                ctx.bypass.auto_cutoff_applied = false;
+            }
+            log_info!(
+                "bypass",
+                "charge hold released until={} battery_resumes=1",
+                ctx.config.charge_hold_until
+            );
+        }
+        if ctx.bypass.charge_hold_released {
+            return;
+        }
+        let hold_level = ctx.config.charge_hold_level.clamp(50, 100);
+        threshold = hold_level;
+        if ctx.config.auto_cutoff_charging {
+            threshold = threshold.min(ctx.config.auto_cutoff_threshold.clamp(50, 100));
+        }
+    } else {
+        threshold = ctx.config.auto_cutoff_threshold.clamp(50, 100);
     }
 
     let battery = ctx.current_system_cache.battery_level;
     if battery < 0 {
         return;
     }
-    let threshold = ctx.config.auto_cutoff_threshold.clamp(50, 100);
 
     if battery >= threshold {
         if !ctx.bypass.auto_cutoff_applied && echo_to_file(node, "0", 0) == 0 {
             ctx.bypass.auto_cutoff_applied = true;
             log_info!(
                 "bypass",
-                "auto cutoff engaged battery={} threshold={}",
+                "auto cutoff engaged battery={} threshold={} schedule={}",
                 battery,
-                threshold
+                threshold,
+                schedule
             );
         }
     } else if ctx.bypass.auto_cutoff_applied && echo_to_file(node, "1", 0) == 0 {

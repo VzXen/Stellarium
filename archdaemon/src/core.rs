@@ -327,6 +327,10 @@ pub struct BypassState {
     pub bypass_applied: bool,
     /// Auto Cut-Off Charging currently holds `en_power_path` at 0.
     pub auto_cutoff_applied: bool,
+    /// Local unix timestamp when the scheduled charge hold releases.
+    pub charge_hold_deadline: i64,
+    /// True after the scheduled target time was reached for this charge session.
+    pub charge_hold_released: bool,
 }
 
 /// Game-related state (detected game, PIDs)

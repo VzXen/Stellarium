@@ -1,4 +1,8 @@
 ## Stellarium 5.7.1
+- Charging & battery health panel reads live battery nodes (capacity, voltage, current, power, temperature, cycles, health) and logs charging sessions, curves, alerts, scheduled charge hold and Eco stats without hardcoding unsupported nodes
+- Battery alerts now notify for hot charging, slow chargers and bypass triggers that did not activate, using configurable thresholds and the existing AZenith status notification channel
+- Scheduled daily backups of config.json and automation.json with rotation (5 newest by default), a backup list sheet, manual Back up now, and selective restore (charging, display, thermal, tweaks, automation) with dry-run preview before applying
+- Community preset packs bundle app overrides, automation rules and themes into one shareable JSON file with deep link import, preview validation, an Export community pack button, a built-in starter pack sample and a Telegram channel link
 - Neutralized root update.json and made every Check for updates control a disabled placeholder, with no network fetch or download action
 - Added App Freezer per-app override (Freeze / Keep running whitelist): daemon pauses selected background apps with SIGSTOP while a game runs, resumes them automatically when the game ends, crashes, the daemon restarts or panic restore runs, and never freezes system, launcher, input, audio, call or manager packages
 ### • Changelog

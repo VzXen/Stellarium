@@ -22,6 +22,8 @@
 
 mod android_ffi;
 mod automation;
+mod backup;
+mod battery;
 mod boost;
 mod bypass;
 mod cli;
@@ -181,6 +183,39 @@ fn real_main() -> c_int {
     }
     if cmd == "--restore-stock" {
         return handle_restore_stock();
+    }
+    if cmd == "--backup-now" {
+        match crate::backup::create_backup(true) {
+            Ok(file) => {
+                println!("{}", serde_json::json!({"ok": true, "file": file}));
+                return 0;
+            }
+            Err(err) => {
+                eprintln!("ERROR: {err}");
+                return 1;
+            }
+        }
+    }
+    if cmd == "--backup-list" {
+        println!("{}", crate::backup::list_backups());
+        return 0;
+    }
+    if cmd == "--restore-backup" {
+        if args.len() < 4 {
+            eprintln!("Usage: --restore-backup <file> <sections> [--dry-run]");
+            return 1;
+        }
+        let dry_run = args.iter().skip(4).any(|a| a == "--dry-run");
+        match crate::backup::restore_backup(&args[2], &args[3], dry_run) {
+            Ok(result) => {
+                crate::backup::print_result(&result);
+                return 0;
+            }
+            Err(err) => {
+                println!("{}", serde_json::json!({"ok": false, "error": err}));
+                return 1;
+            }
+        }
     }
     if cmd == "--automation-status" {
         return crate::automation::handle_status();

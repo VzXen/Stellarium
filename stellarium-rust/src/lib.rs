@@ -565,6 +565,7 @@ impl App {
                 "session" => self.close_session_summary(),
                 "log-sheet" => self.close_log_sheet(),
                 "safety-sheet" => self.close_safety_sheet(),
+                "backup-sheet" => self.close_layer("backupSheetLayer"),
                 "preset-sheet" => self.close_preset_sheet(),
                 "timeline" => crate::benchmark::close_timeline(self),
                 _ => {}
@@ -801,6 +802,9 @@ impl App {
             "log-refresh" => self.refresh_log_tail(),
             "log-export" => self.export_log(),
             "safety-sheet" => self.open_safety_sheet(),
+            "backup-open" => {
+                self.open_layer("backupSheetLayer");
+            }
             "safety-refresh" => self.refresh_safety_state(),
             "safety-doctor" => self.run_safety_doctor(),
             "safety-undo" => self.undo_last_config(),
@@ -907,6 +911,8 @@ impl App {
                     .unwrap_or(usize::MAX);
                 crate::presets::export_theme(self, index);
             }
+            "preset-export-pack" => crate::presets::export_pack(self),
+            "preset-sample-pack" => crate::presets::preview_sample_pack(self),
             "automation-add" => {
                 let trigger = dom::get_attr_el(&action_el, "data-trigger").unwrap_or_default();
                 self.automation_begin(&trigger);

@@ -330,6 +330,10 @@ pub fn main_daemon() -> c_int {
             break;
         }
 
+        // Battery telemetry, charging log/health and alerts (throttled).
+        crate::battery::tick(&ctx);
+        crate::backup::tick();
+
         // Recorder sampling tick: runs before any `continue` path below so
         // profile logic can never starve it. Flushes/stops are driven from
         // here; sampling cadence comes from the 1s poll cap while active.
@@ -774,6 +778,7 @@ pub fn main_daemon() -> c_int {
     }
     // Release any frozen apps before the watchdog restarts or stops us.
     crate::freezer::unfreeze_all("daemon exit");
+    crate::battery::shutdown();
     // Never leave the phone unable to charge after the daemon stops.
     crate::bypass::restore_auto_cutoff();
     0

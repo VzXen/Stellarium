@@ -681,6 +681,9 @@ fn handle_config_json_event(ctx: &mut DaemonContext) {
 
     if old_cfg.auto_cutoff_charging != new_cfg.auto_cutoff_charging
         || old_cfg.auto_cutoff_threshold != new_cfg.auto_cutoff_threshold
+        || old_cfg.charge_hold_enabled != new_cfg.charge_hold_enabled
+        || old_cfg.charge_hold_level != new_cfg.charge_hold_level
+        || old_cfg.charge_hold_until != new_cfg.charge_hold_until
     {
         log_info!(
             "inotify",

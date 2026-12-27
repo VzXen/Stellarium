@@ -181,6 +181,20 @@ pub struct AZenithConfig {
     /// Battery level (%) where auto cut-off stops charging. Charging resumes
     /// when the level drops below this value.
     pub auto_cutoff_threshold: i32,
+    /// Scheduled charge hold: stop charging at `charge_hold_level` until the
+    /// local clock reaches `charge_hold_until` (HH:MM), then allow a full
+    /// charge. Extends auto cut-off charging.
+    pub charge_hold_enabled: bool,
+    pub charge_hold_level: i32,
+    pub charge_hold_until: String,
+    /// Instant/notification alerts for battery temperature, slow chargers and
+    /// bypass triggers that failed to activate.
+    pub battery_alerts: bool,
+    pub battery_alert_temp: i32,
+    /// Keep a config + automation backup once per day in the backups folder.
+    pub auto_backup_enabled: bool,
+    /// Number of newest backups kept when rotating.
+    pub auto_backup_keep: i32,
 }
 
 impl Default for AZenithConfig {
@@ -280,6 +294,13 @@ impl Default for AZenithConfig {
             bypass_chg_threshold_enabled: true,
             auto_cutoff_charging: false,
             auto_cutoff_threshold: 80,
+            charge_hold_enabled: false,
+            charge_hold_level: 80,
+            charge_hold_until: "06:00".to_string(),
+            battery_alerts: true,
+            battery_alert_temp: 45,
+            auto_backup_enabled: true,
+            auto_backup_keep: 5,
         }
     }
 }
@@ -291,6 +312,22 @@ pub fn parse_bool_flexible(val: &str) -> Option<bool> {
         "0" | "false" | "no" | "off" => Some(false),
         _ => None,
     }
+}
+
+/// Normalize a local clock string to `HH:MM` (24-hour). Accepts `H:MM` and
+/// `HH:MM`; invalid values return None.
+pub fn normalize_clock_time(val: &str) -> Option<String> {
+    let trimmed = val.trim();
+    let (hour, minute) = trimmed.split_once(':')?;
+    if hour.is_empty() || minute.is_empty() || hour.len() > 2 || minute.len() != 2 {
+        return None;
+    }
+    let h: u32 = hour.parse().ok()?;
+    let m: u32 = minute.parse().ok()?;
+    if h > 23 || m > 59 {
+        return None;
+    }
+    Some(format!("{h:02}:{m:02}"))
 }
 
 /// Normalize a logcat ring-buffer choice to its canonical label. Unknown
@@ -443,6 +480,13 @@ impl AZenithConfig {
             "bypass_chg_threshold_enabled" => Ok(self.bypass_chg_threshold_enabled.to_string()),
             "auto_cutoff_charging" => Ok(self.auto_cutoff_charging.to_string()),
             "auto_cutoff_threshold" => Ok(self.auto_cutoff_threshold.to_string()),
+            "charge_hold_enabled" => Ok(self.charge_hold_enabled.to_string()),
+            "charge_hold_level" => Ok(self.charge_hold_level.to_string()),
+            "charge_hold_until" => Ok(self.charge_hold_until.clone()),
+            "battery_alerts" => Ok(self.battery_alerts.to_string()),
+            "battery_alert_temp" => Ok(self.battery_alert_temp.to_string()),
+            "auto_backup_enabled" => Ok(self.auto_backup_enabled.to_string()),
+            "auto_backup_keep" => Ok(self.auto_backup_keep.to_string()),
             _ => Err(format!("unknown config key: {key}")),
         }
     }
@@ -572,6 +616,34 @@ impl AZenithConfig {
                     .trim()
                     .parse::<i32>()
                     .map_err(|_| format!("invalid i32 for auto_cutoff_threshold: {val}"))?;
+            }
+            "charge_hold_enabled" => self.charge_hold_enabled = parse_b(key, val)?,
+            "charge_hold_level" => {
+                self.charge_hold_level = val
+                    .trim()
+                    .parse::<i32>()
+                    .map_err(|_| format!("invalid i32 for charge_hold_level: {val}"))?
+                    .clamp(50, 100);
+            }
+            "charge_hold_until" => {
+                self.charge_hold_until = normalize_clock_time(val)
+                    .ok_or_else(|| format!("invalid HH:MM time for charge_hold_until: {val}"))?;
+            }
+            "battery_alerts" => self.battery_alerts = parse_b(key, val)?,
+            "battery_alert_temp" => {
+                self.battery_alert_temp = val
+                    .trim()
+                    .parse::<i32>()
+                    .map_err(|_| format!("invalid i32 for battery_alert_temp: {val}"))?
+                    .clamp(35, 60);
+            }
+            "auto_backup_enabled" => self.auto_backup_enabled = parse_b(key, val)?,
+            "auto_backup_keep" => {
+                self.auto_backup_keep = val
+                    .trim()
+                    .parse::<i32>()
+                    .map_err(|_| format!("invalid i32 for auto_backup_keep: {val}"))?
+                    .clamp(2, 20);
             }
             _ => return Err(format!("unknown config key: {key}")),
         }
@@ -814,6 +886,41 @@ impl AZenithConfig {
             "persist.sys.azenithconf.sessionsummary" => {
                 if let Some(b) = parse_bool_flexible(val) {
                     self.session_summary = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.chargeholdenabled" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.charge_hold_enabled = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.chargeholdlevel" => {
+                if let Ok(v) = val.parse::<i32>() {
+                    self.charge_hold_level = v.clamp(50, 100);
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.chargeholduntil" => {
+                if let Some(t) = normalize_clock_time(val) {
+                    self.charge_hold_until = t;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.batteryalerts" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.battery_alerts = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.batteryalerttemp" => {
+                if let Ok(v) = val.parse::<i32>() {
+                    self.battery_alert_temp = v.clamp(35, 60);
                     return true;
                 }
                 false

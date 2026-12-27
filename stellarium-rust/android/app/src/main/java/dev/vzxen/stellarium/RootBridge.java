@@ -4207,6 +4207,10 @@ public final class RootBridge {
         }
     }
 
+    private static double num(String raw) {
+        return number(raw, 0);
+    }
+
     private static double number(String raw, double fallback) {
         if (raw == null) {
             return fallback;
@@ -4245,6 +4249,146 @@ public final class RootBridge {
             }
         }
         return 0;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Scheduled backups and selective restore                            */
+    /* ------------------------------------------------------------------ */
+
+    @JavascriptInterface
+    public String backupList() {
+        try {
+            if (!root()) return "[]";
+            Result result = exec("\"" + SERVICE_BIN + "\" --backup-list 2>/dev/null", 20);
+            String raw = result.out == null ? "" : result.out.trim();
+            if (raw.startsWith("[")) return raw;
+            return "[]";
+        } catch (Exception ignored) {
+            return "[]";
+        }
+    }
+
+    @JavascriptInterface
+    public String backupCreate() {
+        try {
+            if (!root()) return "{\"ok\":false,\"error\":\"Root access is required\"}";
+            Result result = exec("\"" + SERVICE_BIN + "\" --backup-now 2>&1", 30);
+            String raw = result.out == null ? "" : result.out.trim();
+            return raw.isEmpty() ? "{\"ok\":false,\"error\":\"Backup did not report a result\"}" : raw;
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"Backup failed\"}";
+        }
+    }
+
+    @JavascriptInterface
+    public String backupRestore(String file, String sections, boolean dryRun) {
+        try {
+            if (!root()) return "{\"ok\":false,\"error\":\"Root access is required\"}";
+            String safeFile = file == null ? "" : file.trim();
+            String safeSections = sections == null ? "" : sections.trim();
+            if (!safeFile.matches("[A-Za-z0-9._-]{1,80}") || safeFile.contains("..")) {
+                return "{\"ok\":false,\"error\":\"Invalid backup file\"}";
+            }
+            if (!safeSections.matches("[a-z,]{1,120}")) {
+                return "{\"ok\":false,\"error\":\"Invalid restore sections\"}";
+            }
+            String cmd = "\"" + SERVICE_BIN + "\" --restore-backup " + safeFile + " " + safeSections
+                    + (dryRun ? " --dry-run" : "") + " 2>&1";
+            Result result = exec(cmd, 40);
+            String raw = result.out == null ? "" : result.out.trim();
+            return raw.isEmpty() ? "{\"ok\":false,\"error\":\"Restore did not report a result\"}" : raw;
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"Restore failed\"}";
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Battery & charging telemetry (read-only)                           */
+    /* ------------------------------------------------------------------ */
+
+    @JavascriptInterface
+    public String chargeState() {
+        JSONObject out = new JSONObject();
+        try {
+            if (!root()) {
+                out.put("available", false);
+                return out.toString();
+            }
+            String script = "D=/sys/class/power_supply/battery; "
+                    + "if [ ! -d "$D" ]; then D=$(grep -l -i '^battery$' /sys/class/power_supply/*/type 2>/dev/null | head -n 1 | xargs -r dirname); fi; "
+                    + "for n in capacity voltage_now current_now temp cycle_count charge_full charge_full_design health status; do "
+                    + "echo "BAT_$n=$(cat \"$D/$n\" 2>/dev/null | tr -d '\\r\\n')"; done; "
+                    + "for c in ac usb wireless dc; do echo "${c}_online=$(cat /sys/class/power_supply/$c/online 2>/dev/null | tr -d '\\r\\n')"; done; ";
+            String bat = exec(script, 15).out;
+            java.util.Map<String, String> v = new java.util.HashMap<>();
+            for (String line : bat.split("\n")) {
+                int eq = line.indexOf('=');
+                if (eq > 0) {
+                    v.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+                }
+            }
+            double voltageNow = num(v.get("BAT_voltage_now"));
+            double voltageMv = voltageNow > 100000.0 ? voltageNow / 1000.0 : voltageNow;
+            double curUa = Math.abs(num(v.get("BAT_current_now")));
+            double curMa = curUa > 30000.0 ? curUa / 1000.0 : curUa;
+            double tempRaw = num(v.get("BAT_temp"));
+            double tempC = tempRaw > 120.0 ? tempRaw / 10.0 : tempRaw;
+            String status = v.containsKey("BAT_status") && v.get("BAT_status") != null ? v.get("BAT_status") : "";
+            boolean online = num(v.get("ac_online")) > 0.5 || num(v.get("usb_online")) > 0.5
+                    || num(v.get("wireless_online")) > 0.5 || num(v.get("dc_online")) > 0.5
+                    || status.equalsIgnoreCase("Charging") || status.equalsIgnoreCase("Full");
+            double percent = num(v.get("BAT_capacity"));
+            boolean available = v.containsKey("BAT_capacity") || v.containsKey("BAT_voltage_now") || v.containsKey("BAT_temp");
+            boolean charging = status.equalsIgnoreCase("Charging") || (online && !status.equalsIgnoreCase("Full") && curMa > 30.0);
+            double watt = voltageMv > 100.0 && curMa > 0.0 ? (voltageMv / 1000.0) * (curMa / 1000.0) : 0.0;
+            out.put("available", available);
+            out.put("percent", (int) Math.round(percent));
+            out.put("voltage_mv", Math.round(voltageMv));
+            out.put("current_ma", Math.round(curMa));
+            out.put("watt", Math.round(watt * 100.0) / 100.0);
+            out.put("temp_c", Math.round(tempC * 10.0) / 10.0);
+            out.put("charging", charging);
+            out.put("charger_online", online);
+            out.put("status", status);
+            out.put("cycle_count", v.containsKey("BAT_cycle_count") ? (long) num(v.get("BAT_cycle_count")) : -1L);
+            out.put("charge_full", num(v.get("BAT_charge_full")));
+            out.put("charge_full_design", num(v.get("BAT_charge_full_design")));
+            out.put("health", v.containsKey("BAT_health") ? v.get("BAT_health") : "");
+
+            JSONObject config = parseObject(readFile(CONFIG_PATH));
+            out.put("schedule_enabled", config.optBoolean("charge_hold_enabled", false));
+            out.put("hold_level", config.optInt("charge_hold_level", 80));
+            out.put("hold_until", config.optString("charge_hold_until", "06:00"));
+            out.put("alerts_enabled", config.optBoolean("battery_alerts", true));
+            out.put("alert_temp", config.optInt("battery_alert_temp", 45));
+
+            JSONArray history = parseArray(readFile("/data/adb/.config/AZenith/charge_history.json"));
+            out.put("history", history);
+            JSONObject health = parseObject(readFile("/data/adb/.config/AZenith/battery_health.json"));
+            out.put("health_data", health);
+            JSONObject eco = parseObject(readFile("/data/adb/.config/AZenith/eco_stats.json"));
+            out.put("eco", eco);
+
+            String latestCurve = exec("ls -t /data/adb/.config/AZenith/charge_curves/*.csv 2>/dev/null | head -n 1", 10).out.trim();
+            JSONArray curve = new JSONArray();
+            if (!latestCurve.isEmpty()) {
+                String[] lines = readFile(latestCurve).split("\n");
+                int start = Math.max(1, lines.length - 180);
+                for (int i = start; i < lines.length; i++) {
+                    String[] parts = lines[i].trim().split(",");
+                    if (parts.length < 6) continue;
+                    JSONArray row = new JSONArray();
+                    for (int j = 0; j < 6; j++) {
+                        try { row.put(Double.parseDouble(parts[j])); } catch (Exception ex) { row.put(0); }
+                    }
+                    curve.put(row);
+                }
+            }
+            out.put("curve", curve);
+        } catch (Exception e) {
+            try { out.put("available", false); } catch (Exception ignored) {}
+        }
+        return out.toString();
     }
 
     /** Hottest thermal zone whose type contains "gpu", in Celsius. */

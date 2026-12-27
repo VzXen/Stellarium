@@ -2045,6 +2045,91 @@
                 </button>
               </div>
 
+              <div class="section-head"><h2>Charging &amp; battery health</h2><span class="section-note" id="batteryUpdated">Read-only telemetry</span></div>
+              <p class="unsupported-note" id="batteryUnavailable" hidden>Battery telemetry is not available on this device.</p>
+              <div class="group" id="batteryLiveGroup">
+                <div class="row">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-battery"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title" id="batteryLiveTitle">Battery —</div>
+                    <p class="row-sub" id="batteryLiveSub">Voltage, current, power and temperature</p>
+                  </div>
+                  <span class="chip chip-dim" id="batteryStatusChip">—</span>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title" id="batteryHealthTitle">Health —</div>
+                    <p class="row-sub" id="batteryHealthSub">Cycle count, estimated state of health and max temperature</p>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-clock"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title" id="batteryEcoTitle">Battery Saver stats</div>
+                    <p class="row-sub" id="batteryEcoSub">Eco active time and estimated charge saved</p>
+                  </div>
+                </div>
+              </div>
+
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Scheduled charge hold</span>
+                  <button class="switch" id="chargeHoldToggle" role="switch" aria-checked="false" aria-label="Toggle scheduled charge hold">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <p class="slider-help">Stop charging at this level and keep it there until the target time. After the target time charging resumes normally for the rest of that plug-in.</p>
+                <div class="slider-head">
+                  <span class="slider-title">Hold level</span>
+                  <span class="slider-value" id="chargeHoldLevelValue">80%</span>
+                </div>
+                <input id="chargeHoldLevel" type="range" min="50" max="100" step="5" value="80" aria-label="Charge hold level">
+                <div class="slider-head" style="margin-top:10px">
+                  <span class="slider-title">Release time</span>
+                  <input id="chargeHoldUntil" type="time" value="06:00" aria-label="Charge hold release time" style="width:auto">
+                </div>
+                <p class="slider-help" id="chargeHoldState">Schedule off.</p>
+              </section>
+
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-bell"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Battery alerts</div>
+                    <p class="row-sub">High charging temperature, slow charger and bypass trigger not active</p>
+                  </div>
+                  <button class="switch" id="batteryAlertsToggle" role="switch" aria-checked="true" aria-label="Toggle battery alerts">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">High temperature alert</span>
+                  <span class="slider-value" id="batteryAlertTempValue">45 °C</span>
+                </div>
+                <input id="batteryAlertTemp" type="range" min="35" max="60" step="1" value="45" aria-label="Battery alert temperature">
+                <div class="slider-ends"><span>35 °C</span><span>60 °C</span></div>
+              </section>
+
+              <section class="slider-card">
+                <div class="slider-head">
+                  <span class="slider-title">Latest charging curve</span>
+                  <span class="slider-value" id="chargeCurveMeta">No data</span>
+                </div>
+                <svg id="chargeCurveSvg" viewBox="0 0 320 120" preserveAspectRatio="none" aria-label="Charging curve" style="width:100%;height:120px;display:block">
+                  <polyline id="chargeWattLine" fill="none" stroke="#56d4ff" stroke-width="2" points=""/>
+                  <polyline id="chargeTempLine" fill="none" stroke="#ffb86c" stroke-width="2" points=""/>
+                </svg>
+                <p class="slider-help">Watt (cyan) and battery temperature °C (amber) from the latest charging session.</p>
+              </section>
+
+              <div class="section-head"><h2>Charge sessions</h2><span class="section-note" id="chargeSessionCount"></span></div>
+              <div class="group" id="chargeHistoryList">
+                <div class="row"><span class="row-main"><span class="row-sub">No charging sessions recorded yet.</span></span></div>
+              </div>
+
               <p class="unsupported-note" id="bypassCheckState">Run a scan or pick a detected node.</p>
             </div>
           </section>
@@ -4351,6 +4436,7 @@
                   <textarea id="presetImportInput" class="safety-import-box" rows="4" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="stellarium://import?data=... or { &quot;schema&quot;: &quot;stellarium-preset&quot;, ... }"></textarea>
                   <div class="safety-dry-actions">
                     <button class="btn btn-ghost safety-small-btn" type="button" data-action="preset-preview-input"><svg class="i"><use href="#i-eye"/></svg>Preview import</button>
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="preset-sample-pack"><svg class="i"><use href="#i-download"/></svg>Try sample pack</button>
                   </div>
                   <div id="presetStatus" hidden></div>
                   <div id="presetPreview"></div>
@@ -4363,6 +4449,10 @@
                     </div>
                   </div>
                   <div id="presetExports"></div>
+                  <div class="safety-dry-actions">
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="preset-export-pack"><svg class="i"><use href="#i-share"/></svg>Export community pack</button>
+                  </div>
+                  <p class="safety-bug-status">Community packs bundle every app override, automation rule and custom theme into one shareable JSON file. Join the community channel on Telegram: <a href="https://t.me/ZeshArch" target="_blank" rel="noopener">t.me/ZeshArch</a></p>
                 </div>
               </div>
             </div>
@@ -4486,6 +4576,16 @@
                   </div>
                   <p class="safety-bug-status" id="safetyBugStatus">Redacted .zip bundle: device properties, safety state, config, last session and daemon logs. Tokens, passwords, emails, IP/MAC addresses and device IDs are masked before saving or sharing.</p>
                 </div>
+                <div class="safety-section" id="backupSection">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Scheduled backups</h3>
+                      <p>Config and automation rules are backed up once a day and rotated. Restore only the sections you pick.</p>
+                    </div>
+                    <button class="btn btn-ghost safety-small-btn" type="button" data-action="backup-open" id="backupOpenBtn"><svg class="i"><use href="#i-download"/></svg>Open backups</button>
+                  </div>
+                  <p class="safety-bug-status" id="backupStatus">Daily backup is on by default. Keeps 5 newest backups in /data/adb/.config/AZenith/backups.</p>
+                </div>
               </div>
               <div class="safety-actions">
                 <button class="btn btn-ghost" type="button" data-action="safety-refresh" id="safetyRefreshBtn"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
@@ -4493,6 +4593,58 @@
                 <button class="btn btn-danger safety-restore-btn" type="button" data-action="safety-restore-stock" id="safetyRestoreBtn"><svg class="i"><use href="#i-shield"/></svg>Restore stock</button>
               </div>
               <p class="safety-note">Restore stock disables every AZenith tweak, releases charging bypass nodes, and stops the daemon and watchdog. App profiles stay saved.</p>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="backupSheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="backup-sheet"></div>
+            <div class="sheet safety-sheet" id="backupSheet" role="dialog" aria-modal="true" aria-labelledby="backupSheetTitle">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow">Backups</p>
+                  <h2 class="sheet-title" id="backupSheetTitle">Scheduled backups</h2>
+                  <p class="sheet-sub" id="backupSheetStatus">Config and automation snapshots, newest first.</p>
+                </div>
+                <button class="icon-btn sm" data-close="backup-sheet" aria-label="Close backups"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="safety-body">
+                <div class="safety-section">
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Backup files</h3>
+                      <p id="backupSummary">Daily backup runs while the daemon is running.</p>
+                    </div>
+                    <div class="safety-dry-actions">
+                      <button class="btn btn-primary safety-small-btn" type="button" id="backupNowBtn"><svg class="i"><use href="#i-plus"/></svg>Back up now</button>
+                    </div>
+                  </div>
+                  <div class="safety-audit" id="backupList"><p class="safety-doctor-empty">Tap Refresh to load backups.</p></div>
+                  <div class="safety-dry-actions">
+                    <button class="btn btn-ghost safety-small-btn" type="button" id="backupRefreshBtn"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+                  </div>
+                </div>
+                <div class="safety-section" id="backupRestoreSection" hidden>
+                  <div class="safety-section-head">
+                    <div>
+                      <h3>Selective restore</h3>
+                      <p id="backupSelectedLabel">Pick a backup above.</p>
+                    </div>
+                  </div>
+                  <div class="safety-dry-form" id="backupSections">
+                    <label class="safety-check"><input type="checkbox" data-backup-section="charging" checked><span>Charging</span></label>
+                    <label class="safety-check"><input type="checkbox" data-backup-section="display" checked><span>Display</span></label>
+                    <label class="safety-check"><input type="checkbox" data-backup-section="thermal" checked><span>Thermal</span></label>
+                    <label class="safety-check"><input type="checkbox" data-backup-section="tweaks" checked><span>Tweaks</span></label>
+                    <label class="safety-check"><input type="checkbox" data-backup-section="automation" checked><span>Automation rules</span></label>
+                  </div>
+                  <div class="safety-dry-actions">
+                    <button class="btn btn-ghost safety-small-btn" type="button" id="backupPreviewBtn"><svg class="i"><use href="#i-eye"/></svg>Preview restore</button>
+                    <button class="btn btn-primary safety-small-btn" type="button" id="backupApplyBtn" disabled><svg class="i"><use href="#i-check"/></svg>Apply restore</button>
+                  </div>
+                  <div class="safety-dry-result" id="backupRestoreResult" hidden></div>
+                </div>
+              </div>
             </div>
           </div>
 
