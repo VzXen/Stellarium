@@ -459,6 +459,7 @@ impl App {
         // daemon's history. The first live read seeds the baseline so old
         // history never pops up as if it had just finished.
         self.observe_sessions(snapshot.get("sessions"));
+        crate::benchmark::step_soak(self);
         self.render_session_history();
 
         let profile = self.host.profile;

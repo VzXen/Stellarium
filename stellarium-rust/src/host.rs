@@ -493,6 +493,25 @@ pub fn record_command(cmd: &str) -> bool {
     bool1("recordCommand", &JsValue::from_str(cmd))
 }
 
+/// Reads one recorder CSV from the daemon's framerate folder. Returns an
+/// empty string when root is missing or the file cannot be read.
+pub fn recorder_csv(csv_name: &str) -> String {
+    call1("recorderCsv", &JsValue::from_str(csv_name))
+        .and_then(|value| value.as_string())
+        .unwrap_or_default()
+}
+
+/// Writes a timeline report to Download and opens the Android share sheet.
+pub fn share_timeline_report(title: &str, text: &str) -> Option<Value> {
+    let raw = call2(
+        "shareTimelineReport",
+        &JsValue::from_str(title),
+        &JsValue::from_str(text),
+    )?
+    .as_string()?;
+    serde_json::from_str(&raw).ok()
+}
+
 /// Copies a recorder CSV into Download and returns its path, or `None`.
 pub fn export_recording(csv_name: &str) -> Option<String> {
     call1("exportRecording", &JsValue::from_str(csv_name))?

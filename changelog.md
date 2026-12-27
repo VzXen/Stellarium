@@ -1,5 +1,6 @@
 ## Stellarium 5.7.1
 ### • Changelog
+- Session history now includes benchmark tools: A/B comparison of two sessions, session timeline charts from recorder CSV with share report, stability/soak tests with a stability score and drop episodes, weekly playtime summary, tuning recommendations, and an auto-record toggle that starts the FPS recorder when a game opens and saves it when the game closes
 - Automation rules now live in the AZenith daemon (`/data/adb/.config/AZenith/automation.json`), so they keep switching profiles while Stellarium is closed; new triggers cover SoC temperature, screen on/off and game exit alongside time, battery, charger and game launch, and the Automation sheet shows the daemon status and last fired rule while migrating legacy app-only rules once
 - Appearance now offers a Material You engine built on Noph UI tonal roles, with Material Expressive keeping the fixed-accent palette; the accent intensity slider recolours the whole interface instead of only the preview
 - Settings opens with a Governor Settings card, the bypass screen uses a live detected-node board, and the navigation bar was redesigned with floating/docked styles, tab gap and corner radius controls

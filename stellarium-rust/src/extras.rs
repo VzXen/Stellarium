@@ -548,6 +548,9 @@ impl App {
                     incomplete: bool_of(row, "incomplete").unwrap_or(false),
                     size: number_of(row, "size").unwrap_or(0.0) as i64,
                     csv: bool_of(row, "csv").unwrap_or(false),
+                    cpu_temp_max: number_of(row, "cpuTempMax").unwrap_or(-1.0),
+                    power_avg_mw: number_of(row, "powerAvgMw").unwrap_or(-1.0),
+                    stop_reason: text_of(row, "stopReason").unwrap_or_default(),
                 });
             }
         }
@@ -556,6 +559,7 @@ impl App {
             state: text_of(value, "state").unwrap_or_default(),
             active_file: text_of(value, "activeFile").unwrap_or_default(),
             recordings,
+            auto_record: bool_of(value, "autoRecord").unwrap_or(true),
         };
     }
 
@@ -1178,6 +1182,12 @@ impl App {
             },
         );
 
+        if let Some(sw) = dom::by_id("recorderAutoSwitch") {
+            dom::toggle_class(&sw, "is-on", rec.auto_record);
+            dom::set_attr_el(&sw, "aria-checked", if rec.auto_record { "true" } else { "false" });
+            dom::toggle_class(&sw, "is-locked", !usable);
+        }
+
         set_button_disabled(
             "[data-action='recorder-start']",
             !(usable && rec.state == "idle"),
@@ -1255,6 +1265,26 @@ impl App {
                 .join("\n")
         };
         dom::set_html("#recorderList", &html);
+    }
+
+    pub fn toggle_recorder_auto(&mut self) {
+        if !self.host.connected || !self.recorder.available {
+            self.toast("Recorder is unavailable — root access and the AZenith daemon are required", "alert");
+            return;
+        }
+        let want = !self.recorder.auto_record;
+        if host::set_config_bool("auto_record", want) {
+            self.recorder.auto_record = want;
+            self.render_recorder();
+            self.render_session_history();
+            self.toast(
+                &format!("Auto-record · {}", if want { "On" } else { "Off" }),
+                "play",
+            );
+        } else {
+            self.toast("Could not change auto-record", "alert");
+            self.refresh_recorder();
+        }
     }
 
     pub fn recorder_send(&mut self, cmd: &str) {

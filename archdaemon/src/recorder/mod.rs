@@ -235,6 +235,9 @@ pub struct Session {
 pub struct Recorder {
     pub active: Option<Session>,
     last_cmd_millis: i64,
+    /// Game package the user stopped manually; auto-record stays off until
+    /// the active game changes or leaves the foreground.
+    auto_suppressed_pkg: Option<String>,
 }
 
 impl Session {
@@ -297,7 +300,7 @@ pub fn read_int(path: impl AsRef<Path>) -> Option<i64> {
 
 impl Recorder {
     pub fn new() -> Self {
-        Self { active: None, last_cmd_millis: 0 }
+        Self { active: None, last_cmd_millis: 0, auto_suppressed_pkg: None }
     }
 
     pub fn is_active(&self) -> bool {
@@ -343,11 +346,48 @@ impl Recorder {
         self.last_cmd_millis = now;
 
         if cmd == "start" {
+            self.auto_suppressed_pkg = None;
             self.start(ctx);
         } else if cmd == "stop" {
+            if let Some(active) = &self.active {
+                self.auto_suppressed_pkg = Some(active.pkg.clone());
+            }
             self.stop(ctx, StopReason::Manual);
         } else {
             crate::log_warn!("recorder", "unknown cmd={}", cmd);
+        }
+    }
+
+    /// Auto-record: start a recording when a game is in the foreground and
+    /// no session is active. A manual stop suppresses auto-record for that
+    /// game only; leaving the game clears the suppression.
+    pub fn tick_auto_record(&mut self, ctx: &mut DaemonContext) {
+        if !ctx.config.auto_record {
+            self.auto_suppressed_pkg = None;
+            return;
+        }
+        if self.active.is_some() {
+            return;
+        }
+        let Some(pkg) = read_gameinfo_pkg() else {
+            self.auto_suppressed_pkg = None;
+            return;
+        };
+        if self.auto_suppressed_pkg.as_deref() == Some(pkg.as_str()) {
+            return;
+        }
+        self.auto_suppressed_pkg = None;
+        match self.begin_session(ctx, &pkg) {
+            Ok(name) => {
+                write_record_state(&format!("recording {name}"));
+                crate::log_info!("recorder", "auto start pkg={} file={}", pkg, name);
+                crate::util::notify("FPS Recorder", "Auto recording started", false, 0, None);
+            }
+            Err(e) => {
+                // Do not spam retries every loop tick for the same game.
+                self.auto_suppressed_pkg = Some(pkg.clone());
+                crate::log_error!("recorder", "auto start failed pkg={} err={}", pkg, e);
+            }
         }
     }
 

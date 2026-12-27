@@ -254,7 +254,7 @@ pub fn main_daemon() -> c_int {
             if poll_timeout < 0 || poll_timeout > ms {
                 poll_timeout = ms;
             }
-        } else if ctx.config.session_summary
+        } else if (ctx.config.session_summary || ctx.config.auto_record)
             && ctx.game.gamestart.is_some()
             && (poll_timeout < 0 || poll_timeout > 1000)
         {
@@ -330,6 +330,7 @@ pub fn main_daemon() -> c_int {
         // profile logic can never starve it. Flushes/stops are driven from
         // here; sampling cadence comes from the 1s poll cap while active.
         recorder.tick(&mut ctx);
+        recorder.tick_auto_record(&mut ctx);
 
         // Session summary runs before any `continue` path as well, so the
         // notification is emitted even when the game closes inside a branch

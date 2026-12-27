@@ -3102,6 +3102,13 @@
                           <span class="gs-set-main"><strong>Active recording</strong><small>CSV written by the daemon while a game session is active</small></span>
                           <span class="gs-set-value" id="recorderActiveFile">None</span>
                         </div>
+                        <div class="gs-set-row">
+                          <span class="gs-set-icon"><svg class="i"><use href="#i-play"/></svg></span>
+                          <span class="gs-set-main"><strong>Auto-record while gaming</strong><small>Start recording automatically when a game opens, save when it closes</small></span>
+                          <button class="switch" id="recorderAutoSwitch" data-action="recorder-auto-toggle" role="switch" aria-checked="true" aria-label="Toggle auto-record while gaming">
+                            <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                          </button>
+                        </div>
                       </div>
                       <div class="gs-recorder-actions" role="group" aria-label="Recorder controls">
                         <button class="reset-btn" data-action="recorder-start" aria-label="Start recording" title="Start recording"><svg class="i"><use href="#i-play"/></svg><span>Start</span></button>
@@ -4169,6 +4176,8 @@
 
               <div id="historySummary" aria-live="polite"></div>
 
+              <div id="benchmarkPanels" aria-live="polite"></div>
+
               <div class="section-head"><h2>Trends by game</h2><span class="section-note" id="historyTrendCount"></span></div>
               <div class="history-trends" id="historyTrends"></div>
 
@@ -4210,6 +4219,27 @@
               <div class="session-actions">
                 <button class="btn btn-primary" type="button" data-action="session-tune"><svg class="i"><use href="#i-sliders"/></svg>Tune this game's profile</button>
                 <button class="btn btn-ghost" type="button" data-close="session">Done</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay-layer" id="timelineSheetLayer" hidden aria-hidden="true">
+            <div class="scrim" data-close="timeline"></div>
+            <div class="sheet timeline-sheet" id="timelineSheet" role="dialog" aria-modal="true" aria-labelledby="timelineSheetTitle" aria-describedby="timelineSheetSub">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <div>
+                  <p class="eyebrow">Session timeline</p>
+                  <h2 class="sheet-title" id="timelineSheetTitle">Recording</h2>
+                  <p class="sheet-sub" id="timelineSheetSub"></p>
+                </div>
+                <button class="icon-btn sm" data-close="timeline" aria-label="Close session timeline"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="timeline-body" id="timelineBody"></div>
+              <p class="log-sheet-note" id="timelineShareStatus">Share a text report of this timeline with the session summary and key readings.</p>
+              <div class="log-actions">
+                <button class="btn btn-primary" type="button" data-action="timeline-share"><svg class="i"><use href="#i-share"/></svg>Share report</button>
+                <button class="btn btn-ghost" type="button" data-close="timeline">Close</button>
               </div>
             </div>
           </div>

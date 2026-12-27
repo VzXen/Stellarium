@@ -306,7 +306,7 @@ pub fn aggregate_sessions(records: &[SessionRecord]) -> Vec<SessionTrend> {
 
 /// Local-time label used only while rendering the history screen. Kept out of
 /// the pure aggregation helpers so unit tests never touch the JS clock.
-fn format_session_date(started: u64) -> String {
+pub(crate) fn format_session_date(started: u64) -> String {
     if started == 0 {
         return "Unknown date".into();
     }
@@ -326,7 +326,7 @@ fn format_session_date(started: u64) -> String {
     )
 }
 
-fn format_battery_change(drop: i64) -> String {
+pub(crate) fn format_battery_change(drop: i64) -> String {
     if drop > 0 {
         format!("{drop}% drained")
     } else if drop < 0 {
@@ -470,6 +470,7 @@ impl App {
             dom::set_html("#historyList", "");
             dom::set_text("#historyTrendCount", "");
             dom::set_text("#historyRecentCount", "");
+            crate::benchmark::render_history_bench(self);
             return;
         }
 
@@ -603,6 +604,7 @@ impl App {
             } else {
                 r##"<span class="chip chip-dim">Incomplete telemetry</span>"##.to_string()
             };
+            let pick_chips = crate::benchmark::session_pick_controls(self, record);
             rows.push_str(&format!(
                 r##"<div class="history-row">
   <span class="history-row-icon"><svg class="i"><use href="#i-gamepad"/></svg></span>
@@ -610,7 +612,7 @@ impl App {
     <span class="history-row-title">{}</span>
     <span class="history-row-sub">{}</span>
     <span class="history-row-metrics">{}</span>
-    <span class="history-row-chips">{incomplete_chip}</span>
+    <span class="history-row-chips">{incomplete_chip}{pick_chips}</span>
   </span>
 </div>"##,
                 dom::html_escape(label),
@@ -634,6 +636,7 @@ impl App {
                 format!("{} {sessions_word}", recent.len())
             },
         );
+        crate::benchmark::render_history_bench(self);
     }
 
     pub fn render_session_summary(&self) {

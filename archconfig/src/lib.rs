@@ -117,6 +117,9 @@ pub struct AZenithConfig {
     pub launch_mem_io: bool,
     /// Show a short summary notification when a game session ends.
     pub session_summary: bool,
+    /// Start the FPS recorder automatically when a game session starts and
+    /// save it when the game closes.
+    pub auto_record: bool,
 
     // Features
     pub app_preload: bool,
@@ -239,6 +242,7 @@ impl Default for AZenithConfig {
             launch_boost_duration: 25,
             launch_mem_io: true,
             session_summary: true,
+            auto_record: true,
 
             // Features
             app_preload: false,
@@ -407,6 +411,7 @@ impl AZenithConfig {
             "launch_boost_duration" => Ok(self.launch_boost_duration.to_string()),
             "launch_mem_io" => Ok(self.launch_mem_io.to_string()),
             "session_summary" => Ok(self.session_summary.to_string()),
+            "auto_record" => Ok(self.auto_record.to_string()),
             "app_preload" => Ok(self.app_preload.to_string()),
             "preload_budget" => Ok(self.preload_budget.clone()),
             "clear_bg" => Ok(self.clear_bg.to_string()),
@@ -524,6 +529,7 @@ impl AZenithConfig {
             }
             "launch_mem_io" => self.launch_mem_io = parse_b(key, val)?,
             "session_summary" => self.session_summary = parse_b(key, val)?,
+            "auto_record" => self.auto_record = parse_b(key, val)?,
             "app_preload" => self.app_preload = parse_b(key, val)?,
             "preload_budget" => self.preload_budget = val.to_string(),
             "clear_bg" => self.clear_bg = parse_b(key, val)?,
@@ -808,6 +814,13 @@ impl AZenithConfig {
             "persist.sys.azenithconf.sessionsummary" => {
                 if let Some(b) = parse_bool_flexible(val) {
                     self.session_summary = b;
+                    return true;
+                }
+                false
+            }
+            "persist.sys.azenithconf.autorecord" => {
+                if let Some(b) = parse_bool_flexible(val) {
+                    self.auto_record = b;
                     return true;
                 }
                 false
@@ -1554,7 +1567,8 @@ fn preview_effects(key: &str, after: &AZenithConfig) -> Vec<String> {
         | "launch_mem_io" | "renderer" | "sfl" | "sf_image" | "touch_rate" | "mali_sched"
         | "fpsged" | "ged_aniso" | "schedtunes" | "walttunes" | "justintime"
         | "app_preload" | "preload_budget" | "clear_bg" | "ksm" | "gaming_memory"
-        | "gaming_io" | "app_priority" | "dnd" | "fstrim" | "session_summary" => {
+        | "gaming_io" | "app_priority" | "dnd" | "fstrim" | "session_summary"
+        | "auto_record" => {
             out.push(
                 "Tuning value: applied by the AZenith profile or preference hooks while a profile or game session is active; some keys also need a profile or game restart to take effect."
                     .to_string(),

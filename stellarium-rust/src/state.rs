@@ -516,6 +516,9 @@ pub struct RecorderRecording {
     pub incomplete: bool,
     pub size: i64,
     pub csv: bool,
+    pub cpu_temp_max: f64,
+    pub power_avg_mw: f64,
+    pub stop_reason: String,
 }
 
 /// Recorder status and saved summaries from the AZenith daemon.
@@ -525,6 +528,7 @@ pub struct Recorder {
     pub state: String,
     pub active_file: String,
     pub recordings: Vec<RecorderRecording>,
+    pub auto_record: bool,
 }
 
 /// App-side automation rule. Stored in WebView localStorage; it only acts
@@ -1018,6 +1022,20 @@ pub struct App {
     /// True after the first live root snapshot seeded `session_seen`, so old
     /// history never pops up as if it just finished.
     pub session_baseline: bool,
+    /// Session key picked as A in the A/B benchmark comparison.
+    pub bench_a: Option<String>,
+    /// Session key picked as B in the A/B benchmark comparison.
+    pub bench_b: Option<String>,
+    /// Recording CSV loaded into the session timeline sheet.
+    pub bench_timeline: Option<crate::benchmark::TimelineData>,
+    /// Unix seconds when the running soak test started, 0 when idle.
+    pub bench_soak_started: u64,
+    /// Target length of the running soak test in minutes.
+    pub bench_soak_target_mins: u32,
+    /// True once the recorder was seen recording during the running soak.
+    pub bench_soak_saw_recording: bool,
+    /// Latest soak stability analysis shown on the history screen.
+    pub bench_soak_result: Option<crate::benchmark::SoakResult>,
     /// User-saved theme packs (sanitized; built-ins are compiled in).
     pub theme_custom: Vec<crate::themes::ThemePack>,
     /// User-saved Preferences presets (combination of tweaks and sliders).
@@ -1156,6 +1174,13 @@ impl App {
             session_current: None,
             session_seen: HashSet::new(),
             session_baseline: false,
+            bench_a: None,
+            bench_b: None,
+            bench_timeline: None,
+            bench_soak_started: 0,
+            bench_soak_target_mins: 20,
+            bench_soak_saw_recording: false,
+            bench_soak_result: None,
             theme_custom: Vec::new(),
             prefs_presets: Vec::new(),
             prefs_filter: "all".into(),

@@ -25,6 +25,7 @@ mod prefs;
 mod preview;
 mod render;
 mod safety;
+mod benchmark;
 mod search;
 mod session;
 mod state;
@@ -557,6 +558,7 @@ impl App {
                 "session" => self.close_session_summary(),
                 "log-sheet" => self.close_log_sheet(),
                 "safety-sheet" => self.close_safety_sheet(),
+                "timeline" => crate::benchmark::close_timeline(self),
                 _ => {}
             }
             return;
@@ -833,10 +835,33 @@ impl App {
             "recorder-start" => self.recorder_send("start"),
             "recorder-stop" => self.recorder_send("stop"),
             "recorder-refresh" => self.refresh_recorder(),
+            "recorder-auto-toggle" => self.toggle_recorder_auto(),
             "recorder-export" => {
                 let csv = dom::get_attr_el(&action_el, "data-csv").unwrap_or_default();
                 self.export_recorder(&csv);
             }
+            "bench-pick-a" => {
+                let key = dom::get_attr_el(&action_el, "data-key").unwrap_or_default();
+                crate::benchmark::pick_ab(self, "a", &key);
+            }
+            "bench-pick-b" => {
+                let key = dom::get_attr_el(&action_el, "data-key").unwrap_or_default();
+                crate::benchmark::pick_ab(self, "b", &key);
+            }
+            "bench-ab-clear" => crate::benchmark::clear_ab(self),
+            "bench-timeline" => {
+                let csv = dom::get_attr_el(&action_el, "data-csv").unwrap_or_default();
+                crate::benchmark::open_timeline(self, &csv);
+            }
+            "timeline-share" => crate::benchmark::share_timeline(self),
+            "soak-start" => {
+                let minutes = dom::get_attr_el(&action_el, "data-minutes")
+                    .and_then(|value| value.parse::<u32>().ok())
+                    .unwrap_or(20);
+                crate::benchmark::start_soak(self, minutes);
+            }
+            "soak-stop" => crate::benchmark::stop_soak(self),
+            "soak-analyze" => crate::benchmark::analyze_latest_soak(self, true),
             "automation-add" => {
                 let trigger = dom::get_attr_el(&action_el, "data-trigger").unwrap_or_default();
                 self.automation_begin(&trigger);
@@ -1148,6 +1173,7 @@ impl App {
         let session_open = self.layer_open("sessionLayer");
         let log_open = self.layer_open("logSheetLayer");
         let safety_open = self.layer_open("safetySheetLayer");
+        let timeline_open = self.layer_open("timelineSheetLayer");
 
         if (event.ctrl_key() || event.meta_key()) && key.eq_ignore_ascii_case("k")
             && !modal_open
@@ -1158,6 +1184,7 @@ impl App {
             && !session_open
             && !log_open
             && !safety_open
+            && !timeline_open
         {
             event.prevent_default();
             if search_open {
@@ -1213,6 +1240,11 @@ impl App {
             if safety_open {
                 event.prevent_default();
                 self.close_safety_sheet();
+                return;
+            }
+            if timeline_open {
+                event.prevent_default();
+                crate::benchmark::close_timeline(self);
                 return;
             }
             if sheet_open {
@@ -1315,6 +1347,8 @@ impl App {
             "logSheetLayer"
         } else if safety_open {
             "safetySheetLayer"
+        } else if timeline_open {
+            "timelineSheetLayer"
         } else if egg_open {
             "eggSheetLayer"
         } else if power_open {
@@ -1519,6 +1553,10 @@ impl App {
         }
         if self.layer_open("safetySheetLayer") {
             self.close_safety_sheet();
+            return true;
+        }
+        if self.layer_open("timelineSheetLayer") {
+            crate::benchmark::close_timeline(self);
             return true;
         }
         if self.layer_open("sheetLayer") {
@@ -1799,7 +1837,7 @@ impl App {
             .unwrap_or(false)
     }
 
-    fn open_layer(&mut self, id: &str) {
+    pub(crate) fn open_layer(&mut self, id: &str) {
         if let Some(timer) = self.layer_timers.remove(id) {
             timer.cancel();
         }
@@ -1817,7 +1855,7 @@ impl App {
         self.layer_timers.insert(id.to_string(), timer);
     }
 
-    fn close_layer(&mut self, id: &str) {
+    pub(crate) fn close_layer(&mut self, id: &str) {
         if let Some(timer) = self.layer_timers.remove(id) {
             timer.cancel();
         }

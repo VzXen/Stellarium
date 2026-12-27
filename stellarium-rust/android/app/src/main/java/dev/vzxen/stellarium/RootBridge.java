@@ -103,7 +103,7 @@ public final class RootBridge {
             "touch_rate", "justintime", "fpsged", "mali_sched", "gpu_cap",
             "ged_aniso", "thermal_guard", "thermal_guard_temp",
             "thermal_guard_battery", "launch_boost", "launch_boost_duration",
-            "launch_mem_io", "session_summary", "ksm", "walttunes",
+            "launch_mem_io", "session_summary", "auto_record", "ksm", "walttunes",
             "disable_trace", "kill_logd", "scheme_config", "disable_thermal",
             "use_fpsgo", "bypass_chg_threshold", "bypass_chg_threshold_enabled",
             "auto_cutoff_charging", "auto_cutoff_threshold", "preload_budget",
@@ -1343,6 +1343,8 @@ public final class RootBridge {
                             + " echo \"$f|$s\"; done",
                     25).out;
             out.put("available", true);
+            JSONObject config = parseObject(readFile(CONFIG_PATH));
+            out.put("autoRecord", config.optBoolean("auto_record", true));
             String stateLine = firstNonEmptyLine(field(raw, "@state"));
             String state = "unknown";
             String active = "";
@@ -1410,6 +1412,11 @@ public final class RootBridge {
                 } else {
                     rec.put("jank", summary.optInt("jank", 0));
                 }
+                JSONObject temp = summary.optJSONObject("temp");
+                JSONObject power = summary.optJSONObject("power");
+                rec.put("cpuTempMax", optDouble(temp, "cpu_max", -1));
+                rec.put("powerAvgMw", optDouble(power, "avg_mw", -1));
+                rec.put("stopReason", summary.optString("stop_reason", ""));
                 rec.put("incomplete", summary.optBoolean("incomplete", false));
                 rec.put("size", Math.max(0, csvSize));
                 rec.put("csv", csvSize > 0);
@@ -1472,6 +1479,19 @@ public final class RootBridge {
         } catch (Exception ignored) {
         }
         return dest;
+    }
+
+    @JavascriptInterface
+    public String recorderCsv(String csvName) {
+        if (!root() || csvName == null) {
+            return "";
+        }
+        String name = csvName.trim();
+        if (name.contains("..") || !name.matches("[A-Za-z0-9_-][A-Za-z0-9_.-]{0,120}\\.csv")) {
+            return "";
+        }
+        String content = readFile(FRAMERATE_DIR + "/" + name);
+        return content.length() > 524288 ? content.substring(0, 524288) : content;
     }
 
     @JavascriptInterface
@@ -1942,6 +1962,57 @@ public final class RootBridge {
         } catch (Exception error) {
             try {
                 out.put("error", "Could not build the bug report");
+            } catch (Exception ignored) {
+            }
+            return out.toString();
+        }
+    }
+
+    @JavascriptInterface
+    public String shareTimelineReport(String title, String text) {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ok", false);
+            if (title == null || text == null || text.trim().isEmpty() || text.length() > 65536) {
+                out.put("error", "Timeline report is empty or too large");
+                return out.toString();
+            }
+            String safeTitle = title.trim();
+            if (safeTitle.length() > 80) {
+                safeTitle = safeTitle.substring(0, 80);
+            }
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            String target = DOWNLOAD_DIR + "/Stellarium_Timeline_" + stamp + ".txt";
+            byte[] data = text.getBytes(StandardCharsets.UTF_8);
+            if (!writeBytes(target, data)) {
+                out.put("error", "Could not write timeline report to Download");
+                return out.toString();
+            }
+            MediaScannerConnection.scanFile(
+                    context, new String[]{target}, new String[]{"text/plain"}, null);
+            final String shareTitle = safeTitle;
+            final String shareText = text;
+            final String sharePath = target;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_SUBJECT, shareTitle);
+                    send.putExtra(Intent.EXTRA_TEXT,
+                            "Stellarium session report saved to:\n" + sharePath + "\n\n" + shareText);
+                    Intent chooser = Intent.createChooser(send, "Share Stellarium session report");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(chooser);
+                } catch (Exception ignored) {
+                }
+            });
+            out.put("ok", true);
+            out.put("path", target);
+            out.put("bytes", data.length);
+            return out.toString();
+        } catch (Exception error) {
+            try {
+                out.put("error", "Could not share timeline report");
             } catch (Exception ignored) {
             }
             return out.toString();
