@@ -76,9 +76,9 @@ rm -f "$WATCHDOG_STOP"
 # Only one supervisor may run for this module. A persisted PID can be reused
 # by an unrelated service after a crash, so confirm the cmdline first.
 is_azenith_watchdog() {
+    # shellcheck disable=SC2249
     case "$1" in
         ''|*[!0-9]*) return 1 ;;
-        *) return 1 ;;
     esac
     [ "$1" -gt 1 ] || return 1
     [ -r "/proc/$1/cmdline" ] || return 1
