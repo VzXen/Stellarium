@@ -78,6 +78,7 @@ rm -f "$WATCHDOG_STOP"
 is_azenith_watchdog() {
     case "$1" in
         ''|*[!0-9]*) return 1 ;;
+        *) return 1 ;;
     esac
     [ "$1" -gt 1 ] || return 1
     [ -r "/proc/$1/cmdline" ] || return 1

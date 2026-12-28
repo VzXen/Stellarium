@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Fixed ShellCheck SC2249 in the watchdog PID validator by adding an explicit default case to its numeric case statement
 - Fixed the service watchdog refusing to start after a reboot when .watchdog.pid held a stale PID now owned by an unrelated process; the module, restart helper and daemon safety checks now verify /proc/<pid>/cmdline before treating the watchdog as alive or signalling it
 - Fixed the Android build for the battery panel and 32-bit devices: the read-only battery node script now compiles cleanly in RootBridge and the charge schedule clock handles 32-bit time values
 - Charging & battery health panel reads live battery nodes (capacity, voltage, current, power, temperature, cycles, health) and logs charging sessions, curves, alerts, scheduled charge hold and Eco stats without hardcoding unsupported nodes
