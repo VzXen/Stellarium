@@ -244,6 +244,18 @@ fn service_pids(name: &str) -> Vec<u32> {
     pids
 }
 
+fn is_azenith_watchdog(pid: u32) -> bool {
+    if pid <= 1 {
+        return false;
+    }
+    std::fs::read(format!("/proc/{pid}/cmdline"))
+        .map(|raw| {
+            let cmd = String::from_utf8_lossy(&raw).replace('\0', " ");
+            cmd.contains("AZenith") && cmd.contains("service.sh")
+        })
+        .unwrap_or(false)
+}
+
 /// Stop every AZenith daemon and start a fresh service instance.
 ///
 /// The old implementation used `pkill -9 -f <name>` from a shell whose own
@@ -266,7 +278,7 @@ pub fn restartservice() -> bool {
     let watchdog_pid_path = "/data/adb/.config/AZenith/.watchdog.pid";
     if let Ok(raw) = std::fs::read_to_string(watchdog_pid_path) {
         if let Ok(pid) = raw.trim().parse::<i32>() {
-            if pid > 1 && pid != std::process::id() as i32 {
+            if pid > 1 && pid != std::process::id() as i32 && is_azenith_watchdog(pid as u32) {
                 let _ = systemv(&format!("kill -9 {pid} 2>/dev/null"));
             }
         }

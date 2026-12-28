@@ -73,10 +73,24 @@ WATCHDOG_MAX_ATTEMPTS=3
 mkdir -p "$CONFIG_DIR"
 rm -f "$WATCHDOG_STOP"
 
-# Only one supervisor may run for this module.
+# Only one supervisor may run for this module. A persisted PID can be reused
+# by an unrelated service after a crash, so confirm the cmdline first.
+is_azenith_watchdog() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    [ "$1" -gt 1 ] || return 1
+    [ -r "/proc/$1/cmdline" ] || return 1
+    wd_cmd=$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)
+    case "$wd_cmd" in
+        *AZenith*service.sh*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 if [ -f "$WATCHDOG_PID" ]; then
     old_pid=$(cat "$WATCHDOG_PID" 2>/dev/null)
-    if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] && kill -0 "$old_pid" 2>/dev/null; then
+    if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] && is_azenith_watchdog "$old_pid"; then
         exit 0
     fi
 fi

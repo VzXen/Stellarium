@@ -568,6 +568,18 @@ fn pid_alive(pid: i32) -> bool {
     pid > 1 && unsafe { libc::kill(pid, 0) } == 0
 }
 
+fn watchdog_alive(pid: i32) -> bool {
+    if !pid_alive(pid) {
+        return false;
+    }
+    std::fs::read(format!("/proc/{pid}/cmdline"))
+        .map(|raw| {
+            let cmd = String::from_utf8_lossy(&raw).replace('\0', " ");
+            cmd.contains("AZenith") && cmd.contains("service.sh")
+        })
+        .unwrap_or(false)
+}
+
 fn config_anomalies(cfg: &archconfig::AZenithConfig) -> Vec<String> {
     let mut out = Vec::new();
     if !(30..=90).contains(&cfg.thermal_guard_temp) {
@@ -638,7 +650,7 @@ pub fn handle_safety_status() -> c_int {
         "max_attempts": safety::MAX_STARTUP_FAILURES,
         "audit": safety::load_audit_entries(path),
         "recovery": safety::load_recovery(path),
-        "watchdog": {"pid": watchdog_pid, "alive": pid_alive(watchdog_pid)},
+        "watchdog": {"pid": watchdog_pid, "alive": watchdog_alive(watchdog_pid)},
         "now": safety::epoch_secs(),
     });
     println!("{out}");
@@ -746,7 +758,7 @@ pub fn handle_restore_stock() -> c_int {
     }
 
     let watchdog = watchdog_pid_from_disk();
-    if pid_alive(watchdog) {
+    if watchdog_alive(watchdog) {
         unsafe {
             libc::kill(watchdog, libc::SIGTERM);
         }
