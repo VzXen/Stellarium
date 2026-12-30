@@ -598,7 +598,10 @@ pub fn main_daemon() -> c_int {
             && ctx.game.gamestart.is_none()
             && !ctx.need_profile_checkup
         {
-            let is_low_power = ctx.low_power_active;
+            // Profile selection follows the current Battery Saver state.
+            // The debounced value is reserved for noisy power-event handling;
+            // using it here briefly reapplies Eco after Battery Saver is off.
+            let is_low_power = ctx.low_power_raw;
 
             if is_low_power && ctx.profile.cur_mode != ProfileMode::EcoMode {
                 apply_eco_profile(&mut ctx);
@@ -777,7 +780,7 @@ pub fn main_daemon() -> c_int {
         } else if !is_manual_mode
             && ctx.is_initialize_complete
             && ctx.game.gamestart.is_none()
-            && ctx.low_power_active
+            && ctx.low_power_raw
         {
             apply_eco_profile(&mut ctx);
         } else if ctx.game.gamestart.is_none() && (!is_manual_mode || !ctx.is_initialize_complete) {
