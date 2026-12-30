@@ -100,11 +100,11 @@ Pilihan frekuensi dan renderer mengikuti kemampuan yang dilaporkan perangkat. `D
 
 `Downscale resolution` mengirim faktor resolusi per aplikasi, sedangkan `Target frame rate` mengirim target FPS. Rentang slider detail saat ini adalah 50–100% dan 30–144 fps. Itu batas kontrol UI, bukan janji bahwa game atau panel bisa mencapai nilainya. Mengubah resolusi atau target tidak menjamin game langsung memuat ulang permukaan render yang sudah aktif.
 
-`Heavy UE4 Preset` menawarkan kumpulan perubahan untuk ditinjau. Baca daftar perubahan sebelum menerapkannya; bukan profil yang sudah diuji pada semua game Unreal Engine. `App Freezer` juga perlu diperhatikan karena aplikasi yang dibekukan tidak dapat menjalankan pekerjaan background secara normal.
+Kontrol mandiri `Heavy UE4 Preset` sudah dihapus. Gunakan Downscale resolution, Target frame rate, dan Thermal Guard secara terpisah; atur nilainya sesuai game. `App Freezer` perlu diperhatikan karena aplikasi yang dibekukan tidak dapat menjalankan pekerjaan background secara normal.
 
 `Reset overrides` mengembalikan override aplikasi ke `Default`. Ini berbeda dari mematikan layanan profil atau menghapus profil aplikasi. Jangan gunakan reset massal untuk membetulkan satu nilai.
 
-Ada kontrol lama yang belum setara dengan override di atas: pilihan `Graphics preset` dan `Texture quality` hanya memperbarui state/tampilan detail pada jalur Rust saat ini. Tidak ada pengiriman nilai itu ke daemon pada handler pilihannya. Jangan mengandalkannya untuk mengubah kualitas tekstur di dalam game. `Start on boot` juga tidak boleh dianggap sebagai bukti bahwa game akan otomatis diluncurkan saat boot.
+Pilihan `Graphics preset` dan `Texture quality` belum setara dengan override di atas dan hanya memperbarui state/tampilan detail. Jangan mengandalkannya untuk mengubah kualitas tekstur di dalam game. Toggle `Start on boot` telah dihapus karena sebelumnya hanya menyimpan preferensi tanpa receiver boot; game tidak diluncurkan otomatis saat perangkat menyala.
 
 Sumber: [opsi dan handler](../stellarium-rust/src/choices.rs), [pemetaan override ke daemon](../stellarium-rust/src/host.rs), [penerapan slider](../stellarium-rust/src/sync.rs), [detail Apps](../stellarium-rust/index.html).
 
@@ -115,15 +115,15 @@ Tweaks menampung nilai global yang dapat diikuti aplikasi dengan override `Defau
 | Kelompok | Isi dan batasnya |
 | --- | --- |
 | Tuning | Governor settings untuk kebijakan CPU, GPU, dan I/O per profil. |
-| Performance | Performance Lite, FPSGO, Game Preloading beserta anggaran memori, Memory Cleaner, App Priority, DND, Filesystem Trim. |
+| Performance | Performance Lite, FPSGO (tampil bila probe mendukung), Game Preloading beserta anggaran memori, App Priority, DND. |
 | Display & render | Refresh rate panel dan backend render yang tersedia. |
 | Power & thermal | Bypass Charging dan ThermalCore Service. |
-| Add-ons | Color Scheme, Preferences, Advanced kernel. |
-| Memory & power | ZRAM, ZRAM writeback, dan Battery saver. Status implementasinya dijelaskan di bawah. |
+| Add-ons | Display calibration, Preferences, Advanced kernel. |
+| Memory & power | Monitor Swap / ZRAM hasil baca host dan Battery saver. |
 
-Pengaturan launch seperti preload dan memory cleaner dipakai dalam konteks peluncuran/sesi, sedangkan tombol `Run` adalah operasi langsung. `Clear background apps now` dapat menghentikan aplikasi dan mengganggu unggahan atau pekerjaan yang belum disimpan. `Trim filesystem now` menjalankan pemangkasan filesystem, bukan pembersih cache game atau cara menambah kapasitas fisik penyimpanan. Jangan menekan tombol-tombol ini hanya untuk melihat animasi responsnya.
+Pengaturan launch seperti preload dipakai dalam konteks peluncuran/sesi, sedangkan tombol `Run` adalah operasi langsung. `Clear background apps now` dan toggle Memory Cleaner sudah dihapus; penggantinya `Trim app caches` di `Settings → Maintenance` yang meminta Android menjalankan `pm trim-caches` tanpa force-stop aplikasi. `Trim filesystem now` tetap ada di Maintenance dan menjalankan pemangkasan filesystem, bukan pembersih cache aplikasi atau cara menambah kapasitas fisik penyimpanan.
 
-Switch ZRAM dan ZRAM writeback pada halaman ini hanya menyimpan preferensi `ui.zram`/`ui.zramWriteback` dalam handler saat ini. Keduanya belum menjadi bukti penulisan konfigurasi swap ke kernel. Battery saver berbeda: ia memanggil kontrol low-power Android. Game Memory Preset di Preferences juga memiliki pemetaan daemon sendiri; jangan menyamakannya dengan dua switch ZRAM tadi.
+Kartu `Swap / ZRAM` membaca penggunaan swap dari `/proc/meminfo` dan ukuran `zram0` dari Android bridge. Kartu ini hanya monitor; belum ada konfigurasi ZRAM dari aplikasi dan ZRAM writeback tetap ditunda. Battery saver memanggil kontrol low-power Android. Game Memory Preset di Preferences memiliki pemetaan daemon sendiri.
 
 ThermalCore mengelola kebijakan termal yang didukung. Menyalakan toggle tidak membuktikan sensor dan kontrol frekuensi tertentu tersedia. Hindari menjalankan dua pengendali termal yang saling menimpa; bila modul lain memang mengelolanya, baca opsi External Thermal Controller di Preferences.
 
@@ -149,13 +149,13 @@ Buka `Tweaks → Preferences`. Gunakan filter kelompok atau `Only changed` untuk
 
 | Kelompok | Pengaturan |
 | --- | --- |
-| CPU & Scheduler | Scheduler Tuning, WALT Governor Tuning, JIT Compilation, UE4 Thread Affinity, CPU big-core cap, CPU little-core cap |
+| CPU & Scheduler | Scheduler Tuning dan WALT governor tuning (tampil hanya bila probe mendukung), JIT Compilation, UE4 Thread Affinity, CPU big-core cap, CPU little-core cap |
 | Display & Touch | SurfaceFlinger Latency, SurfaceFlinger Image Pipeline, High Touch Polling Rate |
 | GPU | GPU Mali Scheduling, GPU Power Cap, Dynamic GPU Cap, Disable Anisotropic Filtering |
 | Memory & I/O | Kernel Samepage Merging, Game Memory Preset, Game I/O Preset |
 | Thermal | Thermal & Battery Guard, Sustained Gaming, Guard temperature, Guard battery level, Disable Thermal Control, External Thermal Controller |
 | Launch | Game launch boost, Launch memory & I/O boost, Game session summary, Boost duration |
-| Logging & Debug | Disable Tracing, Disable System Logging, Disable auditd, Disable printk & dmesg, Logcat buffer size, Logcat verbosity, Daemon verbose logging |
+| Logging & Debug | Diagnostik, Disable Tracing, Disable System Logging, Disable auditd, Disable printk & dmesg, Logcat buffer size, Logcat verbosity, Daemon verbose logging |
 
 Pilihan CPU/GPU cap berasal dari tabel yang ditemukan pada perangkat. `Disabled` berarti tidak meminta cap khusus tersebut. Informasi voltase/daya GPU hanya ditampilkan bila data OPP menyediakannya; tidak ada jaminan semua kernel melaporkannya.
 
@@ -165,15 +165,15 @@ Guard temperature memakai 35–55 °C dengan nilai awal 45 °C; Guard battery le
 
 Pada host nyata, jalur Preferences memeriksa dukungan, konflik, dan pembacaan balik konfigurasi. Nilai disimpan untuk digunakan kembali saat boot, tetapi efeknya mengikuti jenis tweak: beberapa langsung, beberapa saat profil/game aktif. Ikuti status hasil penerapan, bukan hanya posisi switch.
 
-WALT membutuhkan dukungan Qualcomm/kernel yang sesuai. Mali scheduling, KSM, touch polling, dan pengaturan lain juga bergantung pada probe. UE4 Thread Affinity dan Disable Thermal Control ditandai Experimental. Mematikan thermal control dapat menyebabkan panas berlebih atau ketidakstabilan; jangan menjadikannya langkah awal untuk mengejar FPS. External Thermal Controller berarti pengendali lain menangani kebijakan termal, bukan pengganti pengendali tersebut.
+WALT, Scheduler Tuning, Mali scheduling, KSM, touch polling, dan pengaturan lain bergantung pada probe perangkat; baris yang probe nyatakan tidak didukung disembunyikan. UE4 Thread Affinity dan Disable Thermal Control ditandai Experimental. Mematikan thermal control dapat menyebabkan panas berlebih atau ketidakstabilan; jangan menjadikannya langkah awal untuk mengejar FPS. External Thermal Controller berarti pengendali lain menangani kebijakan termal, bukan pengganti pengendali tersebut.
 
-Logging memiliki kartu status live, pilihan buffer/verbosity, `Recent daemon log`, `Save Log`, dan penghapusan log AZenith. `Disable all logs` mengubah beberapa pengaturan sekaligus dan mengurangi bahan diagnosis. Log file AZenith tidak identik dengan logcat. Simpan bukti masalah sebelum membersihkan atau membisukan log.
+Logging memiliki kartu status live, pilihan buffer/verbosity, `Recent daemon log`, `Save Log`, dan penghapusan log AZenith. Tombol `Turn off Android logging` kini ada di layar `Diagnostics` dari Preferences; tombol ini mematikan tracing, logd, auditd, dan printk lalu membuat logcat Silent. Itu bukan peningkatan performa dan menghentikan bahan diagnosis sampai dinyalakan lagi.
 
 Sumber: [daftar kontrol, risiko, preset dan verifikasi](../stellarium-rust/src/prefs.rs), [kontrol Preferences](../stellarium-rust/index.html).
 
 ## Advanced dan System tweaks
 
-`Tweaks → Advanced kernel` memuat scheduler CPU, CPU boost, core isolation, dukungan WALT, swappiness, pilihan GPU driver, serta kontrol developer. Halaman ini mencampur preferensi tampilan lama dengan kontrol host. Handler CPU scheduler, CPU boost, core isolation, swappiness, GPU driver, dan Force GPU rendering yang diperiksa hanya menyimpan state/preferensi `ui.*`; tidak ada penerapan kernel/driver pada handler tersebut. Mengganti label driver di sini tidak memasang driver, dan menggerakkan swappiness bukan bukti nilai kernel berubah. Ini berbeda dari Game Memory Preset atau pilihan governor yang memang mempunyai pemetaan daemon.
+`Tweaks → Advanced kernel` kini memuat CPU boost, GPU driver, Force GPU rendering, dan tautan ke layar `Developer tools`. Baris CPU scheduler, core isolation, WALT, dan slider swappiness sudah dihapus. CPU boost, GPU driver, dan Force GPU rendering masih hanya menyimpan state/preferensi `ui.*` tanpa penerapan kernel/driver; mengganti label driver tidak memasang driver. Ini berbeda dari Game Memory Preset atau pilihan governor yang mempunyai pemetaan daemon.
 
 `Settings → System tweaks` memiliki jalur tulis dan baca balik melalui root:
 
@@ -185,7 +185,7 @@ Sumber: [daftar kontrol, risiko, preset dan verifikasi](../stellarium-rust/src/p
 
 Opsi experimental System tweaks dengan pilihan `Default` memakai nilai yang disimpan sebelum perubahan pertama. Jangan menganggap reboot membatalkan setiap pengaturan Android yang persisten. Keterangan reboot pada Advanced juga bukan bukti kontrol yang hanya lokal tadi sudah mengubah kernel.
 
-Kontrol ADB over network di Advanced memiliki jalur Android dan membutuhkan root. UI menandainya perlu reboot, tetapi handler sudah mencoba mengubah pengaturan dan me-restart layanan debugging saat switch diubah. Jangan menganggap akses jaringan masih tertutup sampai reboot. Aktifkan hanya saat benar-benar dibutuhkan pada jaringan tepercaya, lalu matikan setelah selesai. Panduan ini tidak memerlukan akses tersebut.
+Kontrol ADB over network dapat dibuka lewat `Advanced → Developer tools`; jalurnya tetap Android dan membutuhkan root. UI menandainya perlu reboot, tetapi handler sudah mencoba mengubah pengaturan dan me-restart layanan debugging saat switch diubah. Jangan menganggap akses jaringan masih tertutup sampai reboot. Aktifkan hanya saat benar-benar dibutuhkan pada jaringan tepercaya, lalu matikan setelah selesai. Panduan ini tidak memerlukan akses tersebut.
 
 Sumber: [System tweaks](../stellarium-rust/src/extras.rs), [Advanced](../stellarium-rust/src/lib.rs), [penerapan Android](../stellarium-rust/android/app/src/main/java/dev/vzxen/stellarium/RootBridge.java).
 
@@ -373,7 +373,7 @@ Notifikasi status profil dan toast dapat diatur dari Settings. Receiver Android 
 
 Pengaturan pemeliharaan lain mencakup nama sapaan Home, visibilitas ikon launcher, Disable Auto Mode, Disable Tweaks, Performance Profile Timeout, Restart Service, cache aplikasi, reset profil, dan uninstall. `Disable Tweaks` bukan tombol mematikan semua pengaturan sistem yang pernah disentuh, melainkan kontrol penerapan tweak profil pada jalur yang dipetakan. Menyembunyikan ikon launcher tidak menghapus aplikasi.
 
-Restart Service menginisialisasi ulang layanan dan dapat mengganggu sesi pemantauan yang sedang berjalan. Menu daya menawarkan Reboot, Recovery mode, Bootloader, Download mode, dan EDL sesuai dukungan perangkat. Tombolnya langsung mengirim permintaan root, tanpa dialog konfirmasi tambahan pada handler saat ini. Simpan pekerjaan sebelum memilih; jangan masuk ke mode servis tanpa mengetahui cara keluar pada perangkat tersebut. Reset dan uninstall juga mengubah keadaan perangkat; simpan backup dahulu dan baca dialognya. Menghapus cache, menghapus log, mereset profil, dan uninstall bukan operasi yang saling menggantikan.
+Restart Service menginisialisasi ulang layanan dan dapat mengganggu sesi pemantauan yang sedang berjalan. `Service tools` menawarkan Reboot, Recovery mode, Bootloader, Download mode, dan EDL sesuai dukungan perangkat; setiap aksi membuka dialog konfirmasi sebelum mengirim permintaan root. Simpan pekerjaan sebelum memilih; jangan masuk ke mode servis tanpa mengetahui cara keluar pada perangkat tersebut. Reset dan uninstall juga mengubah keadaan perangkat; simpan backup dahulu dan baca dialognya. Menghapus cache, menghapus log, mereset profil, dan uninstall bukan operasi yang saling menggantikan.
 
 Sumber: [manifest dan integrasi native](../stellarium-rust/android/app/src/main/AndroidManifest.xml), [widget profil](../stellarium-rust/android/app/src/main/java/dev/vzxen/stellarium/ProfileWidgetProvider.java), [notifikasi](../stellarium-rust/android/app/src/main/java/dev/vzxen/stellarium/DaemonNotifications.java), [aksi pengelolaan](../stellarium-rust/src/modals.rs).
 
@@ -415,7 +415,10 @@ Inventaris berikut mencocokkan 19 screen yang didefinisikan pada `index.html`, s
 | `screen-preferences` dan `PREF_KEYS` | Preferences |
 | `screen-advanced`, `screen-extras` | Advanced dan System tweaks |
 | `screen-bypass`, battery/charge hold dalam `ui/js/app.js` | Bypass Charging dan baterai |
-| `screen-color` | Warna layar |
+| `screen-color` | Display calibration (preset, RGB, saturation) |
+| `screen-developer` | Developer tools (ADB over network) |
+| `screen-diagnostics` | Diagnostics (logging off switch) |
+| `screen-service` | Service tools (power actions dengan konfirmasi) |
 | `screen-gamespace`, `screen-experimental` | Game Space dan Experimental; Automation; Recorder |
 | `screen-history`, `benchmark.rs`, session/timeline sheet | Recorder dan Session history |
 | Backup JSON, Share preset sheet, Scheduled backups sheet | Backup dan berbagi preset |

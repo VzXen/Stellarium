@@ -354,6 +354,7 @@ pub fn feature_for(key: &str) -> Option<&'static str> {
         "prefDisableAnisotropic" => "gedAniso",
         "gpuPowerCap" | "prefDynamicGpuCap" => "gpuOpp",
         "cpuBigCap" | "cpuLittleCap" => "cpuFreqs",
+        "prefSchedulerTuning" => "schedtune",
         _ => return None,
     })
 }
@@ -1596,6 +1597,9 @@ impl App {
                 }
             }
             let blocked = gated && support == Support::Unsupported;
+            if blocked {
+                dom::set_hidden_el(&row, true);
+            }
             dom::toggle_class(&row, "is-unsupported", blocked);
             if let Some(button) = dom::qs_within(&row, ".switch") {
                 dom::toggle_class(&button, "is-locked", blocked);
@@ -2689,7 +2693,7 @@ mod tests {
             feature_for("walttunes"),
             Some("walt")
         );
-        assert_eq!(feature_for("prefSchedulerTuning"), None);
+        assert_eq!(feature_for("prefSchedulerTuning"), Some("schedtune"));
         assert_eq!(feature_for("prefDisableAnisotropic"), Some("gedAniso"));
         assert_eq!(feature_for("prefHighTouchPolling"), Some("touchRate"));
         assert_eq!(feature_for("cpuBigCap"), Some("cpuFreqs"));

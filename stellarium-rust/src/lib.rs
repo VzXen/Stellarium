@@ -527,30 +527,32 @@ impl App {
             return;
         }
         if let Some(power) = dom::closest(&target, "[data-power]") {
-            let key = dom::get_attr_el(&power, "data-power").unwrap_or_default();
-            self.close_power_menu();
-            let (label, icon) = match key.as_str() {
-                "reboot" => ("Reboot", "power"),
-                "recovery" => ("Recovery boot", "refresh"),
-                "bootloader" => ("Bootloader boot", "wrench"),
-                "download" => ("Download mode", "download"),
-                "edl" => ("EDL mode", "link"),
-                _ => ("", "check"),
+            let raw = dom::get_attr_el(&power, "data-power").unwrap_or_default();
+            let key: &'static str = match raw.as_str() {
+                "reboot" => "reboot",
+                "recovery" => "recovery",
+                "bootloader" => "bootloader",
+                "download" => "download",
+                "edl" => "edl",
+                _ => return,
             };
-            if label.is_empty() {
-                return;
-            }
-            let ok = host::power_action(&key);
-            self.toast(
-                &if ok {
-                    format!("{label} requested")
-                } else if host::present() {
-                    format!("{label} failed — root required")
-                } else {
-                    format!("{label} · demo only")
-                },
-                icon,
-            );
+            let (title, label, sub) = match key {
+                "reboot" => ("Reboot this device?", "Reboot", "Android restarts normally. Unsaved work and active sessions are lost."),
+                "recovery" => ("Boot into recovery?", "Recovery mode", "The phone leaves Android and enters the recovery environment. Use only if you know how to exit on this device."),
+                "bootloader" => ("Boot into bootloader?", "Bootloader", "The phone leaves Android and enters fastboot/bootloader mode."),
+                "download" => ("Boot into download mode?", "Download mode", "The phone leaves Android and enters firmware download mode."),
+                "edl" => ("Boot into EDL mode?", "EDL mode", "The phone leaves Android and enters Emergency Download mode. Recovery may require special tools."),
+                _ => return,
+            };
+            let mut options = crate::modals::ModalOptions::new(title);
+            options.body = sub.into();
+            options.icon = "i-alert".into();
+            options.tone = "neutral".into();
+            options.list = vec!["Requires root access".into(), "Active game and recorder sessions stop".into()];
+            options.confirm_label = label.into();
+            options.cancel_label = "Cancel".into();
+            options.action = Some(crate::state::ModalAction::ServicePower(key));
+            self.open_modal(options);
             return;
         }
         if let Some(close) = dom::closest(&target, "[data-close]") {
@@ -558,7 +560,6 @@ impl App {
             match kind.as_str() {
                 "sheet" => self.close_sheet(),
                 "modal" => self.close_modal(),
-                "power" => self.close_power_menu(),
                 "search" => self.close_search(),
                 "banner-menu" => self.close_banner_menu(),
                 "egg-sheet" => self.close_egg_sheet(),
@@ -702,7 +703,7 @@ impl App {
                     self.toast("No device connected", "alert");
                 }
             }
-            "power" => self.open_power_menu(),
+            "power" => self.go("service"),
             "profile-choose" => {
                 if self.auto_mode() {
                     self.toast(
@@ -792,7 +793,7 @@ impl App {
                 let key = self.banner_type_target();
                 self.reset_banner_text_style(&key);
             }
-            "clear-background" => self.clear_background(),
+            "trim-app-caches" => self.trim_app_caches(),
             "trim-now" => self.fs_trim_now(),
             "restart-service" => self.restart_service(),
             "save-log" => self.export_log(),
@@ -1067,10 +1068,6 @@ impl App {
             "colorSat" => {
                 self.set_color_channel("saturation", input.value().parse().unwrap_or(1000.0))
             }
-            "swappinessSlider" => {
-                self.advanced.swappiness = input.value().parse().unwrap_or(60.0);
-                self.render_advanced();
-            }
             "navCorner" => {
                 self.appearance.nav_radius = input
                     .value()
@@ -1157,9 +1154,6 @@ impl App {
             "guardTemp" | "guardBattery" | "boostDuration" => {
                 let id = input.id();
                 self.finish_pref_slider(id.as_str());
-            }
-            "swappinessSlider" => {
-                host::set_pref("ui.swappiness", &format!("{:.0}", self.advanced.swappiness));
             }
             "colorR" | "colorG" | "colorB" | "colorSat" => self.push_color_scheme(),
             "navCorner" => self.save_ui_num("navRadius", self.appearance.nav_radius),
@@ -1318,8 +1312,7 @@ impl App {
             }
             if power_open {
                 event.prevent_default();
-                self.close_power_menu();
-                return;
+                    return;
             }
             if banner_menu_open {
                 event.prevent_default();
@@ -1581,6 +1574,9 @@ impl App {
         let parent: String = match current.as_str() {
             "app" => "apps".into(),
             "advanced" | "appearance" | "experimental" | "extras" | "history" => "more".into(),
+            "developer" => "advanced".into(),
+            "diagnostics" => "preferences".into(),
+            "service" => "home".into(),
             "about" => self.about_return.take().unwrap_or_else(|| "more".into()),
             "banner" => "appearance".into(),
             "archive" => "about".into(),
@@ -1627,7 +1623,6 @@ impl App {
             return true;
         }
         if self.layer_open("powerLayer") {
-            self.close_power_menu();
             return true;
         }
         if self.layer_open("bannerMenuLayer") {
@@ -2092,19 +2087,6 @@ impl App {
         }
     }
 
-    fn open_power_menu(&mut self) {
-        if self.layer_open("powerLayer") {
-            return;
-        }
-        self.open_layer("powerLayer");
-        if let Some(first) = dom::qs("#powerLayer .power-group .row") {
-            dom::focus_el(&first);
-        }
-    }
-
-    fn close_power_menu(&mut self) {
-        self.close_layer("powerLayer");
-    }
 
     fn toggle_switch(&mut self, key: &str) {
         match key {
@@ -2169,48 +2151,6 @@ impl App {
                     }
                 }
             }
-            "appBoot" => {
-                if let Some(app) = self.current_app_mut() {
-                    app.boot = !app.boot;
-                    let on = app.boot;
-                    self.sync_switches();
-                    self.toast(&format!("Start on boot {}", if on { "on" } else { "off" }), "power");
-                }
-                if let Some(app) = self.current_app() {
-                    host::set_pref(
-                        &format!("app.boot.{}", app.pkg),
-                        if app.boot { "true" } else { "false" },
-                    );
-                }
-            }
-            "zram" => {
-                self.tweaks.zram = !self.tweaks.zram;
-                if !self.tweaks.zram {
-                    self.tweaks.zram_writeback = false;
-                }
-                self.save_ui_pref("zram", self.tweaks.zram);
-                self.save_ui_pref("zramWriteback", self.tweaks.zram_writeback);
-                self.sync_switches();
-                self.toast(
-                    &format!("ZRAM {}", if self.tweaks.zram { "enabled" } else { "disabled" }),
-                    "layers",
-                );
-            }
-            "zramWriteback" => {
-                if !self.tweaks.zram {
-                    return;
-                }
-                self.tweaks.zram_writeback = !self.tweaks.zram_writeback;
-                self.save_ui_pref("zramWriteback", self.tweaks.zram_writeback);
-                self.sync_switches();
-                self.toast(
-                    &format!(
-                        "ZRAM writeback {}",
-                        if self.tweaks.zram_writeback { "on" } else { "off" }
-                    ),
-                    "download",
-                );
-            }
             "batterySaver" => {
                 self.tweaks.battery_saver = !self.tweaks.battery_saver;
                 let enabled = self.tweaks.battery_saver;
@@ -2255,18 +2195,6 @@ impl App {
                 self.toast(
                     &format!("CPU boost {}", if self.advanced.boost { "on" } else { "off" }),
                     "gauge",
-                );
-            }
-            "coreIsolation" => {
-                self.advanced.core_isolation = !self.advanced.core_isolation;
-                self.save_ui_pref("coreIsolation", self.advanced.core_isolation);
-                self.sync_switches();
-                self.toast(
-                    &format!(
-                        "Core isolation {}",
-                        if self.advanced.core_isolation { "on" } else { "off" }
-                    ),
-                    "shield",
                 );
             }
             "adb" => {
@@ -2697,17 +2625,17 @@ impl App {
         );
     }
 
-    fn clear_background(&mut self) {
-        let ok = host::clear_background();
+    fn trim_app_caches(&mut self) {
+        let ok = host::trim_app_caches();
         self.toast(
             &if ok {
-                "Background apps cleared"
+                "App cache trim requested"
             } else if host::present() {
-                "Clear failed — daemon offline"
+                "Cache trim failed — root required"
             } else {
-                "Clear needs the Android app"
+                "Cache trim needs the Android app"
             },
-            "trash",
+            "database",
         );
     }
 

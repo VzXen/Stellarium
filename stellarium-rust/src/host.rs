@@ -341,6 +341,10 @@ pub fn fs_trim() -> bool {
     bool0("fsTrim")
 }
 
+pub fn trim_app_caches() -> bool {
+    bool0("trimAppCaches")
+}
+
 pub fn clear_background() -> bool {
     bool0("clearBackground")
 }
@@ -846,7 +850,6 @@ pub fn toggle_key(ui: &str) -> Option<(&'static str, bool)> {
     Some(match ui {
         "performanceLite" => ("cpu_limit", false),
         "gamePreloading" => ("app_preload", false),
-        "memoryCleaner" => ("clear_bg", false),
         "appPriorityControl" => ("app_priority", false),
         "dndGaming" => ("dnd", false),
         "filesystemTrim" => ("fstrim", false),

@@ -375,6 +375,10 @@ pub struct HostStatus {
     pub azenith_log_exists: bool,
     /// Refresh rates reported by the display's supported modes (Hz).
     pub refresh_rates: Vec<u32>,
+    /// Live swap (ZRAM) capacity and use reported by the Android bridge.
+    pub swap_total_kb: u64,
+    pub swap_free_kb: u64,
+    pub zram_disksize_bytes: u64,
 }
 
 impl HostStatus {
@@ -470,6 +474,9 @@ impl Default for HostStatus {
             azenith_log_bytes: 0.0,
             azenith_log_exists: false,
             refresh_rates: Vec::new(),
+            swap_total_kb: 0,
+            swap_free_kb: 0,
+            zram_disksize_bytes: 0,
         }
     }
 }
@@ -811,6 +818,7 @@ pub enum ModalAction {
     AutomationValue,
     AutomationLock,
     RestoreStock,
+    ServicePower(&'static str),
 }
 
 #[derive(Clone, Debug, Default)]

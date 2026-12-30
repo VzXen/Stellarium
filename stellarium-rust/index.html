@@ -803,15 +803,6 @@
                     <span class="row-value" data-setting="texture">High</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
-                  <div class="row">
-                    <span class="row-icon"><svg class="i"><use href="#i-power"/></svg></span>
-                    <div class="row-main">
-                      <div class="row-title">Start on boot</div>
-                    </div>
-                    <button class="switch" data-toggle="appBoot" role="switch" aria-checked="false" aria-label="Toggle start on boot">
-                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                    </button>
-                  </div>
                 </div>
 
                 <div class="section-head"><h2>Display &amp; render</h2></div>
@@ -966,15 +957,6 @@
                     <span class="row-value" data-override-value="cpuLittleCap">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
-                  <button class="row" data-action="preset">
-                    <span class="row-icon accent"><svg class="i"><use href="#i-sparkles"/></svg></span>
-                    <span class="row-main">
-                      <span class="row-title">Heavy UE4 Preset</span>
-                      <span class="row-sub">A tested 60 fps starting point for Unreal Engine 4</span>
-                    </span>
-                    <span class="row-value accent">Review</span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </button>
                 </div>
 
                 <div class="info-note">
@@ -1089,24 +1071,6 @@
                   <span class="row-value" id="preloadBudgetValue">500M</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <div class="row" data-hide-row="memoryCleaner">
-                  <span class="row-icon"><svg class="i"><use href="#i-droplet"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Memory Cleaner</div>
-                    <p class="row-sub">Free RAM memory when a game starts</p>
-                  </div>
-                  <button class="switch" data-toggle="memoryCleaner" role="switch" aria-checked="false" aria-label="Toggle memory cleaner">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <button class="row" data-action="clear-background" data-hide-row="clearBackground">
-                  <span class="row-icon"><svg class="i"><use href="#i-trash"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Clear background apps now</span>
-                    <span class="row-sub">Force-stop hidden background apps immediately</span>
-                  </span>
-                  <span class="row-tail">Run</span>
-                </button>
                 <div class="row" data-hide-row="appPriorityControl">
                   <span class="row-icon"><svg class="i"><use href="#i-sort"/></svg></span>
                   <div class="row-main">
@@ -1127,24 +1091,6 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="row" data-hide-row="filesystemTrim">
-                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Filesystem Trim</div>
-                    <p class="row-sub">Reclaim unused flash blocks on system partitions</p>
-                  </div>
-                  <button class="switch" data-toggle="filesystemTrim" role="switch" aria-checked="false" aria-label="Toggle filesystem trim">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-                <button class="row" data-action="trim-now" data-hide-row="trimNow">
-                  <span class="row-icon"><svg class="i"><use href="#i-wrench"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Trim filesystem now</span>
-                    <span class="row-sub">Run fstrim immediately instead of the next boot</span>
-                  </span>
-                  <span class="row-tail">Run</span>
-                </button>
                 </div>
               </div>
 
@@ -1249,24 +1195,13 @@
                   </div>
                 </div>
                 <div class="group">
-                  <div class="row" data-hide-row="zram">
+                  <div class="row" data-hide-row="zramMonitor">
                     <span class="row-icon"><svg class="i"><use href="#i-layers"/></svg></span>
                     <div class="row-main">
-                      <div class="row-title">ZRAM</div>
+                      <div class="row-title">Swap / ZRAM</div>
+                      <p class="row-sub" id="zramMonitorSub">Waiting for the live host</p>
                     </div>
-                    <button class="switch" data-toggle="zram" role="switch" aria-checked="true" aria-label="Toggle ZRAM">
-                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                    </button>
-                  </div>
-                  <div class="row" id="zramWritebackRow" data-hide-row="zramWriteback">
-                    <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
-                    <div class="row-main">
-                      <div class="row-title">ZRAM writeback</div>
-                      <p class="row-sub" id="zramWritebackSub">Flush idle pages</p>
-                    </div>
-                    <button class="switch" data-toggle="zramWriteback" role="switch" aria-checked="true" aria-label="Toggle ZRAM writeback">
-                      <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                    </button>
+                    <span class="row-value" id="zramMonitorValue">—</span>
                   </div>
                   <div class="row" data-hide-row="batterySaver">
                     <span class="row-icon"><svg class="i"><use href="#i-battery"/></svg></span>
@@ -1377,15 +1312,6 @@
                       <span class="row-sub">Per-game session trends from the daemon</span>
                     </span>
                     <span class="row-value" id="historySummaryValue">—</span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </button>
-                  <button class="row" data-choice="displayColor" data-hide-row="displayColor">
-                    <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
-                    <span class="row-main">
-                      <span class="row-title">Display color</span>
-                      <span class="row-sub">Panel preset. Fine-tune it in Tweaks → Color Scheme.</span>
-                    </span>
-                    <span class="row-value" id="displayColorValue">Natural</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
@@ -1546,6 +1472,24 @@
                   </div>
                 </div>
                 <div class="group">
+                <div class="row" data-hide-row="filesystemTrim">
+                  <span class="row-icon"><svg class="i"><use href="#i-drive"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">Filesystem Trim</div>
+                    <p class="row-sub">Reclaim unused flash blocks on system partitions</p>
+                  </div>
+                  <button class="switch" data-toggle="filesystemTrim" role="switch" aria-checked="false" aria-label="Toggle filesystem trim">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+                <button class="row" data-action="trim-now" data-hide-row="trimNow">
+                  <span class="row-icon"><svg class="i"><use href="#i-wrench"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Trim filesystem now</span>
+                    <span class="row-sub">Run fstrim immediately instead of the next boot</span>
+                  </span>
+                  <span class="row-tail">Run</span>
+                </button>
                   <button class="row" data-action="backup" data-hide-row="backup">
                     <span class="row-icon"><svg class="i"><use href="#i-cloud"/></svg></span>
                     <span class="row-main"><span class="row-title">Back up profiles</span></span>
@@ -1652,12 +1596,6 @@
             <div class="page-body detail-body">
               <div class="section-head"><h2>Kernel scheduler</h2></div>
               <div class="group">
-                <button class="row" data-choice="scheduler">
-                  <span class="row-icon accent"><svg class="i"><use href="#i-cpu"/></svg></span>
-                  <span class="row-main"><span class="row-title">CPU scheduler</span></span>
-                  <span class="row-value" data-advanced-value="scheduler">CFS</span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
                 <div class="row">
                   <span class="row-icon"><svg class="i"><use href="#i-gauge"/></svg></span>
                   <div class="row-main">
@@ -1667,61 +1605,23 @@
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-shield"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">Core isolation</div>
-                  </div>
-                  <button class="switch" data-toggle="coreIsolation" role="switch" aria-checked="false" aria-label="Toggle core isolation">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="section-head"><h2>Kernel feature support</h2></div>
-              <div class="group parent-card">
-                <div class="row" id="waltRow">
-                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">WALT governor tuning</div>
-                    <p class="row-sub" id="waltSub">Tune WALT task placement instead of scheduler tuning.</p>
-                  </div>
-                  <span class="chip chip-dim" id="waltChip">Readiness</span>
-                  <button class="switch" data-toggle="walttunes" role="switch" aria-checked="false" aria-label="Toggle WALT governor tuning">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
-              </div>
-              <p class="unsupported-note" id="waltNote">WALT requires a Qualcomm kernel; on other SoCs the switch stays locked.</p>
-
-              <div class="section-head"><h2>Memory</h2></div>
-              <section class="slider-card">
-                <div class="slider-head">
-                  <span class="slider-title">Swappiness</span>
-                  <span class="slider-value" id="swappinessValue">60%</span>
-                </div>
-                <p class="slider-help" id="swappinessHelp">Balanced reclaim.</p>
-                <input id="swappinessSlider" type="range" min="0" max="100" step="5" value="60" aria-label="Swappiness">
-                <div class="slider-ends"><span>Keep in RAM</span><span>Reclaim early</span></div>
-              </section>
 
               <div class="section-head"><h2>Developer</h2><span class="section-note">Requires root</span></div>
               <div class="group">
+                <button class="row" data-nav="developer" data-hide-row="developerTools">
+                  <span class="row-icon"><svg class="i"><use href="#i-terminal"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Developer tools</span>
+                    <span class="row-sub">ADB over network and other developer controls</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
                 <button class="row" data-choice="gpuDriver">
                   <span class="row-icon"><svg class="i"><use href="#i-gpu"/></svg></span>
                   <span class="row-main"><span class="row-title">GPU driver</span></span>
                   <span class="row-value" data-advanced-value="gpuDriver">Detecting…</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
-                <div class="row">
-                  <span class="row-icon"><svg class="i"><use href="#i-link"/></svg></span>
-                  <div class="row-main">
-                    <div class="row-title">ADB over network</div>
-                  </div>
-                  <button class="switch" data-toggle="adb" role="switch" aria-checked="false" aria-label="Toggle ADB over network">
-                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
-                  </button>
-                </div>
                 <div class="row">
                   <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
                   <div class="row-main">
@@ -1737,6 +1637,114 @@
                 <svg class="i"><use href="#i-info"/></svg>
                 <span>Changes apply directly to the kernel. Reboot to restore stock values.</span>
               </div>
+            </div>
+          </section>
+
+          <!-- ============================== DEVELOPER TOOLS ============================== -->
+          <section class="screen is-detail" id="screen-developer" data-screen="developer" aria-label="Developer tools">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back to Advanced"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles"><h1>Developer tools</h1></div>
+              <div class="detail-actions"><span class="chip chip-accent">Root</span></div>
+            </div>
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Developer controls change system behaviour directly. Keep them off unless a tool needs them.</span>
+              </div>
+              <div class="section-head"><h2>Debugging</h2></div>
+              <div class="group">
+                <div class="row">
+                  <span class="row-icon"><svg class="i"><use href="#i-link"/></svg></span>
+                  <div class="row-main">
+                    <div class="row-title">ADB over network</div>
+                  </div>
+                  <button class="switch" data-toggle="adb" role="switch" aria-checked="false" aria-label="Toggle ADB over network">
+                    <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== DIAGNOSTICS ============================== -->
+          <section class="screen is-detail" id="screen-diagnostics" data-screen="diagnostics" aria-label="Diagnostics">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles"><h1>Diagnostics</h1></div>
+              <div class="detail-actions"><span class="chip chip-dim">Logs</span></div>
+            </div>
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>This switch disables Android logging. It does not improve game performance, and it stops log-based diagnostics until re-enabled.</span>
+              </div>
+              <div class="group">
+                  <button class="row" data-action="disable-all-logs">
+                    <span class="row-icon"><svg class="i"><use href="#i-power"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Turn off Android logging</span>
+                      <span class="row-sub">Turn off tracing, system logging, auditd, printk/dmesg and verbose logs; set logcat to Silent 64 KB</span>
+                    </span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================== SERVICE TOOLS ============================== -->
+          <section class="screen is-detail" id="screen-service" data-screen="service" aria-label="Service tools">
+            <div class="detail-bar">
+              <button class="icon-btn" data-back aria-label="Back"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+              <div class="detail-titles"><h1>Service tools</h1></div>
+              <div class="detail-actions"><span class="chip chip-accent">Confirm</span></div>
+            </div>
+            <div class="page-body detail-body">
+              <div class="info-note">
+                <svg class="i"><use href="#i-info"/></svg>
+                <span>Reboot, recovery, bootloader, download and EDL restart the device or leave Android. Every action asks for confirmation and requires root.</span>
+              </div>
+<div class="group">
+                <button class="row" data-power="reboot">
+                  <span class="row-icon accent"><svg class="i"><use href="#i-refresh"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Reboot</span>
+                    <span class="row-sub">Restart Android normally</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="recovery">
+                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Recovery mode</span>
+                    <span class="row-sub">Boot into the recovery environment</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="bootloader">
+                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Bootloader</span>
+                    <span class="row-sub">Fastboot and firmware flashing</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="download">
+                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Download mode</span>
+                    <span class="row-sub">Firmware restore and flashing</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="row" data-power="edl">
+                  <span class="row-icon"><svg class="i"><use href="#i-link"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">EDL mode</span>
+                    <span class="row-sub">Emergency download over USB</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
             </div>
           </section>
 
@@ -2131,11 +2139,11 @@
           </section>
 
           <!-- ============================== COLOR SCHEME ============================== -->
-          <section class="screen is-detail" id="screen-color" data-screen="color" aria-label="Color scheme">
+          <section class="screen is-detail" id="screen-color" data-screen="color" aria-label="Display calibration">
             <div class="detail-bar">
               <button class="icon-btn" data-back aria-label="Back to Tweaks"><svg class="i"><use href="#i-chevron-left"/></svg></button>
               <div class="detail-titles">
-                <h1>Color Scheme</h1>
+                <h1>Display calibration</h1>
               </div>
               <div class="detail-actions">
                 <button class="reset-btn" data-action="reset-color" aria-label="Reset color scheme" title="Reset color scheme"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
@@ -2145,7 +2153,18 @@
             <div class="page-body detail-body">
               <div class="info-note">
                 <svg class="i"><use href="#i-info"/></svg>
-                <span>Display color in Settings is a quick preset. These sliders are the exact RGB balance and saturation behind it, applied to the whole panel through SurfaceFlinger.</span>
+                <span>Presets and channel balance apply to the whole panel through SurfaceFlinger. Higher channel values brighten that colour; saturation scales the whole mix.</span>
+              </div>
+              <div class="group">
+                  <button class="row" data-choice="displayColor" data-hide-row="displayColor">
+                    <span class="row-icon"><svg class="i"><use href="#i-sun"/></svg></span>
+                    <span class="row-main">
+                      <span class="row-title">Display color</span>
+                      <span class="row-sub">Quick preset. Fine-tune the channels below.</span>
+                    </span>
+                    <span class="row-value" id="displayColorValue">Natural</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
+                  </button>
               </div>
 
               <section class="color-preview-card">
@@ -2744,6 +2763,14 @@
                   <h2><svg class="i"><use href="#i-file-lines"/></svg>Logging &amp; Debug</h2>
                   <button class="pref-group-reset" type="button" data-prefs-reset-group="logging" aria-label="Reset Logging and Debug preferences">Reset</button>
                 </div>
+                <button class="row" data-nav="diagnostics" data-hide-row="diagnostics">
+                  <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
+                  <span class="row-main">
+                    <span class="row-title">Diagnostics</span>
+                    <span class="row-sub">Log viewer, export and the logging off switch</span>
+                  </span>
+                  <svg class="chev"><use href="#i-chevron-right"/></svg>
+                </button>
                 <div class="log-live" id="logLiveStatus" aria-live="polite">
                   <div class="log-live-head">
                     <div class="log-live-title">
@@ -2911,14 +2938,6 @@
                       <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                     </button>
                   </div>
-                  <button class="row" data-action="disable-all-logs">
-                    <span class="row-icon"><svg class="i"><use href="#i-power"/></svg></span>
-                    <span class="row-main">
-                      <span class="row-title">Disable all logs</span>
-                      <span class="row-sub">Turn off tracing, system logging, auditd, printk/dmesg and verbose logs; set logcat to Silent 64 KB</span>
-                    </span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </button>
                   <button class="row" data-action="recent-log">
                     <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
                     <span class="row-main">
@@ -4757,62 +4776,6 @@
               <div class="egg-sheet-meta" id="eggSheetMeta"></div>
               <div class="egg-sheet-actions">
                 <button class="btn btn-ghost" data-close="egg-sheet">Close</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="overlay-layer" id="powerLayer" hidden aria-hidden="true">
-            <div class="scrim" data-close="power"></div>
-            <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="powerTitle" aria-describedby="powerSubtitle">
-              <div class="sheet-grab"></div>
-              <div class="sheet-head">
-                <div>
-                  <h2 class="sheet-title" id="powerTitle">Power menu</h2>
-                  <p class="sheet-sub" id="powerSubtitle">Restart Android or boot into a lower-level mode.</p>
-                </div>
-                <button class="icon-btn sm" data-close="power" aria-label="Close power menu"><svg class="i"><use href="#i-x"/></svg></button>
-              </div>
-              <div class="group power-group">
-                <button class="row" data-power="reboot">
-                  <span class="row-icon accent"><svg class="i"><use href="#i-refresh"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Reboot</span>
-                    <span class="row-sub">Restart Android normally</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-power="recovery">
-                  <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Recovery mode</span>
-                    <span class="row-sub">Boot into the recovery environment</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-power="bootloader">
-                  <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Bootloader</span>
-                    <span class="row-sub">Fastboot and firmware flashing</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-power="download">
-                  <span class="row-icon"><svg class="i"><use href="#i-download"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">Download mode</span>
-                    <span class="row-sub">Firmware restore and flashing</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
-                <button class="row" data-power="edl">
-                  <span class="row-icon"><svg class="i"><use href="#i-link"/></svg></span>
-                  <span class="row-main">
-                    <span class="row-title">EDL mode</span>
-                    <span class="row-sub">Emergency download over USB</span>
-                  </span>
-                  <svg class="chev"><use href="#i-chevron-right"/></svg>
-                </button>
               </div>
             </div>
           </div>

@@ -549,7 +549,7 @@ impl App {
             "displayColor" => ChoiceSpec {
                 title: "Display color".into(),
                 subtitle: "A panel-wide preset, applied through SurfaceFlinger.".into(),
-                foot: "Pick a quick look here. Tweaks > Color Scheme exposes the exact RGB balance and saturation behind the preset.".into(),
+                foot: "Pick a quick look here. The RGB balance and saturation sliders below expose the exact mix behind the preset.".into(),
                 options: opts(&[
                     ("Natural", "Natural", "Stock panel balance · closest to sRGB"),
                     ("Vivid", "Vivid", "More saturation · punchier games"),
@@ -994,15 +994,6 @@ impl App {
                         .collect(),
                 }
             }
-            "scheduler" => ChoiceSpec {
-                title: "CPU scheduler".into(),
-                subtitle: "The algorithm that places tasks on cores.".into(),
-                foot: "A reboot is recommended after changing the scheduler.".into(),
-                options: opts(&[
-                    ("CFS", "CFS", "Completely fair · mature default"),
-                    ("EEVDF", "EEVDF", "Latency-aware · newer kernel"),
-                ]),
-            },
             "gpuDriver" => {
                 let values = if self.host.gpu_drivers.is_empty() {
                     vec![

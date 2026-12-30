@@ -730,6 +730,9 @@ impl App {
         self.host.gpu_temp = number(status.get("gpuTemp"))
             .filter(|value| *value > 0.0 && value.is_finite())
             .unwrap_or(0.0);
+        self.host.swap_total_kb = number(status.get("swapTotalKb")).map(|value| value as u64).unwrap_or(0);
+        self.host.swap_free_kb = number(status.get("swapFreeKb")).map(|value| value as u64).unwrap_or(0);
+        self.host.zram_disksize_bytes = number(status.get("zramDisksizeBytes")).map(|value| value as u64).unwrap_or(0);
         if let Some(refresh) = number(status.get("refresh")) {
             let refresh = refresh as u32;
             if refresh > 0 {

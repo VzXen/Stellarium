@@ -2685,6 +2685,12 @@ public final class RootBridge {
         return profilesettings("ClearBg", "");
     }
 
+    /** Asks Android's package manager to free cache files; never force-stops apps. */
+    @JavascriptInterface
+    public boolean trimAppCaches() {
+        return exec("pm trim-caches 999999999999", 30).code == 0;
+    }
+
     /** Current service daemon PID, or an empty string when it is not running. */
     private String servicePid() {
         Result result = exec("/system/bin/toybox pidof sys.azenith-service 2>/dev/null"
@@ -3101,7 +3107,10 @@ public final class RootBridge {
                                 + " || [ -d /sys/class/misc/mali0/scheduling ]"
                                 + " || [ -d /sys/class/misc/mali0/device/scheduling ]; then echo mali=1; else echo mali=0; fi );"
                                 + " ( [ -e /sys/kernel/ged/gpu_tuner/custom_hint_set ] && echo gedAniso=1 || echo gedAniso=0 );"
-                                + " ( cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_frequencies 2>/dev/null | grep -q '[0-9]' && echo cpuFreqs=1 || echo cpuFreqs=0 )",
+                                + " ( cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_frequencies 2>/dev/null | grep -q '[0-9]' && echo cpuFreqs=1 || echo cpuFreqs=0 );"
+                                + " ( ls /sys/devices/system/cpu/cpufreq/policy*/schedhorizon/up_delay /sys/devices/system/cpu/cpufreq/policy*/schedutil/rate_limit_us 2>/dev/null | grep -q . && echo schedtune=1 || echo schedtune=0 );"
+                                + " ( f=0; for p in /sys/kernel/fpsgo/common/force_onoff /sys/kernel/debug/fpsgo/common/force_onoff /sys/module/mtk_fpsgo/parameters/force_onoff /proc/fpsgo/force_onoff /sys/kernel/fpsgo/fstb/force_onoff /sys/kernel/fpsgo/common/fpsgo_enable /sys/pnpmgr/fpsgo_boost/boost_enable; do [ -e \"$p\" ] && f=1; done; echo fpsgo=$f );"
+                                + " ( [ -d /sys/kernel/ged ] && echo ged=1 || echo ged=0 )",
                         10).out;
                 LinkedHashMap<String, String> probed = new LinkedHashMap<>();
                 for (String line : probe.split("\n")) {
@@ -3125,6 +3134,15 @@ public final class RootBridge {
                 }
                 if (probed.containsKey("cpuFreqs")) {
                     features.put("cpuFreqs", "1".equals(probed.get("cpuFreqs")));
+                }
+                if (probed.containsKey("schedtune")) {
+                    features.put("schedtune", "1".equals(probed.get("schedtune")));
+                }
+                if (probed.containsKey("fpsgo")) {
+                    features.put("fpsgo", "1".equals(probed.get("fpsgo")));
+                }
+                if (probed.containsKey("ged")) {
+                    features.put("ged", "1".equals(probed.get("ged")));
                 }
                 // Touch polling lives in Settings; query it separately so a
                 // slow settings provider times out as "unknown" instead of
@@ -3377,6 +3395,7 @@ public final class RootBridge {
                 "echo @gputemp; for z in /sys/class/thermal/thermal_zone*; do t=$(cat \"$z/type\" 2>/dev/null | tr 'A-Z' 'a-z'); case \"$t\" in *gpu*) v=$(cat \"$z/temp\" 2>/dev/null); [ -n \"$v\" ] && echo \"z $v\";; esac; done; " +
                 "echo @state; getprop sys.azenith.state 2>/dev/null; " +
                 "echo @service; getprop sys.azenith.service 2>/dev/null; " +
+                "echo @zram; cat /sys/block/zram0/disksize 2>/dev/null; " +
                 "echo @meminfo; cat /proc/meminfo 2>/dev/null";
         String raw = exec(command, 20).out;
 
@@ -3478,6 +3497,8 @@ public final class RootBridge {
 
             long totalKb = 0;
             long availableKb = 0;
+            long swapTotalKb = 0;
+            long swapFreeKb = 0;
             String mem = field(raw, "@meminfo");
             if (mem != null) {
                 for (String line : mem.split("\n")) {
@@ -3485,8 +3506,20 @@ public final class RootBridge {
                         totalKb = (long) number(line.replaceAll("[^0-9]", ""), 0);
                     } else if (line.startsWith("MemAvailable:")) {
                         availableKb = (long) number(line.replaceAll("[^0-9]", ""), 0);
+                    } else if (line.startsWith("SwapTotal:")) {
+                        swapTotalKb = (long) number(line.replaceAll("[^0-9]", ""), 0);
+                    } else if (line.startsWith("SwapFree:")) {
+                        swapFreeKb = (long) number(line.replaceAll("[^0-9]", ""), 0);
                     }
                 }
+            }
+            long zramBytes = (long) number(field(raw, "@zram"), 0);
+            if (swapTotalKb > 0 || zramBytes > 0) {
+                status.put("swapTotalKb", swapTotalKb);
+                status.put("swapFreeKb", swapFreeKb);
+            }
+            if (zramBytes > 0) {
+                status.put("zramDisksizeBytes", zramBytes);
             }
             if (totalKb > 0) {
                 long usedKb = Math.max(0, totalKb - availableKb);

@@ -102,7 +102,7 @@ fn main() {
             "checkmalipath" => utility::check_mali_path(),
             "FSTrim" => utility::fstrim(),
             "FSTrimNow" => utility::fstrim_now(),
-            "ClearBg" => utils::apps::clear_background_apps(),
+            "ClearBg" => {}
             "SetKsm" => {
                 if args.len() <= 2 || !utility::set_ksm(&args[2]) {
                     std::process::exit(1);

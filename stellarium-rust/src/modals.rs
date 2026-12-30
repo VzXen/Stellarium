@@ -245,6 +245,29 @@ impl App {
                 }
             }
             Some(ModalAction::RestoreStock) => self.restore_stock_now(),
+            Some(ModalAction::ServicePower(key)) => {
+                let (label, icon) = match key {
+                    "reboot" => ("Reboot", "power"),
+                    "recovery" => ("Recovery boot", "refresh"),
+                    "bootloader" => ("Bootloader boot", "wrench"),
+                    "download" => ("Download mode", "download"),
+                    "edl" => ("EDL mode", "link"),
+                    _ => ("", "check"),
+                };
+                if !label.is_empty() {
+                    let ok = host::power_action(&key);
+                    self.toast(
+                        &if ok {
+                            format!("{label} requested")
+                        } else if host::present() {
+                            format!("{label} failed — root required")
+                        } else {
+                            format!("{label} · demo only")
+                        },
+                        icon,
+                    );
+                }
+            }
             Some(ModalAction::ClearLogs) => {
                 if host::clear_logs() {
                     self.log_tail_text.clear();

@@ -1,5 +1,5 @@
 use wasm_bindgen::JsCast;
-use web_sys::{HtmlElement, HtmlInputElement};
+use web_sys::HtmlInputElement;
 
 use crate::data;
 use crate::dom;
@@ -380,13 +380,33 @@ impl App {
                 "Current profile"
             },
         );
+        let (swap_value, swap_sub) = if !self.host.connected {
+            ("—".to_string(), "Needs live host".to_string())
+        } else if self.host.swap_total_kb == 0 {
+            ("—".to_string(), "No active swap reported by the kernel".to_string())
+        } else {
+            let total = self.host.swap_total_kb as f64 / 1048576.0;
+            let used = self.host.swap_total_kb.saturating_sub(self.host.swap_free_kb) as f64 / 1048576.0;
+            let pct = if self.host.swap_total_kb > 0 {
+                self.host.swap_total_kb.saturating_sub(self.host.swap_free_kb) * 100 / self.host.swap_total_kb
+            } else { 0 };
+            let mut sub = format!("{}% used", pct);
+            if self.host.zram_disksize_bytes > 0 {
+                sub.push_str(&format!(" · {} GB ZRAM", self.host.zram_disksize_bytes as f64 / 1073741824.0));
+            }
+            (format!("{:.2} / {:.2} GB", used, total), sub)
+        };
+        dom::set_text("#zramMonitorValue", &swap_value);
+        dom::set_text("#zramMonitorSub", &swap_sub);
+        if let Some(row) = dom::qs("#screen-tweaks [data-nav='fpsgo']") {
+            let hidden = crate::prefs::host_is_live(self)
+                && self.host.features.get("fpsgo").copied() == Some(false);
+            dom::set_hidden_el(&row, hidden);
+        }
         self.sync_switches();
     }
 
     pub fn render_advanced(&self) {
-        if let Some(el) = dom::qs("[data-advanced-value='scheduler']") {
-            dom::set_text_el(&el, &self.advanced.scheduler);
-        }
         if let Some(el) = dom::qs("[data-advanced-value='gpuDriver']") {
             dom::set_text_el(
                 &el,
@@ -397,52 +417,10 @@ impl App {
                 },
             );
         }
-        dom::set_input_value("#swappinessSlider", &self.advanced.swappiness.to_string());
-        dom::set_text("#swappinessValue", &format!("{}%", self.advanced.swappiness));
-        dom::set_text(
-            "#swappinessHelp",
-            if self.advanced.swappiness <= 30.0 {
-                "Keeps pages in RAM. Good for heavy multitasking."
-            } else if self.advanced.swappiness <= 70.0 {
-                "Balanced reclaim. Lower keeps apps resident longer."
-            } else {
-                "Aggressive reclaim. Frees memory sooner, may relaunch apps."
-            },
-        );
-        dom::paint_range_sel("#swappinessSlider");
-        if let Some(button) = dom::qs("#waltRow [data-toggle='walttunes']") {
-            let supported = !self.host.connected || self.host.walt;
-            dom::toggle_class(&button, "is-locked", !supported);
-            dom::set_attr_el(&button, "aria-disabled", if supported { "false" } else { "true" });
-        }
-        dom::set_text(
-            "#waltSub",
-            if self.host.connected && !self.host.walt {
-                "Requires a WALT kernel. Not available on this device."
-            } else {
-                "Tune WALT task placement instead of scheduler tuning."
-            },
-        );
-        if let Some(chip) = dom::by_id("waltChip") {
-            dom::set_text_el(
-                &chip,
-                if !self.host.connected {
-                    "Readiness"
-                } else if self.host.walt {
-                    "Available"
-                } else {
-                    "Unsupported"
-                },
-            );
-        }
         self.sync_switches();
     }
 
     pub fn render_more(&self) {
-        dom::set_text(
-            "#displayColorValue",
-            data::display_color_label(&self.parity.color.preset),
-        );
         dom::set_text("#moreNameValue", &self.more.display_name);
         dom::set_text("#cacheValue", &self.cache);
         self.render_session_history();
@@ -1133,27 +1111,6 @@ impl App {
             let on = self.read_toggle(&key);
             dom::toggle_class(&button, "is-on", on);
             dom::set_attr_el(&button, "aria-checked", if on { "true" } else { "false" });
-        }
-
-        if let Some(row) = dom::by_id("zramWritebackRow") {
-            let locked = !self.tweaks.zram;
-            dom::toggle_class(&row, "is-locked", locked);
-            if let Some(switch) = dom::qs("[data-toggle='zramWriteback']") {
-                if let Some(html) = switch.dyn_ref::<HtmlElement>() {
-                    html.set_hidden(false);
-                }
-                if let Some(input) = switch.dyn_ref::<HtmlInputElement>() {
-                    input.set_disabled(locked);
-                }
-            }
-            dom::set_text(
-                "#zramWritebackSub",
-                if locked {
-                    "Requires ZRAM to be enabled."
-                } else {
-                    "Flush idle pages to storage."
-                },
-            );
         }
 
         let fpsgo_locked = !self

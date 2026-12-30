@@ -1,4 +1,7 @@
 ## Stellarium 5.7.1
+- Reworked Settings and Tweaks navigation: Display calibration now merges the display preset and RGB controls, Filesystem Trim and the new Trim app caches live in Maintenance, ADB moved to Developer tools, power actions moved to Service tools behind confirmation, and the logging-off switch moved to Diagnostics under an honest name
+- Replaced the fake ZRAM toggles with a live Swap / ZRAM monitor, removed the local-only CPU scheduler, core isolation, swappiness slider and Start on boot controls, and hid probe-unsupported scheduler/WALT rows
+- Stopped profile switches from force-stopping background apps; legacy clear_bg config is ignored and cache trimming uses pm trim-caches instead
 - Added an Indonesian feature guide covering app controls, device requirements, demo and experimental limits, automation, recording, backups and recovery, linked from the README
 - Aligned the Android launcher icon and Stellarium build-post thumbnail with the existing copper orbital-S logo, retaining adaptive-icon safe padding and leaving AZenith branding unchanged
 - Fixed the Safety config status description so unreadable config files no longer claim successful parsing, while valid and missing states keep their respective explanations

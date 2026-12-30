@@ -261,9 +261,8 @@ pub fn apply_drop_caches(value: Option<&str>) {
 
 /// Step 7: force-stop background apps when the user enables `clearbg`.
 pub fn clear_background_apps_if_enabled() {
-    if get_clearapps() {
-        clear_background_apps();
-    }
+    // Legacy clear_bg is intentionally ignored: Stellarium no longer force-stops
+    // background apps from a profile switch.
 }
 
 /// Resolve `(all_cpus, little_cpus)` in kernel cpulist format (e.g. `("0-7", "0-3")`).

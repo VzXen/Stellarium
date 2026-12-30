@@ -247,10 +247,9 @@ pub fn banner_font_stack(value: &str) -> Option<&'static str> {
 /// a feature the daemon has off by default.
 pub fn default_toggles() -> HashMap<String, bool> {
     let mut map = HashMap::new();
-    let entries: [(&str, bool); 45] = [
+    let entries: [(&str, bool); 44] = [
         ("performanceLite", false),      // cpu_limit
         ("gamePreloading", false),       // app_preload
-        ("memoryCleaner", false),        // clear_bg
         ("appPriorityControl", true),    // app_priority
         ("dndGaming", false),            // dnd
         ("filesystemTrim", false),       // fstrim
@@ -743,18 +742,19 @@ const fn setting(
 }
 
 pub const SETTING_ENTRIES: &[SearchSetting] = &[
+    setting("more", "Trim app caches", "Settings · Ask Android to free cached files", "database", "trim app caches pm cache free", r#"[data-action="trim-app-caches"]"#),
+    setting("more", "Developer tools", "Settings · ADB over network and developer controls", "terminal", "developer tools adb", r#"[data-nav="developer"]"#),
+    setting("preferences", "Diagnostics", "Preferences · Log viewer, export and logging off switch", "file-lines", "diagnostics logs", r#"[data-nav="diagnostics"]"#),
     /* Tweaks */
     setting("tweaks", "Governor Settings", "Tweaks · CPU, I/O and Mali policies for each profile", "cpu", "governor cpu io gpu mali policies profiles tuning", r#"[data-nav="governor"]"#),
     setting("tweaks", "Performance Lite", "Tweaks · Limit CPU max frequency in performance mode", "gauge", "cpu frequency performance lite limit", r#"[data-toggle="performanceLite"]"#),
     setting("tweaks", "FPSGO Settings", "Tweaks · MediaTek frame-rate governor", "gauge", "fpsgo mediatek frame rate ged", r#"[data-nav="fpsgo"]"#),
     setting("tweaks", "Game Preloading", "Tweaks · Preload runtime libraries at game start", "zap", "preload game libraries launch runtime", r#"[data-toggle="gamePreloading"]"#),
     setting("tweaks", "Preload budget", "Tweaks · Memory the daemon spends warming runtimes", "database", "preload budget memory runtime", r#"[data-choice="preloadBudget"]"#),
-    setting("tweaks", "Memory Cleaner", "Tweaks · Free RAM when a game starts", "droplet", "memory cleaner ram free", r#"[data-toggle="memoryCleaner"]"#),
-    setting("tweaks", "Clear background apps now", "Tweaks · Force-stop hidden background apps", "trash", "clear background apps ram force stop", r#"[data-action="clear-background"]"#),
-    setting("tweaks", "App Priority Control", "Tweaks · Boost I/O priority of the foreground game", "sort", "priority io foreground app", r#"[data-toggle="appPriorityControl"]"#),
+        setting("tweaks", "App Priority Control", "Tweaks · Boost I/O priority of the foreground game", "sort", "priority io foreground app", r#"[data-toggle="appPriorityControl"]"#),
     setting("tweaks", "Do Not Disturb While Gaming", "Tweaks · Silence notifications while a game is in front", "moon", "dnd do not disturb notifications gaming", r#"[data-toggle="dndGaming"]"#),
-    setting("tweaks", "Filesystem Trim", "Tweaks · Reclaim unused flash blocks on system partitions", "drive", "trim fstrim filesystem flash", r#"[data-toggle="filesystemTrim"]"#),
-    setting("tweaks", "Trim filesystem now", "Tweaks · Run fstrim immediately", "wrench", "trim fstrim run now", r#"[data-action="trim-now"]"#),
+    setting("more", "Filesystem Trim", "Settings · Reclaim unused flash blocks on system partitions", "drive", "trim fstrim filesystem flash", r#"[data-toggle="filesystemTrim"]"#),
+    setting("more", "Trim filesystem now", "Settings · Run fstrim immediately", "wrench", "trim fstrim run now", r#"[data-action="trim-now"]"#),
     setting("tweaks", "Refresh rate", "Tweaks · Display refresh rate mode", "smartphone", "refresh rate hz display screen", r#"[data-choice="refresh"]"#),
     setting("tweaks", "Current Render Engine", "Tweaks · Only backends supported by this device", "gpu", "render engine gpu backend hwui skia vulkan", r#"[data-choice="renderEngine"]"#),
     setting("tweaks", "Bypass Charging", "Tweaks · Configure AZenith bypass charging", "battery", "bypass charging battery", r#"[data-nav="bypass"]"#),
@@ -762,15 +762,13 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("tweaks", "Color Scheme", "Tweaks · Screen saturation and RGB channel intensity", "palette", "color scheme saturation rgb display", r#"[data-nav="color"]"#),
     setting("tweaks", "Preferences", "Tweaks · Additional configurations applied on boot", "wrench", "preferences boot tweaks", r#"[data-nav="preferences"]"#),
     setting("tweaks", "Advanced kernel", "Tweaks · Scheduler, swappiness and developer controls", "cpu", "advanced kernel scheduler developer", r#"[data-nav="advanced"]"#),
-    setting("tweaks", "ZRAM", "Tweaks · Compressed swap in RAM", "layers", "zram swap memory", r#"[data-toggle="zram"]"#),
-    setting("tweaks", "ZRAM writeback", "Tweaks · Flush idle pages", "download", "zram writeback flush pages", r#"[data-toggle="zramWriteback"]"#),
     setting("tweaks", "Battery saver", "Tweaks · Memory & power", "battery", "battery saver powersave eco", r#"[data-toggle="batterySaver"]"#),
     /* Settings */
     setting("more", "Display name", "Settings · Shown in the Home greeting", "user", "name display profile greeting", r#"[data-action="edit-name"]"#),
     setting("more", "Personalization", "Settings · Accent color, banner image and effects", "palette", "personalization appearance theme accent", r#"[data-nav="appearance"]"#),
     setting("more", "Banner studio", "Settings · Photo, movable labels and visibility", "image", "banner studio photo labels visibility", r#"[data-nav="banner"]"#),
     setting("more", "Session history", "Settings · Per-game sessions, FPS trends and battery", "clock", "session history game sessions trends fps battery temperature", r#"[data-nav="history"]"#),
-    setting("more", "Display color", "Settings · Panel color preset", "sun", "display color preset natural vivid warm cool amoled", r#"[data-choice="displayColor"]"#),
+    setting("color", "Display color", "Display calibration · Quick panel preset", "sun", "display color preset natural vivid warm cool amoled", r#"[data-choice="displayColor"]"#),
     setting("more", "Show Toast Notifications", "Settings · In-app toast messages", "info", "toast notifications", r#"[data-toggle="toastNotifications"]"#),
     setting("more", "Show Current Profile Notifications", "Settings · Profile status notification", "user", "profile notifications status", r#"[data-toggle="profileNotifications"]"#),
     setting("more", "Disable Auto Mode", "Settings · Set the profile yourself from Home", "sparkles", "auto mode profile manual", r#"[data-toggle="disableAutoMode"]"#),
@@ -792,13 +790,10 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("more", "Uninstall Stellarium", "Settings · Remove the app and AZenith module", "trash", "uninstall remove app module", r#"[data-action="uninstall-self"]"#),
     setting("more", "Reset all profiles", "Settings · Restore every profile to defaults", "alert", "reset all profiles default", r#"[data-action="reset-all"]"#),
     /* Advanced */
-    setting("advanced", "CPU scheduler", "Advanced · Kernel scheduler", "cpu", "cpu scheduler cfs eevdf kernel", r#"[data-choice="scheduler"]"#),
     setting("advanced", "CPU boost", "Advanced · Kernel CPU boost", "gauge", "cpu boost kernel", r#"[data-toggle="boost"]"#),
-    setting("advanced", "Core isolation", "Advanced · Isolate cores for foreground work", "shield", "core isolation kernel", r#"[data-toggle="coreIsolation"]"#),
-    setting("advanced", "WALT governor tuning", "Advanced · Qualcomm WALT task placement", "cpu", "walt governor tuning scheduler qualcomm", r#"[data-toggle="walttunes"]"#),
-    setting("advanced", "Swappiness", "Advanced · Memory reclaim aggressiveness", "layers", "swappiness memory reclaim swap", "#swappinessSlider"),
+    setting("preferences", "WALT governor tuning", "Preferences · Qualcomm WALT task placement", "cpu", "walt governor tuning scheduler qualcomm", r#"[data-toggle="walttunes"]"#),
     setting("advanced", "GPU driver", "Advanced · Developer driver selection", "gpu", "gpu driver turnip mesa adreno", r#"[data-choice="gpuDriver"]"#),
-    setting("advanced", "ADB over network", "Advanced · Wireless debugging bridge", "link", "adb network wireless debug", r#"[data-toggle="adb"]"#),
+    setting("developer", "ADB over network", "Developer tools · Wireless debugging bridge", "link", "adb network wireless debug", r#"[data-toggle="adb"]"#),
     setting("advanced", "Force GPU rendering", "Advanced · Use GPU for 2D rendering", "image", "force gpu rendering", r#"[data-toggle="forceGpu"]"#),
     /* FPSGO */
     setting("fpsgo", "Enable FPSGO in performance mode", "FPSGO · Frame-rate governor in Performance", "gauge", "fpsgo enable performance mediatek", r#"[data-toggle="fpsgoEnabled"]"#),
@@ -840,7 +835,7 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     setting("preferences", "Disable System Logging", "Preferences · Reduce background logging load", "file-lines", "disable system logging logd", r#"[data-toggle="prefDisableSystemLogging"]"#),
     setting("preferences", "Disable auditd", "Preferences · Stop the audit daemon and kernel auditing", "shield", "disable auditd audit kernel logging auditctl", r#"[data-toggle="prefDisableAuditd"]"#),
     setting("preferences", "Disable printk & dmesg", "Preferences · Quiet kernel console logs and restrict dmesg", "lock", "disable printk dmesg kernel console logging", r#"[data-toggle="prefDisablePrintk"]"#),
-    setting("preferences", "Disable all logs", "Preferences · Turn off every logging option and quiet logcat", "x", "disable all logs off logging verbose logcat silent", r#"[data-action="disable-all-logs"]"#),
+    setting("diagnostics", "Turn off Android logging", "Diagnostics · Disable logging and quiet logcat", "x", "disable all logs off logging verbose logcat silent", r#"[data-action="disable-all-logs"]"#),
     setting("preferences", "GPU Mali Scheduling", "Preferences · Process GPU tasks in series for stability", "gpu", "gpu mali scheduling", r#"[data-toggle="prefGpuScheduling"]"#),
     setting("preferences", "CPU big-core cap", "Preferences · Kernel frequency ceiling for the fastest CPU cluster", "cpu", "cpu big core cap ceiling frequency cluster a76", r#"[data-choice="cpuBigCap"]"#),
     setting("preferences", "CPU little-core cap", "Preferences · Kernel frequency ceiling for the efficiency CPU cluster", "cpu", "cpu little core cap ceiling frequency cluster a55", r#"[data-choice="cpuLittleCap"]"#),
@@ -1127,7 +1122,6 @@ pub fn toggle_label(key: &str) -> String {
     let label = match key {
         "performanceLite" => "Performance Lite",
         "gamePreloading" => "Game preloading",
-        "memoryCleaner" => "Memory cleaner",
         "appPriorityControl" => "App priority control",
         "dndGaming" => "Do Not Disturb while gaming",
         "filesystemTrim" => "Filesystem trim",
