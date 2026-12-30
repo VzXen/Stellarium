@@ -757,9 +757,13 @@ pub fn main_daemon() -> c_int {
                     log_info!("override", "hardware overrides re-applied mid-game pkg={}", gs);
                 }
             }
-        } else if !is_manual_mode && ctx.is_initialize_complete && ctx.low_power_active {
+        } else if !is_manual_mode
+            && ctx.is_initialize_complete
+            && ctx.game.gamestart.is_none()
+            && ctx.low_power_active
+        {
             apply_eco_profile(&mut ctx);
-        } else if !is_manual_mode || !ctx.is_initialize_complete {
+        } else if ctx.game.gamestart.is_none() && (!is_manual_mode || !ctx.is_initialize_complete) {
             // Manual mode startup: complete initialization once so the
             // "Initializing..." notification gets replaced, then never
             // auto-execute a profile again while manual mode stays on.

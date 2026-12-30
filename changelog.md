@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Fixed Auto Mode keeping an active game in Performance instead of applying Eco or Balanced after the screen grace period
 - Restored the 10-second Battery Saver debounce in Auto Mode so brief Android power-state changes no longer force an unexpected switch to Eco or Balanced
 - Reworked Settings and Tweaks navigation: Display calibration now merges the display preset and RGB controls, Filesystem Trim and the new Trim app caches live in Maintenance, ADB moved to Developer tools, power actions moved to Service tools behind confirmation, and the logging-off switch moved to Diagnostics under an honest name
 - Replaced the fake ZRAM toggles with a live Swap / ZRAM monitor, removed the local-only CPU scheduler, core isolation, swappiness slider and Start on boot controls, and hid probe-unsupported scheduler/WALT rows
