@@ -237,6 +237,100 @@
   .device .section-head-tools .layout-btn { font-size: var(--label-size); }
   .device .layout-edit-bar { font-size: var(--label-size); }
 }
+/* Residual tools share the same single-pass text scaling as the main screens. */
+#screen-preferences :is(.risk-chip, .support-chip) {
+  font-size: var(--label-size);
+  min-height: 24px;
+  padding-block: 4px;
+  line-height: 1.35;
+}
+:is(#safetySheet, #backupSheet, #presetSheet) .safety-section-head {
+  flex-wrap: wrap;
+}
+:is(#safetySheet, #backupSheet, #presetSheet) .safety-section-head > div:first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+:is(#safetySheet, #backupSheet, #presetSheet) .safety-dry-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+:is(#safetySheet, #backupSheet, #presetSheet) .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(#safetySheet, #backupSheet, #presetSheet) :is(.safety-section-head h3, .safety-check strong) {
+  font-size: var(--body-size);
+}
+:is(#safetySheet, #backupSheet, #presetSheet) :is(.safety-field span, .safety-stat-label, .safety-audit-meta) {
+  font-size: var(--label-size);
+  line-height: 1.4;
+}
+:is(#safetySheet, #backupSheet, #presetSheet) :is(.safety-section-head p, .safety-note,
+  .safety-doctor-empty, .safety-audit-empty, .safety-check small, .safety-bug-status, .bench-empty) {
+  font-size: var(--sub-size);
+  line-height: 1.45;
+}
+#safetyDryKey, #safetyDryValue, #chargeHoldUntil {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: var(--sub-size);
+}
+#screen-bypass .slider-head:has(#chargeHoldUntil) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#screen-bypass .node-hint {
+  font-size: var(--sub-size);
+  overflow-wrap: anywhere;
+}
+#screen-bypass .node-hint code { font-size: var(--label-size); }
+#screen-history .bench-pick {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: var(--label-size);
+}
+#screen-history .bench-chip-row { gap: 8px; }
+#screen-history :is(.bench-note, .bench-empty) {
+  font-size: var(--sub-size);
+  line-height: 1.45;
+}
+#screen-banner :is(.type-label, .control-head > span, .banner-edit-hint) {
+  font-size: var(--label-size);
+  line-height: 1.4;
+}
+#screen-banner :is(.studio-hint, .custom-empty) {
+  font-size: var(--sub-size);
+  line-height: 1.45;
+}
+#screen-banner :is(.banner-edit-bar, .banner-edit-actions) { flex-wrap: wrap; }
+#bannerUndoBtn, #bannerRedoBtn, #bannerCustomInput {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: var(--sub-size);
+}
+#screen-archive :is(.egg-surface, .egg-state-line, .egg-card .chip,
+  .archive-foot, #archiveMeterLabel, #archiveMeterPct) {
+  font-size: var(--label-size);
+  line-height: 1.4;
+}
+#screen-archive .egg-card h3 { font-size: var(--body-size); }
+#screen-archive .egg-state-line { flex-wrap: wrap; letter-spacing: .02em; }
+#screen-archive :is(.egg-hint, .archive-note) {
+  font-size: var(--sub-size);
+  line-height: 1.45;
+}
+#screen-archive .egg-hint {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
 /* Game Space keeps the user's wallpaper, while the default uses the app palette. */
 #gsRoot, #gsWallpaper.is-default { background: var(--bg); color: var(--text); }
 #gsWallpaper.is-default :is(.gs-wallpaper-art,.gs-wallpaper-shade) { background: none; opacity: 0; }

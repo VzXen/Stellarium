@@ -212,7 +212,7 @@ fn valid_theme(value: &str) -> bool {
 fn valid_palette(value: &str) -> bool {
     matches!(
         value,
-        "periwinkle" | "mint" | "peach" | "rose" | "sky" | "gold" | "photo"
+        "copper" | "periwinkle" | "mint" | "peach" | "rose" | "sky" | "gold" | "photo"
     )
 }
 
@@ -584,6 +584,22 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copper_and_legacy_palette_packs_roundtrip_without_migration() {
+        for key in ["copper", "periwinkle", "mint", "photo"] {
+            let pack = ThemePack {
+                name: "Saved palette".into(),
+                palette: key.into(),
+                accent_intensity: 40.0,
+                ..ThemePack::default()
+            };
+            let encoded = encode_custom(&[pack.clone()]).expect("encodes palette pack");
+            assert_eq!(decode_custom(&encoded), vec![pack]);
+        }
+        let legacy = decode_custom(r#"{"version":1,"packs":[{"name":"Older pack"}]}"#);
+        assert_eq!(legacy[0].palette, "periwinkle");
+    }
 
     #[test]
     fn builtin_packs_are_valid_and_unique() {

@@ -991,7 +991,7 @@ impl App {
         if let Some(value) = self.prefs.get("ui.palette").cloned() {
             let known = matches!(
                 value.as_str(),
-                "periwinkle" | "mint" | "peach" | "rose" | "sky" | "gold"
+                "copper" | "periwinkle" | "mint" | "peach" | "rose" | "sky" | "gold"
             );
             if known || (value == "photo" && self.appearance.photo_palette.is_some()) {
                 self.appearance.palette = value;

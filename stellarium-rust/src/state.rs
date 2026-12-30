@@ -189,7 +189,7 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             theme: "dark".into(),
-            palette: "periwinkle".into(),
+            palette: "copper".into(),
             photo_palette: None,
             photo_palette_fp: None,
             corners: "rounded".into(),

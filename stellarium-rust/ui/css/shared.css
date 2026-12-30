@@ -111,21 +111,8 @@ body::before, body::after, .device::before, .device::after { display: none; }
   --line: #ffffff14;
 }
 .device:not([data-preview]) .demo-only, .device[data-preview] #homeTelemetrySamples { display: none; }
-/* The compiled runtime writes inline theme values. Only remap its first
-   palette, so photo sampling and every other swatch remain independent. */
-.device .swatch[data-palette="periwinkle"] { --sw: var(--color-primary); }
-.device:has(.swatch[data-palette="periwinkle"].is-active) {
-  --accent: var(--color-primary) !important;
-  --accent-2: #dc8050 !important;
-  --accent-ink: #301606 !important;
-  --accent-text: var(--accent) !important;
-  --accent-soft: color-mix(in srgb, var(--accent-text) 11%, transparent) !important;
-  --accent-wash: color-mix(in srgb, var(--accent-text) 17%, transparent) !important;
-  --accent-line: color-mix(in srgb, var(--accent-text) 33%, transparent) !important;
-}
-.device[data-theme="light"]:has(.swatch[data-palette="periwinkle"].is-active) {
-  --accent-text: #974418 !important;
-}
+.device .swatch[data-palette="copper"] { --sw: var(--color-primary); }
+.device .swatch[data-palette="periwinkle"] { --sw: #b5a2ff; }
 .device h1, .device h2, .device h3, .device .card-title, .device .wordmark {
   font-family: var(--font-heading);
   letter-spacing: -.02em;

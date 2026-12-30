@@ -80,6 +80,9 @@ impl Palette {
 
 pub fn palette(key: &str) -> Palette {
     match key {
+        "copper" => Palette::builtin(
+            "Copper", "#ffad79", "#ed8b50", "#25170f", "#974418", "#ffad79",
+        ),
         "mint" => Palette::builtin("Mint", "#9fe8c4", "#6ccfa1", "#0f2b20", "#187a52", "#9fe8c4"),
         "peach" => Palette::builtin("Peach", "#ffc9b8", "#f0a088", "#3a1a10", "#a94f31", "#ffc9b8"),
         "rose" => Palette::builtin("Rose", "#ffb7c9", "#f18aab", "#3b1020", "#b03a5e", "#ffb7c9"),
@@ -867,7 +870,7 @@ pub const SETTING_ENTRIES: &[SearchSetting] = &[
     /* Personalization */
     setting("appearance", "Theme", "Personalization · Dark, Light, Auto, System or Black", "moon", "theme dark light auto clock time day night system black", "#themeSeg"),
     setting("appearance", "Color engine", "Personalization · Material You or Material Expressive", "palette", "color engine material you expressive noph", "#colorEngineSeg"),
-    setting("appearance", "Accent palette", "Personalization · Periwinkle, Mint, Peach, Rose, Sky, Gold or photo", "palette", "accent palette color swatch periwinkle mint peach rose sky gold photo custom", "#paletteGrid"),
+    setting("appearance", "Accent palette", "Personalization · Copper, Periwinkle, Mint, Peach, Rose, Sky, Gold or photo", "palette", "accent palette color swatch copper periwinkle mint peach rose sky gold photo custom", "#paletteGrid"),
     setting("appearance", "Photo palette", "Personalization · Sample an accent palette from your banner photo", "image", "photo palette banner wallpaper extract sample colors match", "#photoPaletteRow"),
     setting("appearance", "Match banner colors", "Personalization · Sample accent colors from the banner photo", "palette", "match banner colors photo palette sample extract", "#photoPaletteRow"),
     setting("appearance", "Accent intensity", "Personalization · Muted, default or vivid accent", "sliders", "accent intensity slider", "#accentIntensity"),
@@ -1179,6 +1182,24 @@ pub fn toggle_label(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copper_is_an_explicit_palette_and_the_fresh_appearance_default() {
+        let copper = palette("copper");
+        assert_eq!(copper.name, "Copper");
+        assert_eq!(copper.hex, "#ffad79");
+        assert_eq!(Palette::decode(&copper.encode()), Some(copper));
+        assert_eq!(crate::state::Appearance::default().palette, "copper");
+        assert_eq!(palette("periwinkle").hex, "#b5a2ff");
+        assert_eq!(palette("mint").hex, "#9fe8c4");
+        for key in ["copper", "periwinkle", "mint"] {
+            let hex = palette(key).hex;
+            assert_ne!(
+                crate::theme::accent_hex(&hex, 0.4),
+                crate::theme::accent_hex(&hex, 1.0)
+            );
+        }
+    }
 
     #[test]
     fn auto_theme_is_light_during_the_day_and_dark_at_night() {

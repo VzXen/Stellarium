@@ -1,4 +1,6 @@
 ## Stellarium 5.7.1
+- Added an explicit Copper palette for fresh appearances, restored true Periwinkle and runtime accent intensity/Material You colors, and preserved saved palette keys and theme packs without storage migration
+- Fixed narrow-screen preset and backup sheet wrapping, enlarged residual tool labels with text-size support, and expanded small history, safety, charging and banner controls to 44px touch targets
 - Redesigned the web UI with the Preview V2 graphite/copper theme, adaptive profile skies, readable system monitor, streamlined Apps and Settings, lightweight motion and matching phone preview while retaining existing controls and preferences
 - Kept the watchdog PID numeric guard ShellCheck-clean with a scoped SC2249 disable instead of an unreachable default branch
 - Fixed ShellCheck SC2249 in the watchdog PID validator by adding an explicit default case to its numeric case statement
