@@ -698,6 +698,23 @@ pub fn main_daemon() -> c_int {
                         need_loop = true;
                         continue;
                     } else {
+                        // A foreground game can briefly hide its process while
+                        // Android refreshes the process list. Keep the active
+                        // game state so the Battery Saver fallback cannot
+                        // switch Performance to Eco during that gap.
+                        if ctx.current_system_cache.focused_app_str() == &gs {
+                            log_warn!(
+                                "profile",
+                                "game app={} still foreground but pid unavailable; retaining game state",
+                                ctx.game.active_app_name.as_deref().unwrap_or(&gs)
+                            );
+                            ctx.pid_retries = 0;
+                            ctx.need_profile_checkup = false;
+                            update_game_info(&ctx);
+                            thread::sleep(Duration::from_millis(200));
+                            need_loop = true;
+                            continue;
+                        }
                         log_error!("profile", "no pid found app={} after retries=5 action=drop",
                             ctx.game.active_app_name.as_deref().unwrap_or(&gs));
                         ctx.game.gamestart = None;
