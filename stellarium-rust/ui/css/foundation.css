@@ -1,22 +1,24 @@
 /* FROZEN FOUNDATION TOKENS — DO NOT MODIFY */
 :root {
-  --color-primary: #b5a2ff;
-  --color-secondary: #79c7ff;
-  --color-accent: #68dbba;
-  --color-warm: #ffac84;
-  --color-bg: #0d0e15;
-  --color-surface: #171821;
-  --color-border: #ffffff12;
-  --color-text: #f5f4fc;
-  --color-text-muted: #a7a7bc;
-  --font-heading: "Space Grotesk", "Google Sans Flex", system-ui, sans-serif;
+  --color-primary: #ffad79;
+  --color-secondary: #a2c7ff;
+  --color-accent: #87d5b4;
+  --color-warm: #ebcb86;
+  --color-bg: #111214;
+  --color-surface: #1b1c1f;
+  --color-border: #ffffff17;
+  --color-text: #f6f4ef;
+  --color-text-muted: #aaabad;
+  --font-profile: "Instrument Serif", Georgia, serif;
+  --font-label: "JetBrains Mono", monospace;
+  --font-heading: "Google Sans Flex", system-ui, sans-serif;
   --font-body: "Google Sans Flex", "Segoe UI", system-ui, sans-serif;
   --space-base: 4px;
   --radius-1: 6px;
-  --radius-2: 12px;
-  --radius-3: 18px;
-  --radius-4: 24px;
-  --radius-5: 32px;
+  --radius-2: 10px;
+  --radius-3: 16px;
+  --radius-4: 20px;
+  --radius-5: 28px;
   --radius-shell: var(--radius-4);
   --radius-surface: var(--radius-3);
   --radius-inset: var(--radius-2);

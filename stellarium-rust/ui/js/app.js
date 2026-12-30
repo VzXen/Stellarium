@@ -372,3 +372,33 @@
     }
   });
 })();
+
+// Compact monitor readings and theme-color follow the rendered device theme.
+(() => {
+  const device = document.querySelector("#device");
+  const compact = document.querySelector("#compactMonitor");
+  const readings = document.querySelector("#monitorReadings");
+  if (compact && readings) {
+    const key = "stellarium.compact";
+    const showCompact = (enabled) => {
+      compact.setAttribute("aria-pressed", String(enabled));
+      readings.classList.toggle("compact", enabled);
+    };
+    try { showCompact(localStorage.getItem(key) === "true"); } catch { /* Session only. */ }
+    compact.addEventListener("click", () => {
+      const enabled = !readings.classList.contains("compact");
+      showCompact(enabled);
+      try { localStorage.setItem(key, String(enabled)); } catch { /* Session only. */ }
+    });
+  }
+  if (device) {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const updateTheme = () => {
+      if (!meta) return;
+      const value = getComputedStyle(device).getPropertyValue("--bg").trim();
+      if (value) meta.content = value;
+    };
+    new MutationObserver(updateTheme).observe(device, { attributes: true, attributeFilter: ["data-theme"] });
+    updateTheme();
+  }
+})();

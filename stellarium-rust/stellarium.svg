@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img">
+  <title>Stellarium</title>
+  <defs>
+    <linearGradient id="graphite" x1="30%" y1="0%" x2="70%" y2="100%">
+      <stop stop-color="#29282e"/>
+      <stop offset="1" stop-color="#111117"/>
+    </linearGradient>
+    <linearGradient id="copper" gradientUnits="userSpaceOnUse" x1="24" y1="83" x2="67" y2="40">
+      <stop stop-color="#ff7048"/>
+      <stop offset=".55" stop-color="#ff985d"/>
+      <stop offset="1" stop-color="#ffcf8e"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="99" height="99" rx="23" fill="url(#graphite)" stroke="#37363b"/>
+  <path fill="#ffca91" d="M64 17C36 9 10 31 24 51Q32 47 46 44C31 40 39 24 64 17Z"/>
+  <path fill="url(#copper)" d="M10 70C27 60 51 66 65 53C60 70 41 78 23 75C53 97 89 70 79 40C66 48 30 46 10 70Z"/>
+  <path fill="#fff5df" d="M75 10C77 20 79 22 89 24C79 26 77 28 75 38C73 28 71 26 61 24C71 22 73 20 75 10Z"/>
+</svg>

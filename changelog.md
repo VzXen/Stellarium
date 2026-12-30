@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Redesigned the web UI with the Preview V2 graphite/copper theme, adaptive profile skies, readable system monitor, streamlined Apps and Settings, lightweight motion and matching phone preview while retaining existing controls and preferences
 - Kept the watchdog PID numeric guard ShellCheck-clean with a scoped SC2249 disable instead of an unreachable default branch
 - Fixed ShellCheck SC2249 in the watchdog PID validator by adding an explicit default case to its numeric case statement
 - Fixed the service watchdog refusing to start after a reboot when .watchdog.pid held a stale PID now owned by an unrelated process; the module, restart helper and daemon safety checks now verify /proc/<pid>/cmdline before treating the watchdog as alive or signalling it

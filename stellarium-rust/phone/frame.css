@@ -4,12 +4,6 @@
   font-weight: 100 1000;
   font-display: swap;
 }
-@font-face {
-  font-family: "Space Grotesk";
-  src: url("../fonts/space-grotesk.woff2") format("woff2");
-  font-weight: 300 700;
-  font-display: swap;
-}
 * { box-sizing: border-box; }
 body {
   color-scheme: dark;
@@ -20,7 +14,7 @@ body {
   grid-template-rows: auto minmax(0, 1fr);
   font: 500 14px var(--font-body);
   color: var(--color-text);
-  background: radial-gradient(ellipse at 50% 46%, #30264c 0%, #161528 44%, #0c0d15 90%);
+  background: radial-gradient(circle, #ffffff16 .8px, transparent 1px) center / 20px 20px, var(--color-surface);
 }
 header {
   display: grid;
@@ -28,7 +22,7 @@ header {
   align-items: center;
   gap: 12px;
   padding: max(10px, env(safe-area-inset-top)) clamp(12px, 3vw, 40px) 10px;
-  background: #10111a;
+  background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
 }
 h1, .tools, a, label, button { display: flex; align-items: center; gap: 8px; }
@@ -46,14 +40,14 @@ button, label, a {
   height: 44px;
   min-width: 44px;
   justify-content: center;
-  background: #1c1d29;
+  background: var(--color-surface);
   border: 1px solid #ffffff14;
   border-radius: var(--radius-control);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-button:hover, label:hover, a:hover { background: #2b2b40; }
+button:hover, label:hover, a:hover { background: #313236; }
 a:focus-visible, button:focus-visible, label:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 a { justify-self: end; padding: 0 16px; color: var(--color-primary); text-decoration: none; }
 label { position: relative; }
@@ -71,7 +65,7 @@ select {
   cursor: pointer;
 }
 option { background: var(--color-surface); }
-#rotate[aria-pressed="true"] { background: #352e50; color: var(--color-primary); }
+#rotate[aria-pressed="true"] { background: #3c2b22; color: var(--color-primary); }
 #zoom { width: 66px; }
 #canvas {
   display: flex;
