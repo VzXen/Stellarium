@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Fixed the Safety config status description so unreadable config files no longer claim successful parsing, while valid and missing states keep their respective explanations
 - Made About component credits tappable source-repository links and removed their decorative initial badges
 - Removed the outdated concept-release disclaimer from About and expanded Open-source components with the actual Rust/WASM libraries, fonts and upstream components and references
 - Corrected the FPSGO explanation and replaced development notes in the Tab wave, Lunar clock and Battery moon Archive concepts with user-facing preview descriptions

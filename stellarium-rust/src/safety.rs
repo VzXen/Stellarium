@@ -25,6 +25,16 @@ use crate::host;
 use crate::modals::ModalOptions;
 use crate::state::{App, ModalAction, SafetyAuditEntry, SafetyChange, SafetyRecovery, SafetyState};
 
+fn config_status_copy(exists: bool, valid: bool) -> (&'static str, &'static str) {
+    if valid {
+        ("Valid", "config.json parsed")
+    } else if exists {
+        ("Unreadable", "config.json could not be parsed")
+    } else {
+        ("Missing", "Defaults apply until saved")
+    }
+}
+
 fn vbool(value: &Value, key: &str) -> bool {
     value.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
@@ -444,18 +454,8 @@ impl App {
             } else {
                 "is-warn"
             };
-            let config_value = if state.config_valid {
-                "Valid"
-            } else if state.config_exists {
-                "Unreadable"
-            } else {
-                "Missing"
-            };
-            let config_sub = if state.config_exists {
-                "config.json parsed"
-            } else {
-                "Defaults apply until saved"
-            };
+            let (config_value, config_sub) =
+                config_status_copy(state.config_exists, state.config_valid);
             let last_good_value = if state.last_good {
                 relative_time(state.last_good_ts, state.now)
             } else {
@@ -1146,5 +1146,34 @@ impl App {
             ));
         }
         dom::set_html("#safetyAuditList", &html);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::config_status_copy;
+
+    #[test]
+    fn valid_config_reports_successful_parsing() {
+        assert_eq!(
+            config_status_copy(true, true),
+            ("Valid", "config.json parsed")
+        );
+    }
+
+    #[test]
+    fn unreadable_config_does_not_claim_successful_parsing() {
+        assert_eq!(
+            config_status_copy(true, false),
+            ("Unreadable", "config.json could not be parsed")
+        );
+    }
+
+    #[test]
+    fn missing_config_explains_defaults() {
+        assert_eq!(
+            config_status_copy(false, false),
+            ("Missing", "Defaults apply until saved")
+        );
     }
 }
