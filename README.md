@@ -23,6 +23,8 @@ Nothing is forced. Auto Mode can follow the foreground game, or you can turn it 
 
 ## Features
 
+Panduan berbahasa Indonesia: [fitur, cara pakai, syarat perangkat, dan batas dukungan](docs/FEATURES.md). Panduan ini membedakan implementasi APK saat ini dari demo web, fitur experimental, dan konsep.
+
 ### Game Space
 
 Game Space is the landscape shell you open from Stellarium or the Game Space shortcut. It is built for a controller first: D-pad or stick to move, A to select, B to go back, L1/R1 to change tabs. Touch still works.

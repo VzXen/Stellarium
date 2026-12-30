@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Added an Indonesian feature guide covering app controls, device requirements, demo and experimental limits, automation, recording, backups and recovery, linked from the README
 - Aligned the Android launcher icon and Stellarium build-post thumbnail with the existing copper orbital-S logo, retaining adaptive-icon safe padding and leaving AZenith branding unchanged
 - Fixed the Safety config status description so unreadable config files no longer claim successful parsing, while valid and missing states keep their respective explanations
 - Made About component credits tappable source-repository links and removed their decorative initial badges
