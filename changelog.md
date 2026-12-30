@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Aligned the Android launcher icon and Stellarium build-post thumbnail with the existing copper orbital-S logo, retaining adaptive-icon safe padding and leaving AZenith branding unchanged
 - Fixed the Safety config status description so unreadable config files no longer claim successful parsing, while valid and missing states keep their respective explanations
 - Made About component credits tappable source-repository links and removed their decorative initial badges
 - Removed the outdated concept-release disclaimer from About and expanded Open-source components with the actual Rust/WASM libraries, fonts and upstream components and references
