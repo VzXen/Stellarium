@@ -50,10 +50,9 @@ use std::time::Duration;
 // ---------------------------------------------------------------------------
 // main_daemon
 // ---------------------------------------------------------------------------
-/// Battery Saver flips around the 15% mark while charging, so require the new
-/// state to survive a short beat before Eco/Balanced follows it. Kept short so
-/// the status card and profile switch feel immediate to the user.
-const LOW_POWER_DEBOUNCE_MS: u64 = 1_000;
+/// Battery Saver flips around the 15% mark while charging. Keep the original
+/// debounce so a transient Android power-state read cannot force Eco/Balanced.
+const LOW_POWER_DEBOUNCE_MS: u64 = 10_000;
 
 fn update_low_power_debounce(ctx: &mut DaemonContext) {
     let raw = get_low_power_state(&ctx.current_system_cache);
