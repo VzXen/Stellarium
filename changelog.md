@@ -1,4 +1,7 @@
 ## Stellarium 5.7.1
+- Made About component credits tappable source-repository links and removed their decorative initial badges
+- Removed the outdated concept-release disclaimer from About and expanded Open-source components with the actual Rust/WASM libraries, fonts and upstream components and references
+- Corrected the FPSGO explanation and replaced development notes in the Tab wave, Lunar clock and Battery moon Archive concepts with user-facing preview descriptions
 - Added an explicit Copper palette for fresh appearances, restored true Periwinkle and runtime accent intensity/Material You colors, and preserved saved palette keys and theme packs without storage migration
 - Fixed narrow-screen preset and backup sheet wrapping, enlarged residual tool labels with text-size support, and expanded small history, safety, charging and banner controls to 44px touch targets
 - Redesigned the web UI with the Preview V2 graphite/copper theme, adaptive profile skies, readable system monitor, streamlined Apps and Settings, lightweight motion and matching phone preview while retaining existing controls and preferences

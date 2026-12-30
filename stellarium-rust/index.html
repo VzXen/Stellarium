@@ -1755,7 +1755,7 @@
             <div class="page-body detail-body">
               <div class="info-note">
                 <svg class="i"><use href="#i-info"/></svg>
-                <span>FPSGO frames the second CPU of a MediaTek device. These options only take effect while the Performance profile is active.</span>
+                <span>FPSGO is MediaTek's frame-rate governor for game frame pacing. Availability depends on kernel support.</span>
               </div>
 
               <div class="section-head"><h2>Performance mode</h2></div>
@@ -4277,27 +4277,61 @@
                 </div>
               </section>
 
-              <div class="section-head"><h2>Built with</h2></div>
+              <div class="section-head"><h2>Open-source components</h2></div>
               <div class="group">
-                <div class="collab-row">
-                  <span class="avatar-letter">RS</span>
+                <a class="collab-row" href="https://github.com/rust-lang/rust" rel="external noopener noreferrer">
                   <div class="collab-main"><div class="collab-name">Rust + WebAssembly</div><div class="collab-role">Interface runtime</div></div>
-                </div>
-                <div class="collab-row">
-                  <span class="avatar-letter green">WB</span>
-                  <div class="collab-main"><div class="collab-name">wasm-bindgen + web-sys</div><div class="collab-role">WebView bindings</div></div>
-                </div>
-                <div class="collab-row">
-                  <span class="avatar-letter avatar-letter-dc">GL</span>
-                  <div class="collab-main"><div class="collab-name">gloo + serde</div><div class="collab-role">Timers and JSON state</div></div>
-                </div>
-                <div class="collab-row">
-                  <span class="avatar-letter avatar-letter-nt">NU</span>
-                  <div class="collab-main"><div class="collab-name">Noph UI</div><div class="collab-role">Material You colour roles (MIT)</div></div>
-                </div>
+                </a>
+                <a class="collab-row" href="https://github.com/wasm-bindgen/wasm-bindgen" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">wasm-bindgen + js-sys + web-sys</div><div class="collab-role">JavaScript and browser bindings</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/ranile/gloo/tree/master/crates/timers" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">gloo-timers</div><div class="collab-role">Timers and asynchronous delays</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/serde-rs/serde" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">serde</div><div class="collab-role">State serialization framework</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/serde-rs/json" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">serde_json</div><div class="collab-role">JSON parsing and serialization</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">wasm-bindgen-futures</div><div class="collab-role">Rust futures and JavaScript promises</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/rustwasm/console_error_panic_hook" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">console_error_panic_hook</div><div class="collab-role">Rust panic diagnostics in the browser</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/cnolte/noph-ui" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">Noph UI</div><div class="collab-role">Material 3 color-role reference (MIT)</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/googlefonts/googlesans-flex" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">Google Sans Flex</div><div class="collab-role">Interface typography</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/Instrument/instrument-serif" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">Instrument Serif</div><div class="collab-role">Profile-name typography</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/JetBrains/JetBrainsMono" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">JetBrains Mono</div><div class="collab-role">Technical labels and values</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/Liliya2727/AZenith" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">AZenith</div><div class="collab-role">Upstream project, profiles and daemons</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/Rem01Gaming/encore" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">Encore Tweaks</div><div class="collab-role">Per-profile tweak reference</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/ryanistr/rynx-thermalcore" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">Rianixia-ThermalCore</div><div class="collab-role">ThermalCore binary</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/hoytech/vmtouch" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">VMTouch</div><div class="collab-role">File page-cache utility</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/tytydraco/KTweak" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">KTweak</div><div class="collab-role">Base kernel-tuning reference</div></div>
+                </a>
+                <a class="collab-row" href="https://github.com/aya-rs/aya" rel="external noopener noreferrer">
+                  <div class="collab-main"><div class="collab-name">aya</div><div class="collab-role">eBPF support on compatible builds</div></div>
+                </a>
               </div>
 
-              <p class="about-foot">INDEPENDENT UI CONCEPT · NOT AN OFFICIAL <b>MOONSHOT</b> RELEASE</p>
             </div>
           </section>
 
