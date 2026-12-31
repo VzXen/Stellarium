@@ -3381,6 +3381,12 @@ public final class RootBridge {
     private JSONObject status() {
         String command =
                 "echo @profile; cat /data/adb/.config/AZenith/API/current_profile 2>/dev/null; " +
+                "echo @mode; cat /data/adb/.config/AZenith/API/current_modes 2>/dev/null; " +
+                "echo @game; if g=$(cat /data/adb/.config/AZenith/API/gameinfo 2>/dev/null); then printf '%s\\n' \"$g\"; fi; " +
+                "echo @gamepid; p=$(printf '%s\\n' \"$g\" | head -n 1 | cut -d ' ' -f1); " +
+                "case \"$p\" in ''|NULL|*[!a-zA-Z0-9_.]*) echo unknown;; *) " +
+                "/system/bin/toybox pidof \"$p\" 2>/dev/null; r=$?; " +
+                "if [ \"$r\" = 1 ]; then echo stopped; elif [ \"$r\" != 0 ]; then echo unknown; fi;; esac; " +
                 "echo @fps; cat /data/adb/.config/AZenith/API/current_fps 2>/dev/null; " +
                 "echo @frametime; cat /data/adb/.config/AZenith/API/current_frametime 2>/dev/null; " +
                 "echo @battery; cat /sys/class/power_supply/battery/capacity 2>/dev/null; " +
@@ -3405,6 +3411,12 @@ public final class RootBridge {
         try {
             status.put("profile", profile);
             status.put("profileName", profileName(profile));
+            status.put("gameSession", gameSessionText(field(raw, "@game"), field(raw, "@gamepid")));
+            String mode = field(raw, "@mode").trim();
+            status.put("gameMode", (profile >= 1 && profile <= 3)
+                    ? "Daemon profile: " + (profile == 1 ? "Performance" : profile == 2 ? "Balanced" : "Eco")
+                    + ("1".equals(mode) ? " · Auto" : "0".equals(mode) ? " · Manual" : " · Mode unknown")
+                    : "Daemon profile unavailable");
             double fps = number(field(raw, "@fps"), 0);
             if (fps <= 0) {
                 double frameTime = number(field(raw, "@frametime"), 0);
@@ -3987,6 +3999,23 @@ public final class RootBridge {
         }
     }
 
+
+    private static String gameSessionText(String raw, String pids) {
+        String game = raw.trim();
+        String pkg = game.isEmpty() ? "" : game.split("\\s+")[0];
+        if ("NULL".equals(pkg)) {
+            return "No game session detected";
+        }
+        if (!pkg.matches("[a-zA-Z0-9_]+(?:\\.[a-zA-Z0-9_]+)+")) {
+            return "Game status unavailable";
+        }
+        String process = pids.trim();
+        return pkg + " · " + (process.matches("[0-9]+(?:\\s+[0-9]+)*")
+                ? "Main process running · daemon session detected"
+                : "stopped".equals(process)
+                ? "Main process stopped · daemon session still present"
+                : "Process status unknown · daemon session detected");
+    }
 
     private static int profileNumber(String raw) {
         if (raw == null) {

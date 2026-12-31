@@ -700,6 +700,8 @@ impl App {
     }
 
     fn apply_status_snapshot(&mut self, status: &Value) {
+        self.host.game_session = text(status.get("gameSession")).unwrap_or_default();
+        self.host.game_mode = text(status.get("gameMode")).unwrap_or_default();
         if let Some(profile) = number(status.get("profile")) {
             let profile = profile as i64;
             if (1..=3).contains(&profile) {
@@ -1394,6 +1396,8 @@ impl App {
     }
 
     fn render_host_pending(&self) {
+        dom::set_text("#homeGameSession", "Checking game session");
+        dom::set_text("#homeGameMode", "Live daemon profile unavailable");
         self.render_host_identity();
         dom::set_html(
             "#homeServiceChip",
@@ -1439,6 +1443,28 @@ impl App {
             return;
         }
         let cached = self.host_cached_mode();
+        dom::set_text(
+            "#homeGameSession",
+            if cached {
+                "Game status unavailable · cached readings"
+            } else if !self.host.connected || !self.host.root {
+                "Game status requires the rooted Android app"
+            } else if !self.host.service {
+                "Game status unavailable · daemon offline"
+            } else if self.host.game_session.is_empty() {
+                "Game status unavailable"
+            } else {
+                &self.host.game_session
+            },
+        );
+        dom::set_text(
+            "#homeGameMode",
+            if cached || !self.host.connected || !self.host.root || !self.host.service {
+                "Live daemon profile unavailable"
+            } else {
+                &self.host.game_mode
+            },
+        );
         let cached_age = if cached {
             self.cached_age_label()
         } else {

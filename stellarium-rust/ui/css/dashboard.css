@@ -15,6 +15,20 @@
 .hardware-panel { grid-area: hardware; }
 #gameSpaceShortcut { grid-area: game; }
 
+.home-game-session {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.home-game-session .home-game-label { color: var(--text-3); }
+.home-game-session strong { color: var(--text); font-size: 15px; font-weight: 500; }
+
 /* The banner is editable independently of the profile chooser. */
 .profile-panel {
   grid-area: profile;

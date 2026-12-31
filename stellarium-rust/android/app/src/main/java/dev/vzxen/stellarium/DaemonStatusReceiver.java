@@ -49,18 +49,18 @@ public final class DaemonStatusReceiver extends BroadcastReceiver {
     }
 
     private static int profileFor(String title) {
-        String value = title.toLowerCase(Locale.US);
-        if (value.contains("performance guard")) {
+        String value = title.trim().toLowerCase(Locale.US);
+        if (value.equals("performance guard")) {
             // The thermal guard lowers the running session to Balanced.
             return 2;
         }
-        if (value.contains("performance")) {
+        if (value.equals("performance profile")) {
             return 1;
         }
-        if (value.contains("eco")) {
+        if (value.equals("eco mode")) {
             return 3;
         }
-        if (value.contains("balanced")) {
+        if (value.equals("balanced profile")) {
             return 2;
         }
         return -1;

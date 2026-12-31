@@ -1,4 +1,6 @@
 ## Stellarium 5.7.1
+- Show the daemon's detected game session, main-process status and actual profile on Home, with explicit unavailable and cached states.
+- Match exact daemon profile notification titles so FPS Recorder alerts cannot falsely display Eco or trigger a profile toast.
 - Make Auto Mode choose Balanced directly after a game when Battery Saver is off, without an intermediate Eco transition.
 - Fixed Auto Mode so game entry and exit do not briefly select Eco when Battery Saver is off
 - Fixed Auto Mode keeping an active game in Performance instead of applying Eco or Balanced after the screen grace period
