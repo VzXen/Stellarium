@@ -74,23 +74,12 @@ final class DaemonNotifications {
     }
 
     /**
-     * Mirrors a Battery Saver flip right away: Eco while the saver is on and
-     * Balanced when it turns off, without waiting for the daemon broadcast.
+     * Battery Saver is consumed by the daemon Auto Mode state machine.
+     * The Android receiver must not publish a competing profile transition.
      */
     static synchronized void applyPowerSave(Context context, boolean enabled) {
-        Context app = context.getApplicationContext();
-        loadState(app);
-        // Never invent a status card before the app has posted a real state.
-        if (!stateKnown) {
-            return;
-        }
-        if (enabled) {
-            if (lastProfile != 1) {
-                update(app, 3, lastRunning);
-            }
-        } else if (lastProfile == 3) {
-            update(app, 2, lastRunning);
-        }
+        // Keep the existing status until the daemon emits its authoritative
+        // transition after considering foreground game state and power state.
     }
 
     /** Reads the system Battery Saver flag and syncs the status card to it. */

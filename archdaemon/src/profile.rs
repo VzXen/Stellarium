@@ -83,6 +83,17 @@ pub fn run_profiler(profile: i32, _ctx: &DaemonContext) {
     let _ = systemv(&format!("sys.azenith-profilesettings {profile}"));
 }
 
+fn sync_profile_power_state(ctx: &mut DaemonContext, battery_saver: bool) {
+    let value = if battery_saver { 1 } else { 0 };
+    ctx.current_system_cache.battery_saver = value;
+    ctx.low_power_raw = battery_saver;
+    ctx.low_power_active = battery_saver;
+    ctx.low_power_changed_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+}
+
 // ---------------------------------------------------------------------------
 // update_game_info (writes gameinfo independent of profile / manual mode)
 // ---------------------------------------------------------------------------
@@ -452,6 +463,7 @@ pub fn apply_performance_profile_inner(ctx: &mut DaemonContext) {
 
     let start = std::time::Instant::now();
     run_profiler(1, ctx);
+    sync_profile_power_state(ctx, false);
     let elapsed = start.elapsed().as_secs_f64();
     log_info!("profile", "profile applied name=performance elapsed={:.4}s", elapsed);
 
@@ -495,6 +507,7 @@ pub fn apply_guard_profile(ctx: &mut DaemonContext, reason: &str) {
     clear_session_overrides();
     let start = std::time::Instant::now();
     run_profiler(2, ctx);
+    sync_profile_power_state(ctx, false);
     log_info!(
         "guard",
         "profile applied name=balanced elapsed={:.4}s",
@@ -539,6 +552,7 @@ pub fn apply_eco_profile(ctx: &mut DaemonContext) {
 
     let start = std::time::Instant::now();
     run_profiler(3, ctx);
+    sync_profile_power_state(ctx, true);
     let elapsed = start.elapsed().as_secs_f64();
     log_info!("profile", "profile applied name=eco elapsed={:.4}s", elapsed);
 
@@ -591,6 +605,7 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
 
     let start = std::time::Instant::now();
     run_profiler(2, ctx);
+    sync_profile_power_state(ctx, false);
     let elapsed = start.elapsed().as_secs_f64();
     log_info!("profile", "profile applied name=balanced elapsed={:.4}s", elapsed);
 

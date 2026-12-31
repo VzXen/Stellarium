@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Make Auto Mode choose Balanced directly after a game when Battery Saver is off, without an intermediate Eco transition.
 - Fixed Auto Mode so game entry and exit do not briefly select Eco when Battery Saver is off
 - Fixed Auto Mode keeping an active game in Performance instead of applying Eco or Balanced after the screen grace period
 - Restored the 10-second Battery Saver debounce in Auto Mode so brief Android power-state changes no longer force an unexpected switch to Eco or Balanced

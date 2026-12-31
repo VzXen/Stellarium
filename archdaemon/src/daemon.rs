@@ -593,26 +593,6 @@ pub fn main_daemon() -> c_int {
         update_low_power_debounce(&mut ctx);
 
         if ctx.is_initialize_complete
-            && !is_manual_mode
-            && ctx.profile.cur_mode != ProfileMode::PerformanceProfile
-            && ctx.game.gamestart.is_none()
-            && !ctx.need_profile_checkup
-        {
-            // Profile selection follows the current Battery Saver state.
-            // The debounced value is reserved for noisy power-event handling;
-            // using it here briefly reapplies Eco after Battery Saver is off.
-            let is_low_power = ctx.low_power_raw;
-
-            if is_low_power && ctx.profile.cur_mode != ProfileMode::EcoMode {
-                apply_eco_profile(&mut ctx);
-            } else if !is_low_power && ctx.profile.cur_mode == ProfileMode::EcoMode {
-                apply_balanced_profile(&mut ctx);
-            } else {
-                continue;
-            }
-        }
-
-        if ctx.is_initialize_complete
             && ctx.game.gamestart.is_some()
             && effective_screen_state != 0
         {
@@ -777,12 +757,18 @@ pub fn main_daemon() -> c_int {
                     log_info!("override", "hardware overrides re-applied mid-game pkg={}", gs);
                 }
             }
-        } else if !is_manual_mode
-            && ctx.is_initialize_complete
-            && ctx.game.gamestart.is_none()
-            && ctx.low_power_raw
-        {
-            apply_eco_profile(&mut ctx);
+        } else if !is_manual_mode && ctx.is_initialize_complete && ctx.game.gamestart.is_none() {
+            // Idle Auto Mode has exactly one target. Use the current system
+            // Battery Saver reading here. The debounced copy can remain true
+            // for ten seconds after Saver is turned off, which would create
+            // the unwanted Performance -> Eco -> Balanced transition.
+            if ctx.low_power_raw && ctx.profile.cur_mode != ProfileMode::EcoMode {
+                apply_eco_profile(&mut ctx);
+            } else if !ctx.low_power_raw
+                && ctx.profile.cur_mode != ProfileMode::BalancedProfile
+            {
+                apply_balanced_profile(&mut ctx);
+            }
         } else if ctx.game.gamestart.is_none() && (!is_manual_mode || !ctx.is_initialize_complete) {
             // Manual mode startup: complete initialization once so the
             // "Initializing..." notification gets replaced, then never
