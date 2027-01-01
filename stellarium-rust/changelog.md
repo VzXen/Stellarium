@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Theme surfaces and text roles now share a named neutral ramp; stronger borders follow the theme text rather than a purple tint, status fills follow their semantic color, and Black mode uses matching dark background steps. Accent palettes, custom colors and saved theme packs remain user-controlled.
 - The welcome tour no longer advertises an unverified daemon count. The initial Home greeting uses sentence case, and animation speed labels separate their readable multiplier from the label with parentheses.
 - Legacy labels, banner controls, Preferences feedback and session-history details now use at least 12px text without tight small-type tracking; section kickers use sentence case, and the Preferences toolbar wraps within the screen instead of extending past its edge. Appearance thumbnails retain proportional miniature artwork.
 - App icons without image art now use a neutral theme surface tile with the letter glyph and semantic token color, dropping the eleven hue gradients, glossy overlay and text shadow; package names use plain 12px text with no negative tracking

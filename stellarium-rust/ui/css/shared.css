@@ -46,6 +46,15 @@ body::before, body::after, .device::before, .device::after { display: none; }
 }
 .device {
   color-scheme: dark;
+  /* Neutral roles are separate from user-owned accent and theme-pack values. */
+  --neutral-bg: var(--color-bg);
+  --neutral-bg-raised: #161719;
+  --neutral-surface: var(--color-surface);
+  --neutral-surface-raised: #26272b;
+  --neutral-surface-high: #37383c;
+  --neutral-text: var(--color-text);
+  --neutral-text-secondary: #d6d5d2;
+  --neutral-text-muted: var(--color-text-muted);
   --gutter: clamp(16px, 4vw, 32px);
   --inset-top: max(12px, env(safe-area-inset-top));
   --rail: 0px;
@@ -62,13 +71,13 @@ body::before, body::after, .device::before, .device::after { display: none; }
   /* Follow the user's corner setting relative to its 22px default. */
   --radius-panel: max(0px, var(--radius-card) - 8px);
   --radius-inner: min(var(--radius-sm), var(--radius-inset));
-  --text: var(--color-text);
-  --text-2: #d6d5d2;
-  --text-3: var(--color-text-muted);
+  --text: var(--neutral-text);
+  --text-2: var(--neutral-text-secondary);
+  --text-3: var(--neutral-text-muted);
   --line: var(--color-border);
-  --line-strong: #ffffff26;
+  --line-strong: color-mix(in srgb, var(--text) 15%, transparent);
   --green-text: var(--color-accent);
-  --green-soft: #68dbba16;
+  --green-soft: color-mix(in srgb, var(--green-text) 9%, transparent);
   --cool: var(--color-secondary);
   --warm: var(--color-warm);
   --panel-fill: var(--surface);
@@ -78,36 +87,46 @@ body::before, body::after, .device::before, .device::after { display: none; }
   --normal: 200ms;
 }
 .device[data-theme="dark"] {
-  --bg: var(--color-bg);
-  --bg-2: #161719;
-  --surface: var(--color-surface);
-  --surface-2: #26272b;
-  --surface-3: #37383c;
-  --bar-bg: #111214f5;
-  --nav-bg: #202124fa;
+  --bg: var(--neutral-bg);
+  --bg-2: var(--neutral-bg-raised);
+  --surface: var(--neutral-surface);
+  --surface-2: var(--neutral-surface-raised);
+  --surface-3: var(--neutral-surface-high);
+  --bar-bg: color-mix(in srgb, var(--bg) 96%, transparent);
+  --nav-bg: color-mix(in srgb, var(--surface-2) 98%, transparent);
 }
 .device[data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f5f1;
-  --bg-2: #efeee9;
-  --surface: #fff;
-  --surface-2: #f1efea;
-  --surface-3: #e4e1dc;
-  --bar-bg: #f6f5f1f5;
-  --nav-bg: #fffffff7;
-  --text: #222120;
-  --text-2: #424140;
-  --text-3: #686460;
-  --line: #1e19361a;
-  --line-strong: #1e193633;
+  --neutral-bg: #f6f5f1;
+  --neutral-bg-raised: #efeee9;
+  --neutral-surface: #fff;
+  --neutral-surface-raised: #f1efea;
+  --neutral-surface-high: #e4e1dc;
+  --neutral-text: #222120;
+  --neutral-text-secondary: #424140;
+  --neutral-text-muted: #686460;
+  --bg: var(--neutral-bg);
+  --bg-2: var(--neutral-bg-raised);
+  --surface: var(--neutral-surface);
+  --surface-2: var(--neutral-surface-raised);
+  --surface-3: var(--neutral-surface-high);
+  --bar-bg: color-mix(in srgb, var(--bg) 96%, transparent);
+  --nav-bg: color-mix(in srgb, var(--surface) 97%, transparent);
+  --line: color-mix(in srgb, var(--text) 10%, transparent);
+  --line-strong: color-mix(in srgb, var(--text) 20%, transparent);
   --green-text: #087456;
   --cool: #146793;
   --warm: #ad481c;
 }
 .device[data-theme="black"] {
-  --bg: #000;
-  --surface: #0a0a0d;
-  --surface-2: #101014;
+  --neutral-bg: #000;
+  --neutral-bg-raised: #0a0a0d;
+  --neutral-surface: #0a0a0d;
+  --neutral-surface-raised: #101014;
+  --bg: var(--neutral-bg);
+  --bg-2: var(--neutral-bg-raised);
+  --surface: var(--neutral-surface);
+  --surface-2: var(--neutral-surface-raised);
   --line: #ffffff14;
 }
 .device:not([data-preview]) .demo-only, .device[data-preview] #homeTelemetrySamples { display: none; }
