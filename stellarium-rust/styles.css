@@ -4681,10 +4681,7 @@ html[data-app-mode] .tabbar {
   display: flex;
   flex-direction: column;
   padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(18px + env(safe-area-inset-bottom, 0px));
-  background:
-    radial-gradient(120% 70% at 50% -10%, rgba(142, 157, 255, 0.22), transparent 62%),
-    radial-gradient(80% 55% at 112% 102%, rgba(188, 199, 255, 0.12), transparent 66%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   overflow: hidden;
 }
@@ -4697,22 +4694,14 @@ html[data-app-mode] .tabbar {
   height: 3px;
   border-radius: 50%;
   background: var(--text);
-  opacity: 0.32;
-  animation: onboardTwinkle 5.4s ease-in-out infinite;
+  opacity: 0.2;
 }
-.onboard-star.s1 { left: 11%; top: 15%; animation-delay: -1.2s; }
-.onboard-star.s2 { left: 82%; top: 12%; width: 2px; height: 2px; animation-delay: -3.4s; }
-.onboard-star.s3 { left: 74%; top: 34%; animation-delay: -0.6s; }
-.onboard-star.s4 { left: 16%; top: 44%; width: 2px; height: 2px; animation-delay: -4.1s; }
-.onboard-star.s5 { left: 88%; top: 62%; animation-delay: -2.3s; }
-.onboard-glow { position: absolute; border-radius: 50%; filter: blur(44px); }
-.onboard-glow.g1 { width: 210px; height: 210px; left: -96px; top: 9%; background: rgba(142, 157, 255, 0.2); }
-.onboard-glow.g2 { width: 250px; height: 250px; right: -120px; bottom: 6%; background: rgba(188, 199, 255, 0.1); }
-
-@keyframes onboardTwinkle {
-  0%, 100% { opacity: 0.18; transform: scale(0.8); }
-  50% { opacity: 0.6; transform: scale(1.15); }
-}
+.onboard-star.s1 { left: 11%; top: 15%; }
+.onboard-star.s2 { left: 82%; top: 12%; width: 2px; height: 2px; }
+.onboard-star.s3 { left: 74%; top: 34%; }
+.onboard-star.s4 { left: 16%; top: 44%; width: 2px; height: 2px; }
+.onboard-star.s5 { left: 88%; top: 62%; }
+.onboard-glow { display: none; }
 
 .onboard-top {
   position: relative;
@@ -4731,12 +4720,12 @@ html[data-app-mode] .tabbar {
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--accent-line);
-  background: linear-gradient(150deg, rgba(188, 199, 255, 0.22), rgba(188, 199, 255, 0.04));
+  background: var(--surface-2);
 }
 .onboard-mark svg { width: 34px; height: 34px; }
 .onboard-brand-copy { display: flex; flex-direction: column; gap: 1px; }
 .onboard-brand-copy strong { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
-.onboard-brand-copy small { font-size: 9px; letter-spacing: 0.18em; color: var(--text-3); }
+.onboard-brand-copy small { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--text-3); }
 .onboard-skip {
   border: 0;
   background: transparent;
@@ -4775,10 +4764,10 @@ html[data-app-mode] .tabbar {
 .onboard-page.is-active { opacity: 1; transform: none; pointer-events: auto; }
 
 .onboard-kicker {
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--accent-text);
 }
 .onboard-display {
@@ -4799,22 +4788,14 @@ html[data-app-mode] .tabbar {
   place-items: center;
   margin-bottom: 2px;
 }
-.onboard-art::before {
-  content: "";
-  position: absolute;
-  width: 210px;
-  height: 210px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(142, 157, 255, 0.26), transparent 66%);
-}
+.onboard-art::before { content: none; display: none; }
 .onboard-mascot {
   position: relative;
   width: 148px;
   height: 148px;
   border-radius: 50%;
   overflow: hidden;
-  filter: drop-shadow(0 26px 44px rgba(142, 157, 255, 0.32));
-  animation: onboardFloat 7s ease-in-out infinite;
+  filter: none;
 }
 .onboard-orbit { position: absolute; border: 1px solid var(--accent-line); border-radius: 50%; }
 .onboard-orbit.o1 { width: 186px; height: 186px; opacity: 0.5; }
@@ -4824,7 +4805,6 @@ html[data-app-mode] .tabbar {
   height: 150px;
   border-style: dashed;
   opacity: 0.35;
-  animation: onboardSpin 42s linear infinite;
 }
 .onboard-comet {
   position: absolute;
@@ -4834,11 +4814,7 @@ html[data-app-mode] .tabbar {
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: -15px 8px 20px 3px rgba(188, 199, 255, 0.4);
-}
-@keyframes onboardFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-9px); }
+  box-shadow: none;
 }
 @keyframes onboardSpin { to { transform: rotate(360deg); } }
 
@@ -4868,7 +4844,7 @@ html[data-app-mode] .tabbar {
 }
 .onboard-status > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .onboard-status strong { font-size: 12.5px; font-weight: 650; }
-.onboard-status small { color: var(--text-3); font-size: 11px; line-height: 1.45; }
+.onboard-status small { color: var(--text-3); font-size: 12px; line-height: 1.45; }
 .onboard-status-icon {
   width: 34px;
   height: 34px;
@@ -4933,8 +4909,8 @@ html[data-app-mode] .tabbar {
 .onboard-option-icon .i { width: 17px; height: 17px; }
 .onboard-option-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .onboard-option-copy strong { font-size: 13px; font-weight: 620; }
-.onboard-option-copy small { color: var(--text-3); font-size: 11px; line-height: 1.45; }
-.onboard-hint { color: var(--text-3); font-size: 11px; line-height: 1.5; }
+.onboard-option-copy small { color: var(--text-3); font-size: 12px; line-height: 1.45; }
+.onboard-hint { color: var(--text-3); font-size: 12px; line-height: 1.5; }
 
 .onboard-done {
   position: relative;
@@ -4950,18 +4926,12 @@ html[data-app-mode] .tabbar {
   inset: 0;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 12px var(--accent-soft), 0 26px 52px -18px var(--accent);
+  box-shadow: 0 0 0 12px var(--accent-soft);
 }
 .onboard-done-ring.is-late {
   background: transparent;
   box-shadow: none;
   border: 1px solid var(--accent-line);
-  animation: onboardPulse 2.8s ease-out infinite;
-}
-@keyframes onboardPulse {
-  0% { transform: scale(0.92); opacity: 0.9; }
-  70% { transform: scale(1.55); opacity: 0; }
-  100% { opacity: 0; }
 }
 
 .onboard-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
