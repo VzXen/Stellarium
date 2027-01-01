@@ -83,7 +83,7 @@ class CaptionTests(unittest.TestCase):
         top, bottom = result.split('\n\n<pre>', 1)
         self.assertIn('Earlier pushed change', top)
         self.assertIn('Preserve keyboard focus and reduce motion.', top)
-        self.assertEqual(bottom.split('</pre>', 1)[0], captions.escape(message))
+        self.assertEqual(bottom.split('</pre>', 1)[0], captions.escape(message.splitlines()[0]))
         self.assertNotIn('Earlier pushed change', bottom)
         self.assertLess(result.index('</pre>'), result.index('>Commit</a>'))
 
@@ -159,7 +159,7 @@ class CaptionTests(unittest.TestCase):
         result = self.render(self.base, head)
         self.assertIn('&lt;apps&gt; &amp; &quot;profiles&quot;', result)
         self.assertNotIn('<safe>', result)
-        self.assertIn('&quot;profiles&quot; 🛰️\n\nKeep', result)
+        self.assertIn('&quot;profiles&quot; 🛰️</pre>', result)
         self.assertIn('…', result)
         self.assertLessEqual(captions.units(result), 1000)
         self.assertIn('Workflow run', result)

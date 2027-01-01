@@ -124,7 +124,7 @@ def caption(workspace, event, env):
     label = '\n\n<b>Changelog</b>\n'
     # Keep the separate commit description below the push summary. Reserve its
     # space first, so a long summary never removes this existing caption block.
-    head_message = git(workspace, 'log', '-1', '--format=%B', head_sha, '--')
+    head_message = git(workspace, 'log', '-1', '--format=%s', head_sha, '--')
     commit_section = '\n\n<pre>' + clip(head_message, 120) + '</pre>'
     budget = LIMIT - units(heading + label + commit_section + footer)
     result = heading + label + summary(messages, budget) + commit_section + footer
