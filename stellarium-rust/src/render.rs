@@ -350,7 +350,8 @@ impl App {
             format!("{} Hz", tweaks.refresh)
         };
         dom::set_text("#tweakRefreshValue", &refresh);
-        dom::set_text("#preloadBudgetValue", &self.parity.preload_budget);
+        let budget_label = self.parity.preload_budget.strip_suffix('M').map(|value| format!("{value} MB")).unwrap_or_else(|| self.parity.preload_budget.clone());
+        dom::set_text("#preloadBudgetValue", &budget_label);
         dom::set_text(
             "#homeProfileValue",
             if self.host.connected {

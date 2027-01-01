@@ -477,3 +477,18 @@
 .device .row-title { letter-spacing: 0; }
 #historySummaryValue { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 #screen-governor .row { padding-block: 16px; gap: 8px; }
+
+/* Readable Home composition in Personalization. */
+.device .preview-phone { width: 100%; max-width: 360px; transform: none; }
+.device .preview-status, .device .preview-tab, .device .preview-label, .device .preview-banner .pb-kicker { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.device .preview-banner { min-height: 140px; background: var(--surface) url("../sky.webp") center / cover; }
+.device .preview-banner .pb-word { font-size: 32px; }
+.device .preview-banner .pb-beta { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.device .preview-title { font-size: 16px; }
+.device .row-tail, .device .row-title { text-transform: none; }
+
+.device .preview-phone { height: auto; min-height: 320px; }
+.device .preview-banner .pb-title { flex-direction: column; align-items: flex-start; gap: 12px; bottom: 16px; left: 16px; }
+.device .preview-banner .pb-kicker { left: 16px; top: 16px; }
+.device .preview-banner .pb-word { font-style: normal; line-height: 1.1; text-shadow: 0 1px 4px #000; }
+.device .preview-banner .pb-beta { padding: 8px; background: var(--accent); color: var(--on-accent); border: 0; }

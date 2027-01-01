@@ -433,3 +433,6 @@
 
 .device.no-banner .profile-info { color: var(--text); text-shadow: none; }
 .profile-info .change-profile { text-shadow: none; }
+
+/* Keep the profile readable over bright photos without an opaque panel. */
+.device:not(.no-banner) #homeProfileValue { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .45); }
