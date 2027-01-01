@@ -1,5 +1,5 @@
-#homeGreeting { text-transform: lowercase; }
-#homeUserName { color: var(--accent-text); }
+#homeGreeting::first-letter { text-transform: lowercase; }
+#homeUserName { color: var(--text); font-weight: 600; }
 #screen-home .home-title { font-size: calc(clamp(24px, 2vw, 28px) * var(--dens)); }
 #screen-home .wordmark, .device:not([data-theme="light"]) .dark-choice,
 .device[data-theme="light"] .light-choice, .omni span, .omni kbd { display: none; }
@@ -38,8 +38,8 @@
   grid-template-columns: minmax(0, 1fr);
   min-height: clamp(184px, 32vw, 260px);
   border-radius: max(0px, var(--radius-lg) - 8px);
-  background: #201d20;
-  color: #fff8eb;
+  background: var(--surface);
+  color: var(--text);
   overflow: hidden;
 }
 .profile-panel .hero-banner {
@@ -53,27 +53,25 @@
   opacity: 1;
   background: none;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px #ffffff26;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .profile-panel .hero-banner::before {
-  background: linear-gradient(90deg, #151317df, #15131760 50%, transparent 76%),
-              linear-gradient(0deg, rgb(15 11 17 / var(--banner-dim, .4)), transparent 60%);
+  background: rgb(0 0 0 / var(--banner-dim, .4));
 }
 .horizon { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 .device.banner-automatic:not(.no-banner, .banner-composed) .horizon { display: block; }
 .device.banner-automatic:not(.no-banner) .hero-banner {
-  background: #201c1e url("../sky.webp") 72% center / cover no-repeat;
+  background: var(--surface) url("../sky.webp") 72% center / cover no-repeat;
 }
 .device.banner-automatic .hero-banner::before {
-  background: linear-gradient(90deg, #110d1340, transparent 76%),
-              rgb(14 12 17 / max(0, calc(var(--banner-dim, .425) - .425)));
+  background: rgb(0 0 0 / max(0, calc(var(--banner-dim, .425) - .425)));
 }
 .banner-automatic[data-banner-theme="morning"] .horizon { filter: saturate(.8) brightness(1.09); }
 .banner-automatic[data-banner-theme="afternoon"] .horizon { filter: brightness(1.1); }
 .banner-automatic[data-banner-theme="night"] .horizon { filter: saturate(.86) brightness(.93); }
 .banner-automatic .hero-banner :is(.banner-art,.banner-stars),
 .device:not(.banner-composed) .hero-banner .banner-layer { display: none; }
-.device.no-banner .hero-banner { background: #28262b; }
+.device.no-banner .hero-banner { background: var(--surface-2); }
 .profile-info {
   grid-area: 1/1;
   align-self: center;
@@ -91,14 +89,14 @@
   font: 500 var(--sub-size)/1.4 var(--font-body);
   letter-spacing: 0;
   text-transform: none;
-  color: #ffebd6;
+  color: var(--text-2);
 }
 .profile-kicker .i { width: 18px; height: 18px; }
 #homeProfileValue {
   margin: 8px 0 24px;
   font: 400 calc(clamp(44px, 13.6cqw, 56px) * var(--dens))/1.08 var(--font-profile);
   letter-spacing: -.035em;
-  text-shadow: 0 2px 10px #21131455;
+  text-shadow: none;
 }
 .profile-panel[data-profile="performance"] #homeProfileValue {
   font-size: calc(clamp(40px, 11.5cqw, 56px) * var(--dens));
@@ -116,17 +114,17 @@
   display: inline-flex;
   align-items: center;
   gap: 16px;
-  border: 1px solid #fff6;
-  background: #fff4e4;
-  color: #241c19;
+  border: 1px solid var(--accent-line);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: calc(14px * var(--dens));
-  font-weight: 550;
+  font-weight: 600;
   pointer-events: auto;
 }
 .change-profile .i { width: 18px; height: 18px; }
 .device .change-profile:focus-visible { outline-color: currentColor; }
 .change-profile.is-auto .i { display: none; }
-.change-profile:hover { background: #fff; }
+.change-profile:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
 .edit-banner {
   position: absolute;
   top: 12px;
@@ -134,15 +132,15 @@
   z-index: 6;
   width: 44px;
   height: 44px;
-  border: 1px solid #fff3;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
-  background: #17131966;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   display: grid;
   place-items: center;
 }
-.edit-banner .i { width: 17px; height: 17px; color: white; }
-.hero-banner:hover .edit-banner { background: #171319bb; }
-.device .hero-banner:focus-visible { outline-color: white; }
+.edit-banner .i { width: 17px; height: 17px; color: var(--text); }
+.hero-banner:hover .edit-banner { background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.device .hero-banner:focus-visible { outline-color: var(--accent-text); }
 .profile-panel .banner-whisper-layer { inset: auto 12px 10px auto; width: 44%; height: 36px; }
 .profile-panel .banner-whisper {
   left: 50%; top: 50%; max-width: 100%; white-space: normal; width: max-content;
