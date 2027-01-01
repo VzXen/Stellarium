@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Photo banner labels now choose dark or light ink from their cropped image region, with local contrast protection for busy images and a stable edit control.
 - Apps now starts without a sample library or a dummy app selection. Counts follow installed apps and configured profiles, the browser reports that device apps are unavailable, and failed device reads can reach an error state instead of restarting the loading timer indefinitely. The optional Game Space shortcut and search hint remain available.
 - Sheets, dialogs and search open with a short fade and 4px movement, then close in 120ms; detail panels use the same entrance without a second icon animation. Reduced-motion settings disable these effects, and closing overlays release pointer input immediately.
 - Game Space tiles no longer brighten their hover border while held or scale their inner artwork a second time. Keyboard focus remains visible, and the newly exposed empty Game profiles message follows the theme and Text size.

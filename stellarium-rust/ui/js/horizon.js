@@ -148,3 +148,73 @@
   updateProfile();
   new MutationObserver(updateProfile).observe(profile, {childList: true, characterData: true, subtree: true});
 })();
+
+// Sample each label's actual cover-cropped photo region, independently of theme.
+(() => {
+  const device = document.querySelector('.device');
+  const panel = document.querySelector('.profile-panel');
+  const photo = panel?.querySelector('.banner-photo');
+  if (!photo) return;
+  let source = '', loaded = null, ticket = 0, timer;
+  const targets = '.profile-kicker, #homeProfileValue, .banner-custom-label, .banner-el > :first-child';
+  const luminance = (r,g,b) => {
+    const c = [r,g,b].map(v => (v/=255) <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+    return c[0]*.2126+c[1]*.7152+c[2]*.0722;
+  };
+  async function update() {
+    const current = ++ticket;
+    const labels = [...panel.querySelectorAll(targets)];
+    if (!device.classList.contains('has-banner-photo') || device.classList.contains('no-banner')) {
+      labels.forEach(e => {e.classList.remove('photo-ink'); e.removeAttribute('data-photo-busy');});
+      return;
+    }
+    const url = getComputedStyle(photo).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+    if (!url) return;
+    try {
+      if (url !== source) {
+        source = url;
+        const image = new Image();
+        image.src = url;
+        loaded = image.decode().then(() => image);
+      }
+      const image = await loaded;
+      if (current !== ticket) return;
+      const rect = photo.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(rect.width); canvas.height = Math.ceil(rect.height);
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      const scale = Math.max(rect.width/image.width, rect.height/image.height);
+      const w = image.width*scale, h = image.height*scale;
+      ctx.drawImage(image, (rect.width-w)/2, (rect.height-h)/2, w, h);
+      ctx.fillStyle = getComputedStyle(photo.closest(".hero-banner"), "::before").backgroundColor; ctx.fillRect(0,0,canvas.width,canvas.height); for (const el of labels) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const x = Math.max(0, Math.floor(r.left-rect.left)), y = Math.max(0, Math.floor(r.top-rect.top));
+        const sw = Math.min(canvas.width-x,Math.ceil(r.width)), sh = Math.min(canvas.height-y,Math.ceil(r.height));
+        if (sw<=0 || sh<=0) continue;
+        const pixels = ctx.getImageData(x,y,sw,sh).data;
+        let low=1, high=0, sum=0, count=0;
+        for(let i=0;i<pixels.length;i+=16) {
+          const l=luminance(pixels[i],pixels[i+1],pixels[i+2]);
+          low=Math.min(low,l);high=Math.max(high,l);sum+=l;count++;
+        }
+        const dark = sum/count > .19;
+        el.style.setProperty('--photo-ink',dark?'#111':'#fff');
+        el.style.setProperty('--photo-guard',dark?'255 255 255':'0 0 0');
+        el.dataset.photoBusy = String(high-low > .18 || (dark ? (low+.05)/.0556 : 1.05/(high+.05)) < 4.5);
+        el.classList.add('photo-ink');
+      }
+    } catch {
+      // An unreadable external image still receives deterministic local protection.
+      labels.forEach(el=>{el.style.setProperty('--photo-ink','#fff');el.style.setProperty('--photo-guard','0 0 0');el.dataset.photoBusy='true';el.classList.add('photo-ink');});
+    }
+  }
+  function schedule(){clearTimeout(timer);timer=setTimeout(update,90);}
+  new ResizeObserver(schedule).observe(panel);
+  new MutationObserver(schedule).observe(photo,{attributes:true});
+  new MutationObserver(schedule).observe(device,{attributes:true,attributeFilter:['class','data-theme','style']});
+  new MutationObserver(schedule).observe(panel,{childList:true,subtree:true,characterData:true});
+  window.addEventListener('resize',schedule); document.addEventListener('input',schedule);
+  schedule();
+})();

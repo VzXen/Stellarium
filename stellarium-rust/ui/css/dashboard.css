@@ -436,3 +436,20 @@
 
 /* Keep the profile readable over bright photos without an opaque panel. */
 .device:not(.no-banner) #homeProfileValue { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .45); }
+
+/* Photo contrast is local to the text, leaving the artwork unobstructed. */
+.device.has-banner-photo:not(.no-banner) .profile-panel .photo-ink {
+  color: var(--photo-ink) !important;
+  text-shadow: none !important;
+  opacity: 1;
+}
+.device.has-banner-photo:not(.no-banner) .profile-panel .photo-ink[data-photo-busy="true"] {
+  background: rgb(var(--photo-guard) / .78);
+  box-shadow: 0 0 8px 4px rgb(var(--photo-guard) / .78);
+  border-radius: 4px;
+}
+.device.has-banner-photo .edit-banner { background: rgb(20 20 24 / .85); color: #fff; text-shadow: none; }
+
+.device.has-banner-photo .banner-custom-label.photo-ink { background: transparent; border-color: transparent; backdrop-filter: none; }
+
+.device.has-banner-photo .edit-banner .i { color: #fff; opacity: 1; }
