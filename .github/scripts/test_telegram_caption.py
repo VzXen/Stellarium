@@ -57,7 +57,7 @@ class CaptionTests(unittest.TestCase):
             result = self.render(before, after, subdir=True)
             self.assertIn(message, result)
             self.assertNotIn('OLD', result)
-            self.assertNotIn('Changelog', result)
+            self.assertEqual(result.count('<b>Changelog</b>'), 1)
             for prior in messages[:len(results)]:
                 self.assertNotIn(prior, result)
             results.append(result)
@@ -68,13 +68,48 @@ class CaptionTests(unittest.TestCase):
         self.commit('Fix app loading\n\n- Start with an empty library.\n- Retain configured profiles.\n\nSigned-off-by: Private Person <test@example.invalid>')
         after = self.commit('Refine panel motion')
         result = self.render(self.base, after)
-        self.assertIn('Fix app loading', result)
         self.assertIn('Start with an empty library.', result)
         self.assertIn('Retain configured profiles.', result)
         self.assertIn('Refine panel motion', result)
         self.assertNotIn('Signed-off-by', result)
         self.assertNotIn('Initial release', result)
-        self.assertIn(f'/compare/{self.base}...{after}', result)
+        self.assertNotIn('/compare/', result)
+
+    def test_separate_commit_description_remains_below_push_summary(self):
+        self.commit('Earlier pushed change')
+        message = 'Refine panels <safely> & keep focus\n\nPreserve keyboard focus and reduce motion.'
+        head = self.commit(message)
+        result = self.render(self.base, head)
+        top, bottom = result.split('\n\n<pre>', 1)
+        self.assertIn('Earlier pushed change', top)
+        self.assertIn('Preserve keyboard focus and reduce motion.', top)
+        self.assertEqual(bottom.split('</pre>', 1)[0], captions.escape(message))
+        self.assertNotIn('Earlier pushed change', bottom)
+        self.assertLess(result.index('</pre>'), result.index('>Commit</a>'))
+
+    def test_long_push_retains_bottom_commit_description_within_limit(self):
+        for number in range(9):
+            head = self.commit(f'Change {number}: adjust panels and retain accessibility')
+        result = self.render(self.base, head)
+        self.assertIn('<pre>Change 8: adjust panels and retain accessibility</pre>', result)
+        self.assertIn('more changes', result)
+        self.assertIn('Workflow run', result)
+        self.assertLessEqual(captions.units(result), 1000)
+
+    def test_top_changelog_uses_authored_change_bullets_and_preserves_old_layout(self):
+        message = ('Preserve Telegram post format\n\nChangelog:\n'
+                   '- Keep the lower commit description in its own block.\n'
+                   '- Use this push change summaries for the upper bullets.')
+        head = self.commit(message)
+        result = self.render(self.base, head)
+        top, bottom = result.split('\n\n<pre>', 1)
+        self.assertIn('<b>Changelog</b>\n- Keep the lower commit description', top)
+        self.assertIn('\n- Use this push change summaries', top)
+        self.assertNotIn('Preserve Telegram post format', top)
+        self.assertTrue(bottom.startswith('Preserve Telegram post format'))
+        self.assertNotIn('All changes', bottom)
+        self.assertIn('>Commit</a>', bottom)
+        self.assertIn('>Workflow run</a>', bottom)
 
     def test_even_new_release_changelog_is_not_used(self):
         (self.repo / 'changelog.md').write_text('## New release\n- UNRELATED RELEASE TEXT\n', encoding='utf-8')
@@ -89,7 +124,7 @@ class CaptionTests(unittest.TestCase):
         result = captions.caption(self.repo, {}, {**self.env, 'GITHUB_SHA': head})
         self.assertIn('Manual build target', result)
         self.assertNotIn('Later unrelated', result)
-        self.assertIn('Commit summary', result)
+        self.assertIn('<b>Changelog</b>', result)
 
     def test_push_range_wins_over_environment_sha(self):
         head = self.commit('Pushed content')
@@ -124,6 +159,7 @@ class CaptionTests(unittest.TestCase):
         result = self.render(self.base, head)
         self.assertIn('&lt;apps&gt; &amp; &quot;profiles&quot;', result)
         self.assertNotIn('<safe>', result)
+        self.assertIn('&quot;profiles&quot; 🛰️\n\nKeep', result)
         self.assertIn('…', result)
         self.assertLessEqual(captions.units(result), 1000)
         self.assertIn('Workflow run', result)
@@ -132,9 +168,9 @@ class CaptionTests(unittest.TestCase):
         for number in range(15):
             head = self.commit(f'Change {number}: preserve the authored description of this change')
         result = self.render(self.base, head)
-        self.assertRegex(result, r'\+\d+ more commits')
+        self.assertRegex(result, r'\+\d+ more changes')
         self.assertLessEqual(captions.units(result), 1000)
-        self.assertIn('All changes', result)
+        self.assertNotIn('All changes', result)
         self.assertIn('Workflow run', result)
 
     def test_sender_passes_generated_caption_to_mock_transport_and_stops_on_error(self):
@@ -173,6 +209,7 @@ class CaptionTests(unittest.TestCase):
         args = capture.read_text(encoding='utf-8')
         self.assertIn('caption=<b>Stellarium App', args)
         self.assertIn('Summarize only this push', args)
+        self.assertIn('<pre>Summarize only this push</pre>', args)
         self.assertNotIn('OLD DOCTOR', args)
         capture.unlink()
         event.write_text(json.dumps({'before': 'a' * 40, 'after': head}), encoding='utf-8')

@@ -2,7 +2,8 @@
 """Build a Telegram HTML caption from the exact pushed commit range.
 
 Commit subjects and bodies are the source of the description. No release
-changelog is read. A manual run describes its checked-out commit.
+changelog is read. A manual run describes its checked-out commit. The separate
+commit description below the summary is retained in its original preformatted block.
 """
 
 import html
@@ -28,12 +29,13 @@ def clip(text, budget):
     """Escape text and mark omitted words explicitly; never invent a sentence."""
     if units(escape(text)) <= budget:
         return escape(text)
-    kept = []
-    for word in text.split():
-        if units(escape(' '.join(kept + [word])) + '…') > budget:
+    kept = ''
+    for match in re.finditer(r'\S+', text):
+        candidate = text[:match.end()]
+        if units(escape(candidate) + '…') > budget:
             break
-        kept.append(word)
-    return escape(' '.join(kept)) + '…'
+        kept = candidate
+    return escape(kept) + '…'
 
 
 def git(workspace, *args):
@@ -64,26 +66,33 @@ def commit_messages(workspace, event, env):
     return head, messages
 
 
-def describe(message):
-    lines = message.splitlines()
-    subject = re.sub(r'\s+', ' ', lines[0]).strip()
-    # Keep authored change details, while omitting Git trailers.
+def change_descriptions(message):
+    """Use authored change bullets from the commit body for the changelog.
+
+    Commit authors should summarize the actual diff in these bullets. A subject
+    is used only when the commit contains no change description at all.
+    """
     details = []
-    for line in lines[1:]:
-        if re.match(r'^[\w-]+:\s+', line):
+    bullets = []
+    for line in message.splitlines()[1:]:
+        if re.match(r'^(Signed-off-by|Co-authored-by|Reviewed-by|Acked-by|Tested-by|Reported-by|Change-Id):', line, re.IGNORECASE):
             continue
-        line = re.sub(r'^\s*[-*]\s+', '', line).strip()
-        if line:
-            details.append(line)
-    return subject + (' — ' + ' '.join(details) if details else '')
+        if re.match(r'^\s*(Changelog|Changes|Summary):?\s*$', line, re.IGNORECASE):
+            continue
+        match = re.match(r'^\s*[-*]\s+(.+)', line)
+        if match:
+            bullets.append(match.group(1).strip())
+        elif line.strip():
+            details.append(line.strip())
+    return bullets or [' '.join(details) if details else message.splitlines()[0].strip()]
 
 
 def summary(messages, budget):
-    descriptions = [describe(message) for message in messages]
-    # Show commit subjects and details, with an explicit count for omissions.
+    descriptions = [detail for message in messages for detail in change_descriptions(message)]
+    # Keep the authored change descriptions, with an explicit count for omissions.
     count = min(len(descriptions), max(1, budget // 100))
     while count:
-        marker = f'\n+{len(descriptions) - count} more commits' if count < len(descriptions) else ''
+        marker = f'\n+{len(descriptions) - count} more changes' if count < len(descriptions) else ''
         per_line = (budget - units(marker) - 3 * count + 1) // count
         if per_line >= 20:
             return '\n'.join('- ' + clip(text, per_line) for text in descriptions[:count]) + marker
@@ -109,16 +118,16 @@ def caption(workspace, event, env):
     links = []
     if commit_url:
         links.append(f'<b><a href="{escape(commit_url)}">Commit</a></b>')
-    before = event.get('before')
-    if repository and before and set(before) != {'0'}:
-        comparison = f'{server}/{repository}/compare/{before}...{head_sha}'
-        links.append(f'<b><a href="{escape(comparison)}">All changes</a></b>')
     if env.get('RUN_URL'):
         links.append(f'<b><a href="{escape(env["RUN_URL"])}">Workflow run</a></b>')
     footer = '\n\n' + '\n'.join(links) if links else ''
-    label = '\n\n<b>Changes in this push</b>\n' if event.get('before') else '\n\n<b>Commit summary</b>\n'
-    budget = LIMIT - units(heading + label + footer)
-    result = heading + label + summary(messages, budget) + footer
+    label = '\n\n<b>Changelog</b>\n'
+    # Keep the separate commit description below the push summary. Reserve its
+    # space first, so a long summary never removes this existing caption block.
+    head_message = git(workspace, 'log', '-1', '--format=%B', head_sha, '--')
+    commit_section = '\n\n<pre>' + clip(head_message, 120) + '</pre>'
+    budget = LIMIT - units(heading + label + commit_section + footer)
+    result = heading + label + summary(messages, budget) + commit_section + footer
     if units(result) > LIMIT:
         raise ValueError('Caption exceeds its length budget')
     return result
