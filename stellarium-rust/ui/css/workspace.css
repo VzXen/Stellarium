@@ -487,7 +487,7 @@
 .device .preview-title { font-size: 16px; }
 .device .row-tail, .device .row-title { text-transform: none; }
 
-.device .preview-phone { height: auto; min-height: 320px; }
+.device .preview-phone { height: auto; min-height: 276px; }
 .device .preview-banner .pb-title { flex-direction: column; align-items: flex-start; gap: 12px; bottom: 16px; left: 16px; }
 .device .preview-banner .pb-kicker { left: 16px; top: 16px; }
 .device .preview-banner .pb-word { font-style: normal; line-height: 1.1; text-shadow: 0 1px 4px #000; }
@@ -495,3 +495,5 @@
 
 .device .preview-theme-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .device .preview-body { flex: 1; padding: 16px; }
+
+.device[data-theme="light"] .preview-phone { box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
