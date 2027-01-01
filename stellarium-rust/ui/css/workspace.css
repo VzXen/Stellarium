@@ -149,7 +149,7 @@
 .build-info[open] .chev { transform: rotate(180deg); }
 @media (prefers-reduced-motion: no-preference) {
   .device:not(.no-motion) .build-info .chev { transition: transform var(--reveal); }
-  .device:not(.no-motion) .build-info[open] .settings-meta { animation: contentEnter var(--reveal); }
+  .device:not(.no-motion) .build-info[open] .settings-meta { animation: contentEnter var(--enter); }
 }
 .device .settings-meta { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
 .device .settings-meta-cell { padding: 14px 18px; gap: 4px; }
@@ -335,7 +335,7 @@
 #gsRoot, #gsWallpaper.is-default { background: var(--bg); color: var(--text); }
 #gsWallpaper.is-default :is(.gs-wallpaper-art,.gs-wallpaper-shade) { background: none; opacity: 0; }
 #gsWallpaper:not(.is-default) .gs-wallpaper-shade { background: color-mix(in srgb, var(--bg) 68%, transparent); }
-#gsRoot :is(.gs-tabs,.gs-round,.gs-status-pill,.gs-card,.gs-link-card,.gs-recent-card,.gs-settings,.gs-set-rail,.gs-set-row) {
+#gsRoot :is(.gs-tabs,.gs-round,.gs-status-pill,.gs-card,.gs-link-card,.gs-recent-card,.gs-recent-empty,.gs-settings,.gs-set-rail,.gs-set-row) {
   background: var(--surface);
   color: var(--text);
   border-color: var(--line);
@@ -430,6 +430,8 @@
 #gsRoot .gs-mini-chip { min-height: 24px; padding: 2px 6px; border-radius: 6px; }
 #gsRoot .gs-recent-chips { flex-wrap: wrap; gap: 4px; }
 #gsRoot .gs-recent-head h2 { font-size: var(--section-size); }
+#gsRoot .gs-recent-empty strong { font: 650 var(--row-size)/1.4 var(--font-body); color: var(--text); }
+#gsRoot .gs-recent-empty span { font: 450 var(--sub-size)/1.5 var(--font-body); color: var(--text-2); overflow-wrap: anywhere; }
 #gsRoot .gs-recent-icon { display: grid; place-items: center; background: var(--surface-2); color: var(--text); min-height: 40px; }
 #gsRoot .gs-text-btn { color: var(--accent-text); min-height: 44px; }
 #gsRoot :is(.gs-set-value,.gs-card-sub) { overflow-wrap: anywhere; }

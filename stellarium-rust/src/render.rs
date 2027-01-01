@@ -29,7 +29,22 @@ impl App {
         self.apply_layout_visibility();
     }
 
+    pub(crate) fn app_list_notice(&self, native: bool) -> Option<&'static str> {
+        if !native {
+            Some("Device apps unavailable in the browser")
+        } else if self.apps_loaded {
+            None
+        } else if self.host_poll_full_pending || !self.host_sync_started {
+            Some("Loading device apps…")
+        } else if self.host_snapshot_stamp <= 0.0 {
+            Some("Device apps could not be loaded")
+        } else {
+            Some("Device app list unavailable")
+        }
+    }
+
     pub fn render_apps(&self) {
+        let notice = self.app_list_notice(host::present());
         let term = dom::input_value("#appSearch").trim().to_lowercase();
         let mut visible: Vec<&AppProfile> = self
             .apps
@@ -131,7 +146,7 @@ impl App {
         dom::set_hidden("#appEmpty", !visible.is_empty() || egg_term);
         if visible.is_empty() && !egg_term {
             let (mood, message) = if self.apps.is_empty() {
-                ("sleepy", "No app profiles yet. Connect the Android shell to load apps.")
+                ("sleepy", notice.unwrap_or("No device apps or configured profiles"))
             } else if self.only_overridden {
                 if term.is_empty() {
                     ("curious", "No apps have overrides yet.")
@@ -165,10 +180,15 @@ impl App {
             0
         };
         let count = visible.len();
+        let notice_suffix = if self.apps.is_empty() {
+            String::new()
+        } else {
+            notice.map(|text| format!(" · {text}")).unwrap_or_default()
+        };
         dom::set_text(
             "#appCount",
             &format!(
-                "{} {}{}{}",
+                "{} {}{}{}{}",
                 count,
                 if count == 1 { "app" } else { "apps" },
                 if shortcut_count > 0 {
@@ -176,9 +196,18 @@ impl App {
                 } else {
                     ""
                 },
-                if egg_term { " · 1 hidden result" } else { "" }
+                if egg_term { " · 1 hidden result" } else { "" },
+                notice_suffix
             ),
         );
+        if self.apps.is_empty() {
+            if let Some(notice) = notice {
+                dom::set_text(
+                    "#appCount",
+                    &format!("{notice}{}", if shortcut_count > 0 { " · 1 shortcut" } else { "" }),
+                );
+            }
+        }
         dom::set_text(
             "#sortLabel",
             match self.sort_mode.as_str() {
@@ -1619,4 +1648,44 @@ fn app_chips(app: &AppProfile) -> String {
         chips.push_str("<span class=\"chip chip-red\">Paused</span>");
     }
     chips
+}
+
+#[cfg(test)]
+mod app_list_tests {
+    use crate::state::App;
+
+    #[test]
+    fn startup_has_no_sample_apps_or_selection() {
+        let app = App::new();
+        assert!(app.apps.is_empty());
+        assert!(!app.apps_loaded);
+        assert!(app.last_used.is_empty());
+        assert!(app.current_app_id.is_none());
+        assert!(app.current_app().is_none());
+    }
+
+    #[test]
+    fn app_list_notices_distinguish_source_states() {
+        let mut app = App::new();
+        assert_eq!(
+            app.app_list_notice(false),
+            Some("Device apps unavailable in the browser")
+        );
+        assert_eq!(app.app_list_notice(true), Some("Loading device apps…"));
+        app.host_sync_started = true;
+        app.host_poll_full_pending = true;
+        assert_eq!(app.app_list_notice(true), Some("Loading device apps…"));
+        app.host_poll_full_pending = false;
+        assert_eq!(
+            app.app_list_notice(true),
+            Some("Device apps could not be loaded")
+        );
+        app.host_snapshot_stamp = 1.0;
+        assert_eq!(
+            app.app_list_notice(true),
+            Some("Device app list unavailable")
+        );
+        app.apps_loaded = true;
+        assert_eq!(app.app_list_notice(true), None);
+    }
 }

@@ -971,6 +971,7 @@ pub struct App {
     pub parity: Parity,
     pub host: HostStatus,
     pub apps: Vec<AppProfile>,
+    pub apps_loaded: bool,
     pub active_screen: String,
     /// True while Tweaks is in "customize layout" mode, where every row and
     /// section can be hidden or shown without running its normal action.
@@ -1142,11 +1143,6 @@ pub struct App {
 
 impl App {
     pub fn new() -> Self {
-        let apps = data::seed_apps();
-        let mut last_used = HashMap::new();
-        for (index, app) in apps.iter().enumerate() {
-            last_used.insert(app.id.clone(), 100u64.saturating_sub(index as u64));
-        }
         let catalog: Vec<EggCatalogEntry> =
             serde_json::from_str(include_str!("catalog.json")).unwrap_or_default();
         Self {
@@ -1156,7 +1152,8 @@ impl App {
             more: More::default(),
             parity: Parity::default(),
             host: HostStatus::default(),
-            apps,
+            apps: Vec::new(),
+            apps_loaded: false,
             active_screen: "home".into(),
             layout_editing: false,
             gs_view: "games".into(),
@@ -1164,12 +1161,12 @@ impl App {
             onboard: OnboardState::default(),
             banner_return: "appearance".into(),
             about_return: None,
-            current_app_id: Some("ml".into()),
+            current_app_id: None,
             filter: "all".into(),
             only_overridden: false,
             sort_mode: "name".into(),
             use_counter: 1000,
-            last_used,
+            last_used: HashMap::new(),
             sheet_key: None,
             modal_action: None,
             modal_input_visible: false,

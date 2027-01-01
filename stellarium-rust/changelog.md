@@ -1,4 +1,7 @@
 ## Stellarium App 5.7.1
+- Apps now starts without a sample library or a dummy app selection. Counts follow installed apps and configured profiles, the browser reports that device apps are unavailable, and failed device reads can reach an error state instead of restarting the loading timer indefinitely. The optional Game Space shortcut and search hint remain available.
+- Sheets, dialogs and search open with a short fade and 4px movement, then close in 120ms; detail panels use the same entrance without a second icon animation. Reduced-motion settings disable these effects, and closing overlays release pointer input immediately.
+- Game Space tiles no longer brighten their hover border while held or scale their inner artwork a second time. Keyboard focus remains visible, and the newly exposed empty Game profiles message follows the theme and Text size.
 - Long configuration paths in Game Space notes wrap within their pane at larger text sizes instead of overflowing the Automation panel.
 - Profile-banner text now sits on an opaque theme surface so the default photo cannot reduce its contrast in Light, Dark or Black; banner images and user accent colors are unchanged.
 - Charging-node controls, Display calibration captions, Stellar Archive entry codes and System tweaks status labels now use readable text that follows Text size. Preferences, session-history details, Home game-session labels, onboarding summaries and search-result counts also follow the existing label/subtext sizes; miniature Appearance artwork keeps its own proportions.

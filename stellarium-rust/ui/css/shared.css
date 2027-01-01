@@ -316,6 +316,7 @@ body::before, body::after, .device::before, .device::after { display: none; }
 .device[data-theme="light"] .seg-btn.is-active { border-color: var(--accent-text); }
 .device :is(.seg-btn.is-active,.btn.primary):focus-visible { outline-color: var(--accent-ink); }
 .device .overlay-layer .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.device .overlay-layer:not(.is-open) { pointer-events: none; }
 .device :is(button, [role="button"], a, input, select):focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: -3px;
@@ -459,13 +460,13 @@ body::before, body::after, .device::before, .device::after { display: none; }
 /* Let display:none cancel an interrupted entrance. Backwards fill covers
    short delays without keeping a transformed layer after the animation. */
 @keyframes tabEnter {
-  from { opacity: .56; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(4px); }
 }
 @keyframes detailEnter {
-  from { opacity: .48; transform: translateX(20px); }
+  from { opacity: 0; transform: translateY(4px); }
 }
 @keyframes contentEnter {
-  from { opacity: .42; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -480,14 +481,13 @@ body::before, body::after, .device::before, .device::after { display: none; }
   .device:not(.no-motion) .screen.is-active.is-detail {
     animation: detailEnter var(--enter);
   }
-  /* The app icon already travels from its list position. */
-  .device:not(.no-motion) #screen-app.is-active { animation: tabEnter var(--reveal); }
+  /* Move the detail panel once, rather than also flying its icon. */
+  .device:not(.no-motion) #screen-app.is-active { animation: detailEnter var(--enter); }
   .device:not(.no-motion) #appIcon.is-flipping {
-    animation-duration: var(--normal);
-    animation-fill-mode: none;
+    animation: none;
   }
   .device:not(.no-motion) :is(.gs-set-pane.is-active, #bannerThemeChoices:not([hidden])) {
-    animation: contentEnter var(--reveal);
+    animation: contentEnter var(--enter);
   }
   .device .tabbar {
     transition: transform var(--enter), opacity var(--reveal);
@@ -534,21 +534,18 @@ body::before, body::after, .device::before, .device::after { display: none; }
     }
   }
 
-  /* Reveal the entire list together, even when a sheet has dozens of rows. */
+  /* The panel owns the reveal; its rows do not animate a second time. */
   .device .overlay-layer.is-open .sheet-option { animation: none; }
   .device:not(.no-motion) .overlay-layer.is-open .sheet-options {
-    animation: contentEnter var(--reveal) 32ms backwards;
+    animation: none;
   }
   .device .overlay-layer .sheet {
-    --closed: translateY(32px);
+    --closed: translateY(4px);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  @media (min-width: 640px) {
-    .device .overlay-layer .sheet { --closed: translateY(12px) scale(.985); }
-  }
-  .device .overlay-layer .modal { --closed: translateY(8px) scale(.96); }
-  .device .overlay-layer .search-panel { --closed: translateY(-12px) scale(.985); }
+  .device .overlay-layer .modal { --closed: translateY(4px); }
+  .device .overlay-layer .search-panel { --closed: translateY(4px); }
   .device .overlay-layer :is(.sheet, .modal, .search-panel) {
     transform: var(--closed);
     opacity: 0;
@@ -557,13 +554,13 @@ body::before, body::after, .device::before, .device::after { display: none; }
   .device .overlay-layer.is-open :is(.sheet, .modal, .search-panel) {
     transform: none;
     opacity: 1;
-    transition: transform var(--enter), opacity var(--reveal);
+    transition: transform var(--enter), opacity var(--enter);
   }
   .device .overlay-layer .scrim {
     backdrop-filter: none;
     transition: opacity var(--exit);
   }
-  .device .overlay-layer.is-open .scrim { transition: opacity var(--reveal); }
+  .device .overlay-layer.is-open .scrim { transition: opacity var(--enter); }
   /* WASM can unhide a layer and mark it open within one frame. */
   @starting-style {
     .device .overlay-layer.is-open :is(.sheet, .modal, .search-panel) {
@@ -575,6 +572,7 @@ body::before, body::after, .device::before, .device::after { display: none; }
 }
 .device.no-motion .screen.is-active,
 .device.no-motion .overlay-layer.is-open .sheet-option { animation: none; }
+.device.no-motion .overlay-layer :is(.sheet, .modal, .search-panel, .scrim) { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .device *, .device *::before, .device *::after {
     transition: none !important;

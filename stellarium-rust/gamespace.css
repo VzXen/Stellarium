@@ -389,12 +389,14 @@ html[data-game-space] .statusbar { display: none; }
   overflow: hidden;
   transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
-.gs-home-tile:hover,
-.gs-game-tile:hover,
-.gs-library-tile:hover { transform: none; border-color: rgba(255, 255, 255, 0.22); }
+@media (hover: hover) {
+  .gs-home-tile:hover:not(:active),
+  .gs-game-tile:hover:not(:active),
+  .gs-library-tile:hover:not(:active) { transform: none; border-color: rgba(255, 255, 255, 0.22); }
+}
 .gs-home-tile:active,
 .gs-game-tile:active,
-.gs-library-tile:active { transform: scale(0.96); }
+.gs-library-tile:active { transform: none; }
 .gs-home-tile {
   border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.12));
   background: var(--surface-2, #26272b);

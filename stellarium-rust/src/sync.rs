@@ -105,6 +105,9 @@ impl App {
         } else {
             host::telemetry()
         }) else {
+            if full {
+                self.render_apps();
+            }
             return;
         };
         let stamp = js_sys::Date::now();
@@ -156,11 +159,11 @@ impl App {
             self.host_poll_full_pending = true;
             self.host_poll_full_baseline = before;
             self.host_poll_full_announce = announce;
+            self.host_poll_attempts = 0;
+            self.schedule_host_poll(150);
         } else if announce {
             self.host_poll_full_announce = true;
         }
-        self.host_poll_attempts = 0;
-        self.schedule_host_poll(150);
     }
 
     fn request_host_telemetry(&mut self) {
@@ -243,6 +246,7 @@ impl App {
             self.host_poll_full_announce = false;
             self.host_poll_telemetry_pending = false;
             self.host_poll_attempts = 0;
+            self.render_apps();
             return;
         }
         let shift = self.host_poll_attempts.min(3);
@@ -1098,6 +1102,7 @@ impl App {
     fn load_host_applist(&mut self, snapshot: &Value) {
         let applist = snapshot.get("applist").and_then(Value::as_object);
         let installed = snapshot.get("installed").and_then(Value::as_array);
+        self.apps_loaded = installed.is_some();
         if applist.is_none() && installed.is_none() {
             return;
         }
@@ -1118,13 +1123,13 @@ impl App {
         let mut seen: HashSet<String> = HashSet::new();
 
         // Installed launcher apps are the source of truth for the library.
-        // Demo entries are only used by the browser preview, never on a phone.
+        // Normal startup contains no seeded apps, including in the browser.
         if let Some(installed) = installed {
             for row in installed {
                 let Some(pkg) = row.get("pkg").and_then(Value::as_str) else {
                     continue;
                 };
-                if !pkg.contains('.') || is_example_package(pkg) {
+                if !pkg.contains('.') {
                     continue;
                 }
                 let name = row
@@ -1177,7 +1182,7 @@ impl App {
         // missing, so the daemon config stays visible after an uninstall.
         if let Some(applist) = applist {
             for (pkg, value) in applist {
-                if !pkg.contains('.') || is_example_package(pkg) {
+                if !pkg.contains('.') {
                     continue;
                 }
                 let config = value.as_object();
@@ -1220,8 +1225,7 @@ impl App {
         // them is open; asking PackageManager for every app synchronously
         // here used to stall the full refresh and the Home first paint.
         if installed.is_some() {
-            self.apps
-                .retain(|app| seen.contains(&app.pkg) && !is_example_package(&app.pkg));
+            self.apps.retain(|app| seen.contains(&app.pkg));
         }
     }
 
@@ -2256,7 +2260,7 @@ fn spark_paths(
 }
 
 fn push_icon_candidate(ordered: &mut Vec<String>, seen: &mut HashSet<String>, pkg: &str) {
-    if pkg.is_empty() || !pkg.contains('.') || is_example_package(pkg) {
+    if pkg.is_empty() || !pkg.contains('.') {
         return;
     }
     if seen.insert(pkg.to_string()) {
@@ -2334,12 +2338,6 @@ fn bool_value(raw: &str) -> Option<bool> {
     }
 }
 
-/// Sample entries shipped with the AZenith applist (`com.example.example1`…)
-/// are placeholders, not real launcher apps, so they never enter the library.
-fn is_example_package(pkg: &str) -> bool {
-    pkg.starts_with("com.example.")
-}
-
 fn prettify_package(pkg: &str) -> String {
     let last = pkg.rsplit('.').next().unwrap_or(pkg);
     let mut chars = last.chars();
@@ -2408,3 +2406,57 @@ fn format_uptime(seconds: u64) -> String {
     }
 }
 
+#[cfg(test)]
+mod app_list_tests {
+    use crate::state::App;
+    use serde_json::json;
+
+    #[test]
+    fn installed_apps_replace_empty_startup_without_a_name_blacklist() {
+        let mut app = App::new();
+        app.load_host_applist(&json!({
+            "installed": [
+                {"pkg": "com.moonlight.stream", "label": "Moonlight", "category": "tools"},
+                {"pkg": "com.nvidia.geforcenow", "label": "GeForce NOW", "category": "game"},
+                {"pkg": "com.github.kr328.clash", "label": "Clash", "category": "tools"},
+                {"pkg": "com.example.realapp", "label": "Real app", "category": "tools"}
+            ],
+            "applist": {}
+        }));
+        assert!(app.apps_loaded);
+        assert_eq!(app.apps.len(), 4);
+        assert!(app.apps.iter().any(|app| app.pkg == "com.example.realapp"));
+        assert!(app.apps.iter().any(|app| app.pkg == "com.moonlight.stream"));
+        assert!(app
+            .apps
+            .iter()
+            .any(|app| app.pkg == "com.nvidia.geforcenow"));
+        assert!(app
+            .apps
+            .iter()
+            .any(|app| app.pkg == "com.github.kr328.clash"));
+        assert!(app.current_app_id.is_none());
+        assert!(app.current_app().is_some());
+
+        app.load_host_applist(&json!({"installed": [], "applist": {}}));
+        assert!(app.apps_loaded);
+        assert!(app.apps.is_empty());
+        assert!(app.current_app().is_none());
+
+        app.load_host_applist(&json!({}));
+        assert!(!app.apps_loaded);
+        assert!(app.apps.is_empty());
+    }
+
+    #[test]
+    fn configured_real_profiles_remain_visible_without_an_installed_entry() {
+        let mut app = App::new();
+        app.load_host_applist(&json!({
+            "applist": {"com.moonlight.stream": {}}
+        }));
+        assert!(!app.apps_loaded);
+        assert_eq!(app.apps.len(), 1);
+        assert_eq!(app.apps[0].pkg, "com.moonlight.stream");
+        assert!(app.apps[0].service);
+    }
+}
