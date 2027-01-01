@@ -1103,6 +1103,7 @@ button.gs-set-row:hover { background: rgba(31, 36, 50, 0.82); border-color: rgba
 .gs-recorder-list:empty { display: none; }
 .gs-pane-note {
   margin: 12px 0 0;
+  overflow-wrap: anywhere;
   font-size: 8.5px;
   line-height: 1.45;
   color: rgba(245, 246, 251, 0.42);

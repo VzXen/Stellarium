@@ -1,4 +1,7 @@
 ## Stellarium App 5.7.1
+- Long configuration paths in Game Space notes wrap within their pane at larger text sizes instead of overflowing the Automation panel.
+- Profile-banner text now sits on an opaque theme surface so the default photo cannot reduce its contrast in Light, Dark or Black; banner images and user accent colors are unchanged.
+- Charging-node controls, Display calibration captions, Stellar Archive entry codes and System tweaks status labels now use readable text that follows Text size. Preferences, session-history details, Home game-session labels, onboarding summaries and search-result counts also follow the existing label/subtext sizes; miniature Appearance artwork keeps its own proportions.
 - Theme surfaces and text roles now share a named neutral ramp; stronger borders follow the theme text rather than a purple tint, status fills follow their semantic color, and Black mode uses matching dark background steps. Accent palettes, custom colors and saved theme packs remain user-controlled.
 - The welcome tour no longer advertises an unverified daemon count. The initial Home greeting uses sentence case, and animation speed labels separate their readable multiplier from the label with parentheses.
 - Legacy labels, banner controls, Preferences feedback and session-history details now use at least 12px text without tight small-type tracking; section kickers use sentence case, and the Preferences toolbar wraps within the screen instead of extending past its edge. Appearance thumbnails retain proportional miniature artwork.

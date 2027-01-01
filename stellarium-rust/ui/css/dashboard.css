@@ -23,11 +23,11 @@
   border: 1px solid var(--line);
   border-radius: 14px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--sub-size);
   overflow-wrap: anywhere;
 }
 .home-game-session .home-game-label { color: var(--text-3); }
-.home-game-session strong { color: var(--text); font-size: 15px; font-weight: 500; }
+.home-game-session strong { color: var(--text); font-size: var(--row-size); font-weight: 500; }
 
 /* The banner is editable independently of the profile chooser. */
 .profile-panel {
@@ -79,6 +79,7 @@
   display: grid;
   justify-items: start;
   padding: 24px clamp(20px, 4vw, 40px);
+  background: var(--surface);
   z-index: 1;
   pointer-events: none;
 }
