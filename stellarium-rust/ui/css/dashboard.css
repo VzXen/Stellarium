@@ -79,18 +79,20 @@
   display: grid;
   justify-items: start;
   padding: 24px clamp(20px, 4vw, 40px);
-  background: var(--surface);
+  background: transparent;
+  color: #fff;
+  text-shadow: 0 1px 4px rgb(0 0 0 / .8);
   z-index: 1;
   pointer-events: none;
 }
-.profile-kicker {
+.profile-info .profile-kicker {
   display: flex;
   align-items: center;
   gap: 8px;
   font: 500 var(--sub-size)/1.4 var(--font-body);
   letter-spacing: 0;
   text-transform: none;
-  color: var(--text-2);
+  color: inherit;
 }
 .profile-kicker .i { width: 18px; height: 18px; }
 #homeProfileValue {
@@ -428,3 +430,6 @@
   .data-source { margin: 0; }
   .more-links .i { display: none; }
 }
+
+.device.no-banner .profile-info { color: var(--text); text-shadow: none; }
+.profile-info .change-profile { text-shadow: none; }
