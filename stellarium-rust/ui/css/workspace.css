@@ -414,7 +414,7 @@
 #gsRoot .gs-blob { --blob-bg: var(--accent-soft); --blob-ink: var(--accent-text); }
 #gsRoot .gs-blob::before { border-radius: var(--radius-control); transform: none; }
 #gsRoot .gs-card-copy { gap: 4px; }
-#gsRoot .gs-profile-card { background: linear-gradient(100deg,var(--accent-soft),transparent),var(--surface); min-height: 108px; }
+#gsRoot .gs-profile-card { background: var(--surface); min-height: 108px; }
 #gsRoot .gs-profile-card strong { font-size: calc(22px * var(--dens)); }
 #gsRoot :is(.gs-link-card,.gs-device-copy,.gs-set-main,.gs-recent-main) strong {
   font-size: var(--row-size);
