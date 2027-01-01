@@ -492,3 +492,6 @@
 .device .preview-banner .pb-kicker { left: 16px; top: 16px; }
 .device .preview-banner .pb-word { font-style: normal; line-height: 1.1; text-shadow: 0 1px 4px #000; }
 .device .preview-banner .pb-beta { padding: 8px; background: var(--accent); color: var(--on-accent); border: 0; }
+
+.device .preview-theme-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.device .preview-body { flex: 1; padding: 16px; }
