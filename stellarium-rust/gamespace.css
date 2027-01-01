@@ -263,7 +263,7 @@ html[data-game-space] .statusbar { display: none; }
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 9px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .gs-pill-item .i { width: 13px; height: 13px; color: rgba(245, 246, 251, 0.58); }
