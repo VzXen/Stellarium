@@ -406,12 +406,14 @@ impl App {
 
     pub fn apply_banner_text_styles(&self) {
         if let Some(device) = dom::by_id("device") {
-            // A hand-positioned layout needs the full canvas. Move the
-            // profile controls below it, including during live type edits.
-            let look = &self.appearance;
-            let composed = look.banner_layout != data::default_banner_layout()
-                || !look.banner_custom_texts.is_empty()
-                || !look.banner_text_styles.is_empty();
+            // Custom labels and typography preserve the Home profile overlay.
+            let defaults = data::default_banner_layout();
+            let composed = defaults.iter().any(|(key, value)| {
+                self.appearance.banner_layout.get(key).is_some_and(|stored| {
+                    stored.x != value.x || stored.y != value.y || stored.on != value.on
+                        || stored.opacity != value.opacity || stored.z != value.z
+                })
+            });
             dom::toggle_class(&device, "banner-composed", composed);
         }
         for el in dom::qsa("[data-banner-el], [data-banner-custom]") {

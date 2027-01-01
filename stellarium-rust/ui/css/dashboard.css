@@ -453,3 +453,6 @@
 .device.has-banner-photo .banner-custom-label.photo-ink { background: transparent; border-color: transparent; backdrop-filter: none; }
 
 .device.has-banner-photo .edit-banner .i { color: #fff; opacity: 1; }
+
+.device:not(.banner-composed) .hero-banner .banner-layer { display: block; }
+.device:not(.banner-composed) .hero-banner .banner-layer > [data-banner-el] { display: none; }

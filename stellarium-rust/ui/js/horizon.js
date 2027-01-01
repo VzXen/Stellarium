@@ -189,7 +189,9 @@
       ctx.drawImage(image, (rect.width-w)/2, (rect.height-h)/2, w, h);
       ctx.fillStyle = getComputedStyle(photo.closest(".hero-banner"), "::before").backgroundColor; ctx.fillRect(0,0,canvas.width,canvas.height); for (const el of labels) {
         const r = el.getBoundingClientRect();
-        if (!r.width || !r.height) continue;
+        if (!r.width || !r.height || r.left < rect.left || r.top < rect.top || r.right > rect.right || r.bottom > rect.bottom) {
+          el.classList.remove('photo-ink'); el.removeAttribute('data-photo-busy'); continue;
+        }
         const x = Math.max(0, Math.floor(r.left-rect.left)), y = Math.max(0, Math.floor(r.top-rect.top));
         const sw = Math.min(canvas.width-x,Math.ceil(r.width)), sh = Math.min(canvas.height-y,Math.ceil(r.height));
         if (sw<=0 || sh<=0) continue;
@@ -214,7 +216,9 @@
   new ResizeObserver(schedule).observe(panel);
   new MutationObserver(schedule).observe(photo,{attributes:true});
   new MutationObserver(schedule).observe(device,{attributes:true,attributeFilter:['class','data-theme','style']});
-  new MutationObserver(schedule).observe(panel,{childList:true,subtree:true,characterData:true});
+  new MutationObserver(records => {
+    if (records.some(r => r.type !== 'attributes' || r.target.matches('[data-banner-el], [data-banner-custom]'))) schedule();
+  }).observe(panel,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style','class']});
   window.addEventListener('resize',schedule); document.addEventListener('input',schedule);
   schedule();
 })();
