@@ -200,14 +200,6 @@ impl App {
                 notice_suffix
             ),
         );
-        if self.apps.is_empty() {
-            if let Some(notice) = notice {
-                dom::set_text(
-                    "#appCount",
-                    &format!("{notice}{}", if shortcut_count > 0 { " · 1 shortcut" } else { "" }),
-                );
-            }
-        }
         dom::set_text(
             "#sortLabel",
             match self.sort_mode.as_str() {

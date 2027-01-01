@@ -1064,9 +1064,9 @@ pub fn tweak_meta(kind: &str, value: &str) -> (&'static str, &'static str) {
             _ => ("Schedutil", "Balanced scheduler"),
         },
         "gpu" => match value {
-            "performance" => ("Mali boost", "Peak GPU clocks · hotter"),
-            "powersave" => ("Mali powersave", "Lower clocks · longer battery"),
-            _ => ("Mali balanced", "Dynamic scaling · recommended"),
+            "performance" => ("GPU boost", "Peak GPU clocks · hotter"),
+            "powersave" => ("GPU powersave", "Lower clocks · longer battery"),
+            _ => ("GPU balanced", "Dynamic scaling · recommended"),
         },
         "io" => match value {
             "bfq" => ("BFQ", "Fair queueing · balanced"),

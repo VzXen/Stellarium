@@ -501,7 +501,7 @@
                 <h2 id="monitorTitle">System monitor</h2>
                 <div class="monitor-actions">
                   <span id="homeTelemetrySamples"></span>
-                  <button class="data-source demo-only" data-action="preview-info"><span class="dot"></span>Demo data</button>
+                  <button class="data-source demo-only" data-action="preview-info"><span class="dot"></span>Browser preview</button>
                   <button type="button" class="icon-btn" id="compactMonitor" aria-label="Compact readings" title="Compact readings" aria-pressed="false" aria-controls="monitorReadings"><svg class="i" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
                   <button class="icon-btn refresh-readings" data-action="refresh-readings" aria-label="Refresh readings" title="Refresh readings"><svg class="i"><use href="#i-refresh"/></svg></button>
                 </div>
@@ -609,7 +609,7 @@
                 </section>
               </div>
               <div class="more-links">
-                <button id="updateCard" class="is-disabled" type="button" disabled aria-disabled="true"><svg class="i"><use href="#i-download"/></svg>Check for updates · updater belum tersedia</button>
+                <button id="updateCard" class="is-disabled" type="button" disabled aria-disabled="true"><svg class="i"><use href="#i-download"/></svg>Check for updates · updater unavailable</button>
                 <button class="learn-card" data-nav="about"><svg class="i"><use href="#i-info"/></svg>About Stellarium<span class="screen-reader">Release notes, source code, licenses and support links</span></button>
               </div>
 
@@ -1024,7 +1024,7 @@
                   <span class="governor-go"><svg class="i"><use href="#i-chevron-right"/></svg></span>
                   <span class="governor-chips">
                     <span class="governor-chip"><i>CPU</i><b data-tweak-value="cpu">Schedutil</b></span>
-                    <span class="governor-chip"><i>GPU</i><b data-tweak-value="gpu">Mali balanced</b></span>
+                    <span class="governor-chip"><i>GPU</i><b data-tweak-value="gpu">GPU balanced</b></span>
                     <span class="governor-chip"><i>I/O</i><b data-tweak-value="io">MQ Deadline</b></span>
                   </span>
                 </button>
@@ -1073,7 +1073,7 @@
                     <span class="row-title">Preload budget</span>
                     <span class="row-sub">Memory the daemon may spend warming runtimes</span>
                   </span>
-                  <span class="row-value" id="preloadBudgetValue">500M</span>
+                  <span class="row-value" id="preloadBudgetValue">500 MB</span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
                 </button>
                 <div class="row" data-hide-row="appPriorityControl">
@@ -1315,8 +1315,8 @@
                     <span class="row-main">
                       <span class="row-title">Session history</span>
                       <span class="row-sub">Per-game session trends from the daemon</span>
+                      <span class="row-sub" id="historySummaryValue">—</span>
                     </span>
-                    <span class="row-value" id="historySummaryValue">—</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
