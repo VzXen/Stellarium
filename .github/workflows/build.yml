@@ -361,13 +361,15 @@ jobs:
               print(f'APK_REPORT entry packed={i.compress_size} stored={i.file_size} {i.filename}')
           EOF
 
+      - name: Test Telegram commit captions
+        run: python3 -B -m unittest discover -s "$GITHUB_WORKSPACE/.github/scripts" -p test_telegram_caption.py
+
       - name: Upload APK To Telegram
         if: needs.check-flag.outputs.compile_apk == 'true'
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           TOPIC_ID: ${{ secrets.AZENITH_WEB_TOPIC_ID }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: AZenith
@@ -498,12 +500,14 @@ jobs:
         id: compileZip
         run: bash .github/scripts/compile_zip.sh
 
+      - name: Test Telegram commit captions
+        run: python3 -B -m unittest discover -s "$GITHUB_WORKSPACE/.github/scripts" -p test_telegram_caption.py
+
       - name: Upload To Telegram
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           TOPIC_ID: ${{ secrets.AZENITH_WEB_TOPIC_ID }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: AZenith

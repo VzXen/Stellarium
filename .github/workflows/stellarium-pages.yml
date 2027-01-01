@@ -254,6 +254,9 @@ jobs:
       # topic of the private Telegram channel configured by CHAT_ID, while the
       # public Pages artifact keeps carrying just the web preview. General is
       # left untouched.
+      - name: Test Telegram commit captions
+        run: python3 -B -m unittest discover -s "$GITHUB_WORKSPACE/.github/scripts" -p test_telegram_caption.py
+
       - name: Send APK and module zips to Telegram
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
@@ -262,7 +265,6 @@ jobs:
           TITLE: Stellarium App
           VERSION: ${{ github.run_number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ] && [ -n "$TOPIC_ID" ]; then
             shopt -s nullglob
