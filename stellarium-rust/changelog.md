@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Remove obsolete MoonShot, Beta and daemon-status objects and their visibility switches from Banner studio.
 - Banner typography now edits the selected custom label, disables controls without a selection and keeps old layout settings from changing the Home profile overlay.
 - Save complete custom banner labels and typography on every build, and keep moved labels clear of the Home profile and edit control.
 - Custom banner text preserves the Home profile overlay and height without revealing legacy artwork labels. Contrast skips labels outside the photo and refreshes moved labels.
