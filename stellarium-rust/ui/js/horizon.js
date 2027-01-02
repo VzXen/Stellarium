@@ -273,3 +273,25 @@
   window.addEventListener('resize',schedule); document.addEventListener('input',schedule);
   schedule();
 })();
+
+// Personalization uses current Home content and the application's navigation.
+(() => {
+ const preview=document.getElementById('previewPhone'),home=document.getElementById('screen-home'),nav=document.getElementById('tabbar'),device=document.getElementById('device');
+ if(!preview||!home||!nav)return;
+ let pending=false;
+ function render(){pending=false;const banner=home.querySelector('.profile-panel')?.cloneNode(true),card=home.querySelector('.quick-list .row')?.cloneNode(true),tabs=nav.cloneNode(true);if(!banner)return;
+ const wrap=document.createElement('div');wrap.className='theme-home-content';wrap.append(banner);
+ if(card){const list=document.createElement('div');list.className='quick-list';list.append(card);wrap.append(list)}
+ tabs.classList.remove('is-detail-hidden');
+ tabs.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('is-active',e.dataset.tab==='home'));
+ wrap.append(tabs);
+ wrap.querySelectorAll('[id]').forEach(e=>{e.dataset.homeId=e.id;e.removeAttribute('id')});
+ wrap.querySelectorAll('[data-action],[data-nav],[data-back],[data-tab]').forEach(e=>{e.removeAttribute('data-action');e.removeAttribute('data-nav');e.removeAttribute('data-back');e.removeAttribute('data-tab')});
+ wrap.querySelectorAll('button,a,[tabindex]').forEach(e=>e.tabIndex=-1);
+ const source=home.querySelector('canvas'),canvas=wrap.querySelector('canvas');if(source&&canvas){canvas.width=source.width;canvas.height=source.height;canvas.getContext('2d').drawImage(source,0,0)}
+ preview.replaceChildren(wrap);
+ }
+ function schedule(){if(!pending){pending=true;requestAnimationFrame(render)}}
+ new MutationObserver(schedule).observe(home,{subtree:true,childList:true,characterData:true,attributes:true});
+ new MutationObserver(schedule).observe(device,{attributes:true});new MutationObserver(schedule).observe(nav,{subtree:true,attributes:true,childList:true});schedule();
+})();

@@ -528,3 +528,10 @@
 #screen-banner .type-label, #screen-banner .custom-row-sub { text-transform:none; letter-spacing:0; font:400 12px/1.5 var(--font-body); }
 #screen-banner .control-head > span { text-transform:none; letter-spacing:0; font:400 12px/1.5 var(--font-body); }
 #screen-banner .type-field > .type-label { font-size:14px; }
+
+.device .theme-home-preview { padding:0; border:0; background:none; box-shadow:none; }
+.device #previewPhone { width:100%; max-width:none; min-height:0; height:auto; border:0; border-radius:0; padding:0; background:none; box-shadow:none; pointer-events:none; overflow:hidden; }
+.theme-home-content { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.theme-home-content .profile-panel { grid-area:auto; width:100%; margin:0; }
+.device .theme-home-content .tabbar { position:relative; inset:auto; width:100%; margin:0; transform:none; }
+.theme-home-content > :is(button,a) { width:100%; }

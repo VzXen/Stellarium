@@ -1,0 +1,198 @@
+[
+  {
+    "selector": "[data-palette=\"rose\"]",
+    "value": null,
+    "pairs": [
+      {
+        "s": ".profile-kicker",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "13px",
+          "color": "rgb(255, 255, 255)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "13px",
+          "color": "rgb(255, 255, 255)"
+        }
+      },
+      {
+        "s": ".change-profile",
+        "home": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "preview": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        }
+      },
+      {
+        "s": ".quick-list .row-title",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "15px",
+          "color": "rgb(246, 244, 239)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "15px",
+          "color": "rgb(246, 244, 239)"
+        }
+      }
+    ],
+    "radius": "20px",
+    "ids": 0,
+    "visible": "visible",
+    "overflow": false
+  },
+  {
+    "selector": "[data-corner=\"soft\"]",
+    "value": null,
+    "pairs": [
+      {
+        "s": ".profile-kicker",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "13px",
+          "color": "rgb(255, 255, 255)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "13px",
+          "color": "rgb(255, 255, 255)"
+        }
+      },
+      {
+        "s": ".change-profile",
+        "home": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "preview": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        }
+      },
+      {
+        "s": ".quick-list .row-title",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "15px",
+          "color": "rgb(246, 244, 239)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "15px",
+          "color": "rgb(246, 244, 239)"
+        }
+      }
+    ],
+    "radius": "20px",
+    "ids": 0,
+    "visible": "visible",
+    "overflow": false
+  },
+  {
+    "selector": "#navCorner",
+    "value": "4",
+    "pairs": [
+      {
+        "s": ".profile-kicker",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "13px",
+          "color": "rgb(255, 255, 255)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "13px",
+          "color": "rgb(255, 255, 255)"
+        }
+      },
+      {
+        "s": ".change-profile",
+        "home": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "preview": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        }
+      },
+      {
+        "s": ".quick-list .row-title",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "15px",
+          "color": "rgb(246, 244, 239)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "15px",
+          "color": "rgb(246, 244, 239)"
+        }
+      }
+    ],
+    "radius": "4px",
+    "ids": 0,
+    "visible": "visible",
+    "overflow": false
+  },
+  {
+    "selector": "#textSize",
+    "value": "125",
+    "pairs": [
+      {
+        "s": ".profile-kicker",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "16.25px",
+          "color": "rgb(255, 255, 255)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "16.25px",
+          "color": "rgb(255, 255, 255)"
+        }
+      },
+      {
+        "s": ".change-profile",
+        "home": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "preview": {
+          "backgroundColor": "rgb(255, 183, 201)",
+          "borderRadius": "10px",
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif"
+        }
+      },
+      {
+        "s": ".quick-list .row-title",
+        "home": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "18.75px",
+          "color": "rgb(246, 244, 239)"
+        },
+        "preview": {
+          "fontFamily": "\"Google Sans Flex\", \"Segoe UI\", system-ui, sans-serif",
+          "fontSize": "18.75px",
+          "color": "rgb(246, 244, 239)"
+        }
+      }
+    ],
+    "radius": "4px",
+    "ids": 0,
+    "visible": "visible",
+    "overflow": false
+  }
+]

@@ -95,17 +95,17 @@
   color: inherit;
 }
 .profile-kicker .i { width: 18px; height: 18px; }
-#homeProfileValue {
+:is(#homeProfileValue, [data-home-id="homeProfileValue"]) {
   margin: 8px 0 24px;
   font: 400 calc(clamp(44px, 13.6cqw, 56px) * var(--dens))/1.08 var(--font-profile);
   letter-spacing: -.035em;
   text-shadow: none;
 }
-.profile-panel[data-profile="performance"] #homeProfileValue {
+.profile-panel[data-profile="performance"] :is(#homeProfileValue, [data-home-id="homeProfileValue"]) {
   font-size: calc(clamp(40px, 11.5cqw, 56px) * var(--dens));
 }
 @media (max-width: 400px) {
-  .profile-panel[data-profile="performance"] #homeProfileValue {
+  .profile-panel[data-profile="performance"] :is(#homeProfileValue, [data-home-id="homeProfileValue"]) {
     font-size: max(40px, calc(clamp(40px, 11.5cqw, 56px) * var(--dens) * .96));
     letter-spacing: -.045em;
   }
@@ -153,7 +153,7 @@
 .banner-composed .profile-panel .hero-banner { min-height: 206px; }
 .banner-composed .profile-panel .edit-banner { display: none; }
 .banner-composed .profile-info { grid-area: 2/1; padding: 20px; }
-.banner-composed #homeProfileValue { font-size: calc(44px * var(--dens)); }
+.banner-composed :is(#homeProfileValue, [data-home-id="homeProfileValue"]) { font-size: calc(44px * var(--dens)); }
 
 .panel-head, .monitor-actions, .data-source, .panel-link {
   display: flex;
@@ -391,7 +391,7 @@
   .device .top-head { padding-bottom: 12px; }
   .profile-info { padding: 20px 16px; }
   .profile-kicker { gap: 6px; }
-  #homeProfileValue { margin: 4px 0 18px; }
+  :is(#homeProfileValue, [data-home-id="homeProfileValue"]) { margin: 4px 0 18px; }
   .change-profile { padding-inline: 14px; gap: 8px; }
   .edit-banner { top: 6px; right: 6px; }
   .device.banner-automatic:not(.banner-composed) .profile-panel[data-profile="performance"] .horizon {
@@ -435,7 +435,7 @@
 .profile-info .change-profile { text-shadow: none; }
 
 /* Keep the profile readable over bright photos without an opaque panel. */
-.device:not(.no-banner) #homeProfileValue { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .45); }
+.device:not(.no-banner) :is(#homeProfileValue, [data-home-id="homeProfileValue"]) { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .45); }
 
 /* Photo contrast is local to the text, leaving the artwork unobstructed. */
 .device.has-banner-photo:not(.no-banner) .profile-panel .photo-ink {
