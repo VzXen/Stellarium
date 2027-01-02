@@ -618,3 +618,23 @@
 .device #screen-about .maint-card { padding:12px; background:none; box-shadow:none; border:0; gap:12px; }
 .device #screen-about .section-head { margin-top:24px; margin-bottom:8px; }
 .device #screen-about .about-version { font-family:inherit; font-size:var(--sub-size); letter-spacing:0; }
+
+/* Consistent Settings tile rhythm, including wrapped descriptions. */
+.device #screen-more .row { padding:12px 16px; min-height:56px; gap:12px; align-items:center; }
+.device #screen-more .row-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.device #screen-more .row-sub { margin:0; }
+.device #screen-more [data-hide-row="clearCache"] { flex-wrap:nowrap; }
+.device #screen-more [data-hide-row="clearCache"] .row-main { flex:1; flex-basis:auto; }
+.device #screen-more #cacheValue { order:0; width:auto; max-width:none; margin:0; white-space:nowrap; color:var(--text-2); }
+.device .gs-screen :is(.row,.gs-card) { padding:12px 16px; min-height:56px; gap:12px; align-items:center; }
+.device .gs-screen .row-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.device .gs-screen .row-sub { margin:0; }
+.device .gs-screen .section-head { margin-top:16px; margin-bottom:8px; }
+.device .gs-screen .group { margin-bottom:8px; }
+.device .gs-screen .icon-btn { min-width:44px; min-height:44px; }
+.device .gs-screen :is(.gs-set-row,.gs-link-card,.gs-device-card) { padding:12px 16px; min-height:56px; gap:12px; align-items:center; }
+.device .gs-screen :is(.gs-set-main,.gs-card-copy) { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.device .gs-screen :is(.gs-set-main small,.gs-card-copy small) { margin:0; }
+.device .gs-screen :is(.gs-set-grid,.gs-links) { gap:8px; }
+.device .gs-screen .gs-set-pane > header { margin-bottom:8px; }
+.device .gs-screen .gs-set-pane > .gs-set-grid + header { margin-top:16px; }

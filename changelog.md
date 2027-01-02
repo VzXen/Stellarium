@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Align Settings and Game Space tile spacing, remove redundant theme/version summaries, make Reset all profiles one confirmed action, and keep cache size beside its label.
 - Add a compact Stellarium identity header to Settings, align Help and about rows, and simplify About with the app logo while preserving maintainer links and component attribution.
 - Make Apps and global search fields transparent within their wrappers and reduce Settings row padding and section gaps.
 - Reorganize Settings by task, shorten descriptions, and remove Display name, device/root information and Field guide entries from Settings and search while retaining internal detection.

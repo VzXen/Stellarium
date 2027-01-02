@@ -1,0 +1,2414 @@
+[
+  {
+    "width": 360,
+    "theme": "light",
+    "size": 100,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "theme": "light",
+    "size": 125,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "size": 100,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "size": 125,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "size": 100,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "size": 125,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "size": 100,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "size": 125,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "size": 100,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "size": 125,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "size": 100,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "size": 125,
+    "settings": {
+      "removed": 0,
+      "reset": "BUTTON",
+      "rows": [
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        },
+        {
+          "padding": "12px 16px",
+          "gap": "12px",
+          "min": "56px",
+          "align": "center"
+        }
+      ],
+      "overflow": false,
+      "cache": "—"
+    },
+    "panes": [
+      {
+        "name": "general",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "tweaks",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "recorder",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "automation",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "appearance",
+        "overflow": false,
+        "clipped": []
+      },
+      {
+        "name": "about",
+        "overflow": false,
+        "clipped": []
+      }
+    ]
+  }
+]
