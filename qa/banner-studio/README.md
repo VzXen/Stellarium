@@ -8,3 +8,5 @@ Local release build: GNU Rust + Trunk, successful. Rust unit tests: 94 passed.
 - parity.json: legacy layout migration, global text size 125%, resize 430/390/360. Home and Studio retain profile overlay and matching content. At 430 px Home's scroll container is 2.375 px narrower; profile width differs by 1.156 px and height by 0.438 px. At 360/390 px geometry matches.
 
 Browser: desktop Microsoft Edge with mobile viewport dimensions. No connected Android device; force-stop/restart and real-photo testing on Android have not been performed.
+
+Final follow-up: sentence-case field labels compute to 14 px, and autosave.json confirms selected-label content survives reload after input alone, without blur. Release build and all 94 unit tests were rerun successfully.

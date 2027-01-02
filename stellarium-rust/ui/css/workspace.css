@@ -525,3 +525,6 @@
 @media (max-width:699px) { .studio-home-copy [data-home-id="homeProfileValue"] { margin:4px 0 18px; } }
 .studio-home-copy[data-profile="performance"] [data-home-id="homeProfileValue"] { font-size:calc(clamp(40px, 11.5cqw, 56px) * var(--dens)); }
 @media (max-width:400px) { .studio-home-copy[data-profile="performance"] [data-home-id="homeProfileValue"] { font-size:max(40px, calc(clamp(40px, 11.5cqw, 56px) * var(--dens) * .96)); letter-spacing:-.045em; } }
+#screen-banner .type-label, #screen-banner .custom-row-sub { text-transform:none; letter-spacing:0; font:400 12px/1.5 var(--font-body); }
+#screen-banner .control-head > span { text-transform:none; letter-spacing:0; font:400 12px/1.5 var(--font-body); }
+#screen-banner .type-field > .type-label { font-size:14px; }

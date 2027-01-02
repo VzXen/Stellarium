@@ -1134,6 +1134,7 @@ impl App {
                 self.set_banner_text_style(&key, None, Some(size));
             }
             "bannerCustomInput" => self.sync_banner_composer(),
+            "bannerSelectedContent" => self.update_selected_banner_content(),
             "bannerOpacity" => {
                 let key = self.banner_type_target();
                 let opacity = input.value().parse::<f64>().unwrap_or(100.0) / 100.0;

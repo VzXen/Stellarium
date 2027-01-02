@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Keep Studio field labels in sentence case at 14 px and supporting text at 12 px; save selected-label content as it is typed.
 - Banner studio now previews Home itself, with Background, Custom text and a synchronized selected-label editor for content, font, size and position.
 - Protect profile and edit controls when adding, moving or resizing labels; keep valid placement when a requested size cannot fit.
 - Add photo darkening in Studio, scoped reset options and save feedback while retaining label persistence and undo/redo.
