@@ -1895,7 +1895,7 @@ impl App {
             },
         );
         dom::set_text(
-            "#settingsChangelogVersion",
+            "#settingsBrandVersion",
             if host.app_version.is_empty() {
                 "—"
             } else {

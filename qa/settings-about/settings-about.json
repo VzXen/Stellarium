@@ -1,0 +1,740 @@
+[
+  {
+    "width": 360,
+    "theme": "light",
+    "textSize": 125,
+    "about": {
+      "active": true,
+      "logo": "stellarium.svg",
+      "maintainers": [
+        "Vzxen",
+        "Zexshia"
+      ],
+      "links": [
+        "Telegram",
+        "ForkGitHub",
+        "ForkGitHub",
+        "OriginalGitHub",
+        "OriginalX",
+        "Telegram",
+        "https://github.com/rust-lang/rust",
+        "https://github.com/wasm-bindgen/wasm-bindgen",
+        "https://github.com/ranile/gloo/tree/master/crates/timers",
+        "https://github.com/serde-rs/serde",
+        "https://github.com/serde-rs/json",
+        "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures",
+        "https://github.com/rustwasm/console_error_panic_hook",
+        "https://github.com/cnolte/noph-ui",
+        "https://github.com/googlefonts/googlesans-flex",
+        "https://github.com/Instrument/instrument-serif",
+        "https://github.com/JetBrains/JetBrainsMono",
+        "https://github.com/Liliya2727/AZenith",
+        "https://github.com/Rem01Gaming/encore",
+        "https://github.com/ryanistr/rynx-thermalcore",
+        "https://github.com/hoytech/vmtouch",
+        "https://github.com/tytydraco/KTweak",
+        "https://github.com/aya-rs/aya"
+      ],
+      "overflow": false,
+      "clipped": []
+    },
+    "states": [
+      {
+        "id": "appSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "textSize": 125,
+    "about": {
+      "active": true,
+      "logo": "stellarium.svg",
+      "maintainers": [
+        "Vzxen",
+        "Zexshia"
+      ],
+      "links": [
+        "Telegram",
+        "ForkGitHub",
+        "ForkGitHub",
+        "OriginalGitHub",
+        "OriginalX",
+        "Telegram",
+        "https://github.com/rust-lang/rust",
+        "https://github.com/wasm-bindgen/wasm-bindgen",
+        "https://github.com/ranile/gloo/tree/master/crates/timers",
+        "https://github.com/serde-rs/serde",
+        "https://github.com/serde-rs/json",
+        "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures",
+        "https://github.com/rustwasm/console_error_panic_hook",
+        "https://github.com/cnolte/noph-ui",
+        "https://github.com/googlefonts/googlesans-flex",
+        "https://github.com/Instrument/instrument-serif",
+        "https://github.com/JetBrains/JetBrainsMono",
+        "https://github.com/Liliya2727/AZenith",
+        "https://github.com/Rem01Gaming/encore",
+        "https://github.com/ryanistr/rynx-thermalcore",
+        "https://github.com/hoytech/vmtouch",
+        "https://github.com/tytydraco/KTweak",
+        "https://github.com/aya-rs/aya"
+      ],
+      "overflow": false,
+      "clipped": []
+    },
+    "states": [
+      {
+        "id": "appSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "textSize": 125,
+    "about": {
+      "active": true,
+      "logo": "stellarium.svg",
+      "maintainers": [
+        "Vzxen",
+        "Zexshia"
+      ],
+      "links": [
+        "Telegram",
+        "ForkGitHub",
+        "ForkGitHub",
+        "OriginalGitHub",
+        "OriginalX",
+        "Telegram",
+        "https://github.com/rust-lang/rust",
+        "https://github.com/wasm-bindgen/wasm-bindgen",
+        "https://github.com/ranile/gloo/tree/master/crates/timers",
+        "https://github.com/serde-rs/serde",
+        "https://github.com/serde-rs/json",
+        "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures",
+        "https://github.com/rustwasm/console_error_panic_hook",
+        "https://github.com/cnolte/noph-ui",
+        "https://github.com/googlefonts/googlesans-flex",
+        "https://github.com/Instrument/instrument-serif",
+        "https://github.com/JetBrains/JetBrainsMono",
+        "https://github.com/Liliya2727/AZenith",
+        "https://github.com/Rem01Gaming/encore",
+        "https://github.com/ryanistr/rynx-thermalcore",
+        "https://github.com/hoytech/vmtouch",
+        "https://github.com/tytydraco/KTweak",
+        "https://github.com/aya-rs/aya"
+      ],
+      "overflow": false,
+      "clipped": []
+    },
+    "states": [
+      {
+        "id": "appSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "textSize": 125,
+    "about": {
+      "active": true,
+      "logo": "stellarium.svg",
+      "maintainers": [
+        "Vzxen",
+        "Zexshia"
+      ],
+      "links": [
+        "Telegram",
+        "ForkGitHub",
+        "ForkGitHub",
+        "OriginalGitHub",
+        "OriginalX",
+        "Telegram",
+        "https://github.com/rust-lang/rust",
+        "https://github.com/wasm-bindgen/wasm-bindgen",
+        "https://github.com/ranile/gloo/tree/master/crates/timers",
+        "https://github.com/serde-rs/serde",
+        "https://github.com/serde-rs/json",
+        "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures",
+        "https://github.com/rustwasm/console_error_panic_hook",
+        "https://github.com/cnolte/noph-ui",
+        "https://github.com/googlefonts/googlesans-flex",
+        "https://github.com/Instrument/instrument-serif",
+        "https://github.com/JetBrains/JetBrainsMono",
+        "https://github.com/Liliya2727/AZenith",
+        "https://github.com/Rem01Gaming/encore",
+        "https://github.com/ryanistr/rynx-thermalcore",
+        "https://github.com/hoytech/vmtouch",
+        "https://github.com/tytydraco/KTweak",
+        "https://github.com/aya-rs/aya"
+      ],
+      "overflow": false,
+      "clipped": []
+    },
+    "states": [
+      {
+        "id": "appSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "textSize": 125,
+    "about": {
+      "active": true,
+      "logo": "stellarium.svg",
+      "maintainers": [
+        "Vzxen",
+        "Zexshia"
+      ],
+      "links": [
+        "Telegram",
+        "ForkGitHub",
+        "ForkGitHub",
+        "OriginalGitHub",
+        "OriginalX",
+        "Telegram",
+        "https://github.com/rust-lang/rust",
+        "https://github.com/wasm-bindgen/wasm-bindgen",
+        "https://github.com/ranile/gloo/tree/master/crates/timers",
+        "https://github.com/serde-rs/serde",
+        "https://github.com/serde-rs/json",
+        "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures",
+        "https://github.com/rustwasm/console_error_panic_hook",
+        "https://github.com/cnolte/noph-ui",
+        "https://github.com/googlefonts/googlesans-flex",
+        "https://github.com/Instrument/instrument-serif",
+        "https://github.com/JetBrains/JetBrainsMono",
+        "https://github.com/Liliya2727/AZenith",
+        "https://github.com/Rem01Gaming/encore",
+        "https://github.com/ryanistr/rynx-thermalcore",
+        "https://github.com/hoytech/vmtouch",
+        "https://github.com/tytydraco/KTweak",
+        "https://github.com/aya-rs/aya"
+      ],
+      "overflow": false,
+      "clipped": []
+    },
+    "states": [
+      {
+        "id": "appSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(27, 25, 38)",
+        "selection": "text"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "textSize": 125,
+    "about": {
+      "active": true,
+      "logo": "stellarium.svg",
+      "maintainers": [
+        "Vzxen",
+        "Zexshia"
+      ],
+      "links": [
+        "Telegram",
+        "ForkGitHub",
+        "ForkGitHub",
+        "OriginalGitHub",
+        "OriginalX",
+        "Telegram",
+        "https://github.com/rust-lang/rust",
+        "https://github.com/wasm-bindgen/wasm-bindgen",
+        "https://github.com/ranile/gloo/tree/master/crates/timers",
+        "https://github.com/serde-rs/serde",
+        "https://github.com/serde-rs/json",
+        "https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/futures",
+        "https://github.com/rustwasm/console_error_panic_hook",
+        "https://github.com/cnolte/noph-ui",
+        "https://github.com/googlefonts/googlesans-flex",
+        "https://github.com/Instrument/instrument-serif",
+        "https://github.com/JetBrains/JetBrainsMono",
+        "https://github.com/Liliya2727/AZenith",
+        "https://github.com/Rem01Gaming/encore",
+        "https://github.com/ryanistr/rynx-thermalcore",
+        "https://github.com/hoytech/vmtouch",
+        "https://github.com/tytydraco/KTweak",
+        "https://github.com/aya-rs/aya"
+      ],
+      "overflow": false,
+      "clipped": []
+    },
+    "states": [
+      {
+        "id": "appSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "appSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "empty",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "focus",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "typed",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      },
+      {
+        "id": "globalSearch",
+        "state": "hold",
+        "background": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "border": "0px",
+        "outline": "none",
+        "caret": "rgb(246, 244, 239)",
+        "selection": "text"
+      }
+    ],
+    "errors": []
+  }
+]

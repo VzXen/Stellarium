@@ -1,0 +1,71 @@
+[
+  {
+    "width": 430,
+    "studio": {
+      "width": 398,
+      "height": 201.8125,
+      "profile": 223.953125,
+      "title": "Balanced",
+      "button": "\n                  Change profile\n                ",
+      "legacy": 0,
+      "composed": false,
+      "overflow": false
+    },
+    "home": {
+      "width": 395.625,
+      "height": 201.375,
+      "profile": 222.796875,
+      "title": "Balanced",
+      "button": "\n                  Change profile\n                ",
+      "legacy": 0,
+      "composed": false,
+      "overflow": false
+    }
+  },
+  {
+    "width": 390,
+    "studio": {
+      "width": 358,
+      "height": 194.46875,
+      "profile": 211.25,
+      "title": "Balanced",
+      "button": "\n                  Change profile\n                ",
+      "legacy": 0,
+      "composed": false,
+      "overflow": false
+    },
+    "home": {
+      "width": 358,
+      "height": 194.46875,
+      "profile": 211.25,
+      "title": "Balanced",
+      "button": "\n                  Change profile\n                ",
+      "legacy": 0,
+      "composed": false,
+      "overflow": false
+    }
+  },
+  {
+    "width": 360,
+    "studio": {
+      "width": 328,
+      "height": 188.96875,
+      "profile": 211.25,
+      "title": "Balanced",
+      "button": "\n                  Change profile\n                ",
+      "legacy": 0,
+      "composed": false,
+      "overflow": false
+    },
+    "home": {
+      "width": 328,
+      "height": 188.96875,
+      "profile": 211.25,
+      "title": "Balanced",
+      "button": "\n                  Change profile\n                ",
+      "legacy": 0,
+      "composed": false,
+      "overflow": false
+    }
+  }
+]

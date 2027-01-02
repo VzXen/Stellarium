@@ -545,7 +545,7 @@
 .device :is(button,a,[role="button"],input,select,textarea,summary):is(:focus,:active) {
   box-shadow:none !important;
 }
-.device :is(button,a,[role="button"],input,select,textarea,summary):focus-visible {
+.device :is(button,a,[role="button"],input,select,textarea,summary):focus-visible:not(#appSearch):not(#globalSearch) {
   background-color:color-mix(in srgb, var(--text) 16%, var(--surface)) !important;
   color:var(--text) !important;
   text-decoration:underline;
@@ -606,3 +606,15 @@
 .device :is(#appSearch,#globalSearch),.device :is(#appSearch,#globalSearch):is(:focus,:focus-visible,:active) { background:transparent; background-image:none; border:0; outline:none; box-shadow:none; text-decoration:none; caret-color:var(--text); -webkit-appearance:none; appearance:none; }
 .device #screen-more .layout-section { margin-block:20px; }
 .device #screen-more .row { min-height:56px; padding-block:12px; }
+
+.device .settings-brand { display:flex; align-items:center; gap:12px; padding:0; border:0; background:none; color:var(--text); text-align:start; font:inherit; }
+.device .settings-brand img { border-radius:12px; }
+.device .settings-brand span { display:grid; gap:4px; }
+.device .settings-brand strong { font-size:20px; font-weight:600; }
+.device .settings-brand small { font-size:var(--sub-size); color:var(--text-2); }
+.device #screen-about .about-hero { padding:16px; }
+.device #screen-about .about-avatar { width:64px; height:64px; background:none; box-shadow:none; border:0; }
+.device #screen-about .about-description { font-size:var(--body-size); color:var(--text-2); margin:8px 0; }
+.device #screen-about .maint-card { padding:12px; background:none; box-shadow:none; border:0; gap:12px; }
+.device #screen-about .section-head { margin-top:24px; margin-bottom:8px; }
+.device #screen-about .about-version { font-family:inherit; font-size:var(--sub-size); letter-spacing:0; }

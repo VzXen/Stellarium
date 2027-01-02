@@ -1227,9 +1227,7 @@
             <div class="page-body">
               <header class="top-head">
                 <div class="head-row">
-                  <div>
-                    <h1 class="display head-title">Settings</h1>
-                  </div>
+                  <button class="settings-brand" data-nav="about" aria-label="About Stellarium"><img src="stellarium.svg" width="40" height="40" alt=""><span><strong>Stellarium</strong><small id="settingsBrandVersion">Settings</small></span></button>
                   <div class="head-actions">
                     <button class="icon-btn layout-edit-btn" type="button" data-layout-edit="more" aria-pressed="false" aria-label="Customize Settings layout" title="Customize layout"><svg class="i"><use href="#i-edit"/></svg></button>
                   </div>
@@ -1483,14 +1481,13 @@
                 <div class="group">
 <button class="row" data-nav="about" data-hide-row="about">
                     <span class="row-icon"><svg class="i"><use href="#i-info"/></svg></span>
-                    <span class="row-main"><span class="row-title">About Stellarium</span></span>
-                    <span class="row-value" id="settingsVersionValue">—</span>
+                    <span class="row-main"><span class="row-title">About Stellarium</span><span class="row-sub" id="settingsVersionValue">—</span></span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
 <button class="row" data-action="changelog" data-hide-row="changelog">
                     <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
                     <span class="row-main"><span class="row-title">Changelog</span></span>
-                    <span class="row-tail" id="settingsChangelogVersion">—</span>
+                    <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
 <button class="row" data-action="social" data-social="Telegram" data-hide-row="supportTelegram">
                     <span class="row-icon"><svg class="i"><use href="#i-telegram"/></svg></span>
@@ -4037,17 +4034,17 @@
 
             <div class="page-body detail-body">
               <section class="about-hero">
-                <button class="about-avatar" type="button" data-egg="stella-tickle" aria-label="Stella mascot"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mascot"/></svg></button>
+                <button class="about-avatar" type="button" data-egg="stella-tickle" aria-label="Stellarium"><img src="stellarium.svg" width="64" height="64" alt=""></button>
                 <h2 class="about-name">Stellarium</h2>
                 <button class="about-version" type="button" data-egg="stellar-archive" id="aboutVersion">Version 5.7.1 (2847-10c5fd3c-MoonShot-Beta)</button>
                 <p class="about-secret" id="aboutSecret" hidden>made with moonlight</p>
-                <div class="about-actions">
-                  <button class="btn btn-primary" data-action="social" data-social="Telegram"><svg class="i"><use href="#i-telegram"/></svg>Support Group</button>
+                <p class="about-description">Profiles and controls for your Android device.</p><div class="about-actions">
+                  <button class="btn btn-primary" data-action="social" data-social="Telegram"><svg class="i"><use href="#i-telegram"/></svg>Support group</button>
                   <button class="btn btn-ghost" data-action="open-channel"><svg class="i"><use href="#i-telegram"/></svg>Update channel</button>
                 </div>
               </section>
 
-              <div class="section-head"><h2>Open Source</h2></div>
+              <div class="section-head"><h2>Project</h2></div>
               <div class="group">
                 <button class="row" data-action="licenses">
                   <span class="row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
@@ -4060,7 +4057,7 @@
                 <button class="row" data-action="libraries">
                   <span class="row-icon"><svg class="i"><use href="#i-book"/></svg></span>
                   <span class="row-main">
-                    <span class="row-title">Open Source Libraries</span>
+                    <span class="row-title">Open-source libraries</span>
                     <span class="row-sub">All third-party libraries used by this app</span>
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>
@@ -4068,7 +4065,7 @@
                 <button class="row" data-action="social" data-social="ForkGitHub">
                   <span class="row-icon"><svg class="i"><use href="#i-github"/></svg></span>
                   <span class="row-main">
-                    <span class="row-title">Source Code</span>
+                    <span class="row-title">Source code</span>
                     <span class="row-sub">Stellarium fork on GitHub</span>
                   </span>
                   <svg class="chev"><use href="#i-chevron-right"/></svg>

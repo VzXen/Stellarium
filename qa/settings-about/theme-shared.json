@@ -1,0 +1,134 @@
+[
+  {
+    "width": 360,
+    "theme": "light",
+    "size": 100,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 332.390625,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 360,
+    "theme": "light",
+    "size": 125,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 340.96875,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "size": 100,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 332.390625,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "size": 125,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 340.96875,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "size": 100,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 332.390625,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "size": 125,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 346.46875,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "size": 100,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 332.390625,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "size": 125,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 346.46875,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "size": 100,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 332.390625,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "size": 125,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 353.375,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "size": 100,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 332.390625,
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "size": 125,
+    "banner": true,
+    "card": true,
+    "nav": true,
+    "height": 353.375,
+    "overflow": false,
+    "clipped": false
+  }
+]

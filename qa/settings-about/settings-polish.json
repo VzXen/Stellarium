@@ -1,0 +1,446 @@
+[
+  {
+    "width": 360,
+    "theme": "light",
+    "textSize": 125,
+    "layout": {
+      "groups": [
+        "App",
+        "Notifications",
+        "Profiles",
+        "Service & recovery",
+        "Maintenance",
+        "Backup & sharing",
+        "Help & about"
+      ],
+      "removed": 0,
+      "reset": 1,
+      "overflow": false,
+      "clipping": []
+    },
+    "navigation": [
+      "appearance",
+      "banner",
+      "history",
+      "about"
+    ],
+    "toggleChange": true,
+    "toggleAfterReload": "false",
+    "layoutCustomization": true,
+    "searches": [
+      {
+        "query": "Display name",
+        "results": []
+      },
+      {
+        "query": "Device information",
+        "results": []
+      },
+      {
+        "query": "Root access",
+        "results": []
+      },
+      {
+        "query": "Field guide",
+        "results": []
+      },
+      {
+        "query": "Banner studio",
+        "results": [
+          "Banner studio",
+          "Banner studio",
+          "Customize banner",
+          "Banner theme",
+          "Custom banner text",
+          "Banner text element",
+          "Banner font",
+          "Banner text size",
+          "Match accent to photo",
+          "Follow time of day",
+          "Kernel active label",
+          "Alive · PID label",
+          "MoonShot title",
+          "Beta label",
+          "Status chip"
+        ]
+      },
+      {
+        "query": "Profile notifications",
+        "results": [
+          "Profile notifications"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "textSize": 125,
+    "layout": {
+      "groups": [
+        "App",
+        "Notifications",
+        "Profiles",
+        "Service & recovery",
+        "Maintenance",
+        "Backup & sharing",
+        "Help & about"
+      ],
+      "removed": 0,
+      "reset": 1,
+      "overflow": false,
+      "clipping": []
+    },
+    "navigation": [
+      "appearance",
+      "banner",
+      "history",
+      "about"
+    ],
+    "toggleChange": true,
+    "toggleAfterReload": "false",
+    "layoutCustomization": true,
+    "searches": [
+      {
+        "query": "Display name",
+        "results": []
+      },
+      {
+        "query": "Device information",
+        "results": []
+      },
+      {
+        "query": "Root access",
+        "results": []
+      },
+      {
+        "query": "Field guide",
+        "results": []
+      },
+      {
+        "query": "Banner studio",
+        "results": [
+          "Banner studio",
+          "Banner studio",
+          "Customize banner",
+          "Banner theme",
+          "Custom banner text",
+          "Banner text element",
+          "Banner font",
+          "Banner text size",
+          "Match accent to photo",
+          "Follow time of day",
+          "Kernel active label",
+          "Alive · PID label",
+          "MoonShot title",
+          "Beta label",
+          "Status chip"
+        ]
+      },
+      {
+        "query": "Profile notifications",
+        "results": [
+          "Profile notifications"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "textSize": 125,
+    "layout": {
+      "groups": [
+        "App",
+        "Notifications",
+        "Profiles",
+        "Service & recovery",
+        "Maintenance",
+        "Backup & sharing",
+        "Help & about"
+      ],
+      "removed": 0,
+      "reset": 1,
+      "overflow": false,
+      "clipping": []
+    },
+    "navigation": [
+      "appearance",
+      "banner",
+      "history",
+      "about"
+    ],
+    "toggleChange": true,
+    "toggleAfterReload": "false",
+    "layoutCustomization": true,
+    "searches": [
+      {
+        "query": "Display name",
+        "results": []
+      },
+      {
+        "query": "Device information",
+        "results": []
+      },
+      {
+        "query": "Root access",
+        "results": []
+      },
+      {
+        "query": "Field guide",
+        "results": []
+      },
+      {
+        "query": "Banner studio",
+        "results": [
+          "Banner studio",
+          "Banner studio",
+          "Customize banner",
+          "Banner theme",
+          "Custom banner text",
+          "Banner text element",
+          "Banner font",
+          "Banner text size",
+          "Match accent to photo",
+          "Follow time of day",
+          "Kernel active label",
+          "Alive · PID label",
+          "MoonShot title",
+          "Beta label",
+          "Status chip"
+        ]
+      },
+      {
+        "query": "Profile notifications",
+        "results": [
+          "Profile notifications"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "textSize": 125,
+    "layout": {
+      "groups": [
+        "App",
+        "Notifications",
+        "Profiles",
+        "Service & recovery",
+        "Maintenance",
+        "Backup & sharing",
+        "Help & about"
+      ],
+      "removed": 0,
+      "reset": 1,
+      "overflow": false,
+      "clipping": []
+    },
+    "navigation": [
+      "appearance",
+      "banner",
+      "history",
+      "about"
+    ],
+    "toggleChange": true,
+    "toggleAfterReload": "false",
+    "layoutCustomization": true,
+    "searches": [
+      {
+        "query": "Display name",
+        "results": []
+      },
+      {
+        "query": "Device information",
+        "results": []
+      },
+      {
+        "query": "Root access",
+        "results": []
+      },
+      {
+        "query": "Field guide",
+        "results": []
+      },
+      {
+        "query": "Banner studio",
+        "results": [
+          "Banner studio",
+          "Banner studio",
+          "Customize banner",
+          "Banner theme",
+          "Custom banner text",
+          "Banner text element",
+          "Banner font",
+          "Banner text size",
+          "Match accent to photo",
+          "Follow time of day",
+          "Kernel active label",
+          "Alive · PID label",
+          "MoonShot title",
+          "Beta label",
+          "Status chip"
+        ]
+      },
+      {
+        "query": "Profile notifications",
+        "results": [
+          "Profile notifications"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "textSize": 125,
+    "layout": {
+      "groups": [
+        "App",
+        "Notifications",
+        "Profiles",
+        "Service & recovery",
+        "Maintenance",
+        "Backup & sharing",
+        "Help & about"
+      ],
+      "removed": 0,
+      "reset": 1,
+      "overflow": false,
+      "clipping": []
+    },
+    "navigation": [
+      "appearance",
+      "banner",
+      "history",
+      "about"
+    ],
+    "toggleChange": true,
+    "toggleAfterReload": "false",
+    "layoutCustomization": true,
+    "searches": [
+      {
+        "query": "Display name",
+        "results": []
+      },
+      {
+        "query": "Device information",
+        "results": []
+      },
+      {
+        "query": "Root access",
+        "results": []
+      },
+      {
+        "query": "Field guide",
+        "results": []
+      },
+      {
+        "query": "Banner studio",
+        "results": [
+          "Banner studio",
+          "Banner studio",
+          "Customize banner",
+          "Banner theme",
+          "Custom banner text",
+          "Banner text element",
+          "Banner font",
+          "Banner text size",
+          "Match accent to photo",
+          "Follow time of day",
+          "Kernel active label",
+          "Alive · PID label",
+          "MoonShot title",
+          "Beta label",
+          "Status chip"
+        ]
+      },
+      {
+        "query": "Profile notifications",
+        "results": [
+          "Profile notifications"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "textSize": 125,
+    "layout": {
+      "groups": [
+        "App",
+        "Notifications",
+        "Profiles",
+        "Service & recovery",
+        "Maintenance",
+        "Backup & sharing",
+        "Help & about"
+      ],
+      "removed": 0,
+      "reset": 1,
+      "overflow": false,
+      "clipping": []
+    },
+    "navigation": [
+      "appearance",
+      "banner",
+      "history",
+      "about"
+    ],
+    "toggleChange": true,
+    "toggleAfterReload": "false",
+    "layoutCustomization": true,
+    "searches": [
+      {
+        "query": "Display name",
+        "results": []
+      },
+      {
+        "query": "Device information",
+        "results": []
+      },
+      {
+        "query": "Root access",
+        "results": []
+      },
+      {
+        "query": "Field guide",
+        "results": []
+      },
+      {
+        "query": "Banner studio",
+        "results": [
+          "Banner studio",
+          "Banner studio",
+          "Customize banner",
+          "Banner theme",
+          "Custom banner text",
+          "Banner text element",
+          "Banner font",
+          "Banner text size",
+          "Match accent to photo",
+          "Follow time of day",
+          "Kernel active label",
+          "Alive · PID label",
+          "MoonShot title",
+          "Beta label",
+          "Status chip"
+        ]
+      },
+      {
+        "query": "Profile notifications",
+        "results": [
+          "Profile notifications"
+        ]
+      }
+    ],
+    "errors": []
+  }
+]
