@@ -589,3 +589,17 @@
 
 .device .studio-frame .banner-el { outline:none; }
 .device .studio-frame .banner-el.is-selected { text-decoration:underline; text-underline-offset:4px; }
+
+/* Settings groups follow the task, with neutral chrome and readable summaries. */
+.device #screen-more .layout-section { margin-block:24px; }
+.device #screen-more .section-head { margin:0 0 8px; }
+.device #screen-more .section-head h2 { font-size:var(--body-size); font-weight:500; color:var(--text-2); }
+.device #screen-more .row { min-height:64px; padding-block:16px; gap:12px; }
+.device #screen-more .row-icon { background:none; border:0; color:var(--text-2); box-shadow:none; }
+.device #screen-more .row-sub { margin-top:4px; }
+.device #screen-more .row-value { max-width:40%; white-space:normal; overflow-wrap:anywhere; text-align:end; font-size:var(--sub-size); }
+@media (max-width:430px) {
+  .device #screen-more .row:has(.row-value) { flex-wrap:wrap; }
+  .device #screen-more .row:has(.row-value) .row-main { flex-basis:calc(100% - 72px); }
+  .device #screen-more .row-value { order:2; width:100%; max-width:none; margin-left:44px; text-align:start; }
+}
