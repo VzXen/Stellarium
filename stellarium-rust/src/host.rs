@@ -70,6 +70,11 @@ pub fn open_root_manager() -> bool {
         .unwrap_or(false)
 }
 
+/// Reads the current native cache size, including any files recreated after clearing.
+pub fn cache_size() -> Option<String> {
+    call0("cacheSize").and_then(|value| value.as_string()).filter(|value| !value.trim().is_empty())
+}
+
 /// Deletes the WebView/app cache directory and reports whether it succeeded.
 pub fn clear_cache() -> bool {
     call0("clearCache")

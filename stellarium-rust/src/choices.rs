@@ -301,14 +301,6 @@ impl App {
             "profile" => host::profile_key(self.host.profile as i64).to_string(),
             "refresh" => self.tweaks.refresh.clone(),
             "charging" => self.tweaks.charging.clone(),
-            "graphics" => self
-                .current_app()
-                .map(|app| app.graphics.clone())
-                .unwrap_or_else(|| "Balanced".into()),
-            "texture" => self
-                .current_app()
-                .map(|app| app.texture.clone())
-                .unwrap_or_else(|| "High".into()),
             "displayColor" => data::display_color_label(&self.parity.color.preset).to_string(),
             "gpuPowerCap" => self.parity.gpu_power_cap.clone(),
             "cpuBigCap" => host::cpu_cap_from_config(&self.parity.cpu_big_cap),
@@ -522,28 +514,6 @@ impl App {
                     ("85", "85%", "Recommended balance"),
                     ("90", "90%", "A little more headroom"),
                     ("100", "100%", "Full charge · more heat"),
-                ]),
-            },
-            "graphics" => ChoiceSpec {
-                title: "Graphics preset".into(),
-                subtitle: "Shape detail, frame rate, and heat together.".into(),
-                foot: "Per-app values are saved even when the service is paused.".into(),
-                options: opts(&[
-                    ("Battery saver", "Battery saver", "Low detail · longest sessions"),
-                    ("Performance", "Performance", "Consistent frames · lighter detail"),
-                    ("Balanced", "Balanced", "Good detail · comfortable thermals"),
-                    ("Quality", "Quality", "Maximum detail · runs warmer"),
-                ]),
-            },
-            "texture" => ChoiceSpec {
-                title: "Texture quality".into(),
-                subtitle: "Higher textures use more memory and bandwidth.".into(),
-                foot: "Most games need a restart to reload textures.".into(),
-                options: opts(&[
-                    ("Low", "Low", "Least memory · softest detail"),
-                    ("Medium", "Medium", "Small footprint"),
-                    ("High", "High", "Recommended for 8 GB+"),
-                    ("Ultra", "Ultra", "Sharpest · may stutter"),
                 ]),
             },
             "displayColor" => ChoiceSpec {
@@ -1698,24 +1668,6 @@ impl App {
                     }
                 }
                 self.render_tweaks();
-            }
-            "graphics" => {
-                if let Some(app) = self.current_app_mut() {
-                    app.graphics = value.into();
-                }
-                if let Some(target) = dom::qs("[data-setting='graphics']") {
-                    dom::set_text_el(&target, value);
-                }
-                self.render_apps();
-            }
-            "texture" => {
-                if let Some(app) = self.current_app_mut() {
-                    app.texture = value.into();
-                }
-                if let Some(target) = dom::qs("[data-setting='texture']") {
-                    dom::set_text_el(&target, value);
-                }
-                self.render_apps();
             }
             "displayColor" => {
                 let preset = data::display_color_key(value);

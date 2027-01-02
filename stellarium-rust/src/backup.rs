@@ -959,6 +959,18 @@ mod tests {
     }
 
     #[test]
+    fn legacy_graphics_values_do_not_block_valid_backup_entries() {
+        let raw = r#"{"schema":"stellarium.backup","version":1,
+            "graphics":"Quality","texture":"Ultra",
+            "app_overrides":{"com.example.game":{"graphics":"Balanced","texture":"High","launchBoost":"On"}}}"#;
+        let parsed = parse_backup(raw).expect("legacy graphics fields must not fail import");
+        assert_eq!(parsed.app_overrides["com.example.game"]["launchBoost"], "On");
+        assert!(!parsed.app_overrides["com.example.game"].contains_key("graphics"));
+        assert!(!parsed.app_overrides["com.example.game"].contains_key("texture"));
+        assert_eq!(parsed.rejected_overrides, 2);
+    }
+
+    #[test]
     fn backup_roundtrip_preserves_sanitized_sections() {
         let payload = sample_backup();
         let raw = serde_json::to_string_pretty(&payload).expect("serialize backup");

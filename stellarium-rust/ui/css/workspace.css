@@ -623,8 +623,8 @@
 .device #screen-more .row { padding:12px 16px; min-height:56px; gap:12px; align-items:center; }
 .device #screen-more .row-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .device #screen-more .row-sub { margin:0; }
-.device #screen-more [data-hide-row="clearCache"] { flex-wrap:nowrap; }
-.device #screen-more [data-hide-row="clearCache"] .row-main { flex:1; flex-basis:auto; }
+.device #screen-more #clearCacheRow { flex-wrap:nowrap; }
+.device #screen-more #clearCacheRow .row-main { flex:1; flex-basis:auto; }
 .device #screen-more #cacheValue { order:0; width:auto; max-width:none; margin:0; white-space:nowrap; color:var(--text-2); }
 .device .gs-screen :is(.row,.gs-card) { padding:12px 16px; min-height:56px; gap:12px; align-items:center; }
 .device .gs-screen .row-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -638,3 +638,13 @@
 .device .gs-screen :is(.gs-set-grid,.gs-links) { gap:8px; }
 .device .gs-screen .gs-set-pane > header { margin-bottom:8px; }
 .device .gs-screen .gs-set-pane > .gs-set-grid + header { margin-top:16px; }
+
+/* Apps keep the title, package and enabled state in one compact text column. */
+.device #appList .app-row { padding:12px 16px; gap:12px; align-items:center; }
+.device #appList .app-row .row-main { display:flex; flex:1; flex-direction:column; align-items:stretch; gap:4px; min-width:0; }
+.device #appList .row-title { color:var(--text); white-space:normal; overflow-wrap:anywhere; }
+.device #appList .pkg { display:block; max-width:100%; margin:0; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
+.device #appList .app-status { color:var(--text-2); font:400 var(--label-size)/1.5 var(--font-body); margin:0; }
+.device #appList :is(.app-icon,.chev) { flex-shrink:0; align-self:center; }
+.device #screen-more #clearCacheRow .row-main { display:block; flex:1 1 auto; min-width:0; }
+.device #screen-more #cacheValue { flex:0 0 auto; align-self:center; }

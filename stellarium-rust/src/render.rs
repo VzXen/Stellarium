@@ -126,7 +126,7 @@ impl App {
         <span class="row-main">
           <span class="row-title">{}</span>
           <span class="pkg">{}</span>
-          <span class="row-chips">{}</span>
+          <span class="app-status">{}</span>
         </span>
         <svg class="chev"><use href="#i-chevron-right"></use></svg>
       </button>"##,
@@ -137,7 +137,7 @@ impl App {
                     mark,
                     dom::html_escape(&app.name),
                     dom::html_escape(&app.pkg),
-                    app_chips(app)
+                    app_status(app)
                 )
             })
             .collect();
@@ -251,7 +251,7 @@ impl App {
                 chip.set_inner_html(if app.service {
                     "<span class=\"dot green\"></span> Active"
                 } else {
-                    "<span class=\"dot\" style=\"background:var(--red)\"></span> Paused"
+                    "<span class=\"dot\" style=\"background:var(--red)\"></span> Inactive"
                 });
             }
         }
@@ -316,12 +316,7 @@ impl App {
         dom::paint_range_sel("#resSlider");
         dom::paint_range_sel("#fpsSlider");
 
-        if let Some(graphics) = dom::qs("[data-setting='graphics']") {
-            dom::set_text_el(&graphics, &app.graphics);
-        }
-        if let Some(texture) = dom::qs("[data-setting='texture']") {
-            dom::set_text_el(&texture, &app.texture);
-        }
+
         dom::set_text("#uninstallLabel", &format!("Remove {} profile", app.name));
         self.render_service();
         self.render_parity_summaries();
@@ -799,12 +794,6 @@ impl App {
                     format!("{tuned} override{}", if tuned == 1 { "" } else { "s" })
                 }
             ));
-            if !app.graphics.is_empty() {
-                chips.push_str(&format!(
-                    r##"<span class="gs-mini-chip"><svg class="i xs"><use href="#i-cpu"/></svg><b>{}</b></span>"##,
-                    dom::html_escape(&app.graphics)
-                ));
-            }
             let mut category = app.category.clone();
             if let Some(first) = category.get_mut(0..1) {
                 first.make_ascii_uppercase();
@@ -1205,9 +1194,9 @@ impl App {
             dom::set_html(
                 "#serviceMeta",
                 if app.service {
-                    "<span class=\"dot green\"></span> Active · foreground service"
+                    "<span class=\"dot green\"></span> Active · app settings enabled"
                 } else {
-                    "<span class=\"dot\" style=\"background:var(--red)\"></span> Paused · profile saved"
+                    "<span class=\"dot\" style=\"background:var(--red)\"></span> Inactive · app settings disabled"
                 },
             );
         }
@@ -1596,8 +1585,6 @@ impl App {
             };
             app.res = 85.0;
             app.fps = 60.0;
-            app.graphics = "Performance".into();
-            app.texture = "High".into();
             app.bypass = true;
             app.name.clone()
         };
@@ -1632,16 +1619,8 @@ impl App {
     }
 }
 
-fn app_chips(app: &AppProfile) -> String {
-    let mut chips = format!(
-        r#"<span class="chip chip-dim">{}</span><span class="chip chip-accent">{}</span>"#,
-        dom::html_escape(&app.cat),
-        dom::html_escape(&app.graphics)
-    );
-    if !app.service {
-        chips.push_str("<span class=\"chip chip-red\">Paused</span>");
-    }
-    chips
+fn app_status(app: &AppProfile) -> String {
+    format!("{} · {}", dom::html_escape(&app.cat), if app.service { "Active" } else { "Inactive" })
 }
 
 #[cfg(test)]

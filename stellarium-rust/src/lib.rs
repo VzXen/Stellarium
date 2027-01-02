@@ -2117,9 +2117,9 @@ impl App {
                     self.render_apps();
                     self.toast(
                         if on {
-                            "Profile service active"
+                            "App settings active"
                         } else {
-                            "Profile service paused"
+                            "App settings inactive"
                         },
                         "zap",
                     );

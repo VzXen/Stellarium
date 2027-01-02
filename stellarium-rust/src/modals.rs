@@ -235,11 +235,11 @@ impl App {
                 }
             }
             Some(ModalAction::ClearCache) => {
-                let freed = self.cache.clone();
                 if host::clear_cache() {
-                    self.cache = "0 B".into();
+                    host::refresh_snapshot();
+                    self.cache = host::cache_size().unwrap_or_else(|| "—".into());
                     self.render_more();
-                    self.toast(&format!("Cache cleared · {freed} freed"), "trash");
+                    self.toast("App cache cleared", "trash");
                 } else {
                     self.toast("Could not clear the app cache", "alert");
                 }
@@ -704,7 +704,6 @@ impl App {
         options.list = vec![
             "Render resolution · current → 85%".into(),
             "Frame-rate cap · current → 60 fps".into(),
-            "Graphics · current → Performance".into(),
             "GPU governor · current → Mali boost".into(),
         ];
         options.action = Some(ModalAction::Preset);

@@ -1,0 +1,2066 @@
+[
+  {
+    "width": 360,
+    "theme": "light",
+    "size": 100,
+    "appearance": {
+      "theme": "light",
+      "scale": "1.00"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 260,
+          "bottom": 280.46875,
+          "width": 210,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 284.46875,
+          "bottom": 302.46875,
+          "width": 210,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 306.46875,
+          "bottom": 324.46875,
+          "width": 210,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 271.234375,
+          "bottom": 313.234375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 283.234375,
+          "bottom": 301.234375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 348.46875,
+          "bottom": 430.34375,
+          "width": 210,
+          "height": 81.875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 434.34375,
+          "bottom": 452.34375,
+          "width": 210,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 456.34375,
+          "bottom": 474.34375,
+          "width": 210,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 390.40625,
+          "bottom": 432.40625,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 402.40625,
+          "bottom": 420.40625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 498.34375,
+          "bottom": 518.8125,
+          "width": 210,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 522.8125,
+          "bottom": 540.8125,
+          "width": 210,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 544.8125,
+          "bottom": 562.8125,
+          "width": 210,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 509.578125,
+          "bottom": 551.578125,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 521.578125,
+          "bottom": 539.578125,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 93.640625,
+      "center": 0.09375,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(81, 76, 100)",
+      "secondary": "#514c64"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 360,
+    "theme": "light",
+    "size": 125,
+    "appearance": {
+      "theme": "light",
+      "scale": "1.25"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 260,
+          "bottom": 285.59375,
+          "width": 210,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 289.59375,
+          "bottom": 312.09375,
+          "width": 210,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 316.09375,
+          "bottom": 338.59375,
+          "width": 210,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 278.296875,
+          "bottom": 320.296875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 290.296875,
+          "bottom": 308.296875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 362.59375,
+          "bottom": 464.96875,
+          "width": 210,
+          "height": 102.375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 468.96875,
+          "bottom": 491.46875,
+          "width": 210,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 495.46875,
+          "bottom": 517.96875,
+          "width": 210,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 419.28125,
+          "bottom": 461.28125,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 431.28125,
+          "bottom": 449.28125,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 541.96875,
+          "bottom": 567.5625,
+          "width": 210,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 571.5625,
+          "bottom": 594.0625,
+          "width": 210,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 598.0625,
+          "bottom": 620.5625,
+          "width": 210,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 560.265625,
+          "bottom": 602.265625,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 572.265625,
+          "bottom": 590.265625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 53.0625,
+      "center": 0.5,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(81, 76, 100)",
+      "secondary": "#514c64"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "size": 100,
+    "appearance": {
+      "theme": "dark",
+      "scale": "1.00"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 259.6035461425781,
+          "bottom": 280.0722961425781,
+          "width": 210,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 284.0722961425781,
+          "bottom": 302.0722961425781,
+          "width": 210,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 306.0722961425781,
+          "bottom": 324.0722961425781,
+          "width": 210,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 270.8379211425781,
+          "bottom": 312.8379211425781,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 282.8379211425781,
+          "bottom": 300.8379211425781,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 348.0722961425781,
+          "bottom": 429.9472961425781,
+          "width": 210,
+          "height": 81.875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 433.9472961425781,
+          "bottom": 451.9472961425781,
+          "width": 210,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 455.9472961425781,
+          "bottom": 473.9472961425781,
+          "width": 210,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 390.0097961425781,
+          "bottom": 432.0097961425781,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 402.0097961425781,
+          "bottom": 420.0097961425781,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 497.9472961425781,
+          "bottom": 518.416015625,
+          "width": 210,
+          "height": 20.468719482421875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 522.416015625,
+          "bottom": 540.416015625,
+          "width": 210,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 544.416015625,
+          "bottom": 562.416015625,
+          "width": 210,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 509.1816711425781,
+          "bottom": 551.181640625,
+          "width": 42,
+          "height": 41.999969482421875
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 521.181640625,
+          "bottom": 539.181640625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 93.640625,
+      "center": 0.09375,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(214, 213, 210)",
+      "secondary": "#d6d5d2"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 360,
+    "theme": "dark",
+    "size": 125,
+    "appearance": {
+      "theme": "dark",
+      "scale": "1.25"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 260,
+          "bottom": 285.59375,
+          "width": 210,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 289.59375,
+          "bottom": 312.09375,
+          "width": 210,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 316.09375,
+          "bottom": 338.59375,
+          "width": 210,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 278.296875,
+          "bottom": 320.296875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 290.296875,
+          "bottom": 308.296875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 362.59375,
+          "bottom": 464.96875,
+          "width": 210,
+          "height": 102.375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 468.96875,
+          "bottom": 491.46875,
+          "width": 210,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 495.46875,
+          "bottom": 517.96875,
+          "width": 210,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 419.28125,
+          "bottom": 461.28125,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 431.28125,
+          "bottom": 449.28125,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 297,
+          "top": 541.96875,
+          "bottom": 567.5625,
+          "width": 210,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 297,
+          "top": 571.5625,
+          "bottom": 594.0625,
+          "width": 210,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 297,
+          "top": 598.0625,
+          "bottom": 620.5625,
+          "width": 210,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 560.265625,
+          "bottom": 602.265625,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 309,
+          "right": 327,
+          "top": 572.265625,
+          "bottom": 590.265625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 53.0625,
+      "center": 0.5,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(214, 213, 210)",
+      "secondary": "#d6d5d2"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "size": 100,
+    "appearance": {
+      "theme": "light",
+      "scale": "1.00"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 260,
+          "bottom": 280.46875,
+          "width": 240,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 284.46875,
+          "bottom": 302.46875,
+          "width": 240,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 306.46875,
+          "bottom": 324.46875,
+          "width": 240,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 271.234375,
+          "bottom": 313.234375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 283.234375,
+          "bottom": 301.234375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 348.46875,
+          "bottom": 409.875,
+          "width": 240,
+          "height": 61.40625
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 413.875,
+          "bottom": 431.875,
+          "width": 240,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 435.875,
+          "bottom": 453.875,
+          "width": 240,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 380.171875,
+          "bottom": 422.171875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 392.171875,
+          "bottom": 410.171875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 477.875,
+          "bottom": 498.34375,
+          "width": 240,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 502.34375,
+          "bottom": 520.34375,
+          "width": 240,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 524.34375,
+          "bottom": 542.34375,
+          "width": 240,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 489.109375,
+          "bottom": 531.109375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 501.109375,
+          "bottom": 519.109375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 123.640625,
+      "center": 0.09375,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(81, 76, 100)",
+      "secondary": "#514c64"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "light",
+    "size": 125,
+    "appearance": {
+      "theme": "light",
+      "scale": "1.25"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 260,
+          "bottom": 285.59375,
+          "width": 240,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 289.59375,
+          "bottom": 312.09375,
+          "width": 240,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 316.09375,
+          "bottom": 338.59375,
+          "width": 240,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 278.296875,
+          "bottom": 320.296875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 290.296875,
+          "bottom": 308.296875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 362.59375,
+          "bottom": 464.96875,
+          "width": 240,
+          "height": 102.375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 468.96875,
+          "bottom": 491.46875,
+          "width": 240,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 495.46875,
+          "bottom": 517.96875,
+          "width": 240,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 419.28125,
+          "bottom": 461.28125,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 431.28125,
+          "bottom": 449.28125,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 541.96875,
+          "bottom": 567.5625,
+          "width": 240,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 571.5625,
+          "bottom": 594.0625,
+          "width": 240,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 598.0625,
+          "bottom": 620.5625,
+          "width": 240,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 560.265625,
+          "bottom": 602.265625,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 572.265625,
+          "bottom": 590.265625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 83.0625,
+      "center": 0.5,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(81, 76, 100)",
+      "secondary": "#514c64"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "size": 100,
+    "appearance": {
+      "theme": "dark",
+      "scale": "1.00"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 259.59820556640625,
+          "bottom": 280.06695556640625,
+          "width": 240,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 284.06695556640625,
+          "bottom": 302.06695556640625,
+          "width": 240,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 306.06695556640625,
+          "bottom": 324.06695556640625,
+          "width": 240,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 270.83258056640625,
+          "bottom": 312.83258056640625,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 282.83258056640625,
+          "bottom": 300.83258056640625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 348.06695556640625,
+          "bottom": 409.47320556640625,
+          "width": 240,
+          "height": 61.40625
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 413.47320556640625,
+          "bottom": 431.47320556640625,
+          "width": 240,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 435.47320556640625,
+          "bottom": 453.47320556640625,
+          "width": 240,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 379.77008056640625,
+          "bottom": 421.77008056640625,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 391.77008056640625,
+          "bottom": 409.77008056640625,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 477.47320556640625,
+          "bottom": 497.94195556640625,
+          "width": 240,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 501.94195556640625,
+          "bottom": 519.9419555664062,
+          "width": 240,
+          "height": 18
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 523.9419555664062,
+          "bottom": 541.9419555664062,
+          "width": 240,
+          "height": 18
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 488.70758056640625,
+          "bottom": 530.7075805664062,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 500.70758056640625,
+          "bottom": 518.7075805664062,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 123.640625,
+      "center": 0.09375,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(214, 213, 210)",
+      "secondary": "#d6d5d2"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "theme": "dark",
+    "size": 125,
+    "appearance": {
+      "theme": "dark",
+      "scale": "1.25"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 259.6029968261719,
+          "bottom": 285.1967468261719,
+          "width": 240,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 289.1967468261719,
+          "bottom": 311.6967468261719,
+          "width": 240,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 315.6967468261719,
+          "bottom": 338.1967468261719,
+          "width": 240,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 277.8998718261719,
+          "bottom": 319.8998718261719,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 289.8998718261719,
+          "bottom": 307.8998718261719,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 362.1967468261719,
+          "bottom": 464.5717468261719,
+          "width": 240,
+          "height": 102.375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 468.5717468261719,
+          "bottom": 491.0717468261719,
+          "width": 240,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 495.0717468261719,
+          "bottom": 517.57177734375,
+          "width": 240,
+          "height": 22.500030517578125
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 418.8842468261719,
+          "bottom": 460.8842468261719,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 430.8842468261719,
+          "bottom": 448.8842468261719,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 87,
+          "right": 327,
+          "top": 541.57177734375,
+          "bottom": 567.16552734375,
+          "width": 240,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 87,
+          "right": 327,
+          "top": 571.16552734375,
+          "bottom": 593.66552734375,
+          "width": 240,
+          "height": 22.5
+        },
+        "status": {
+          "left": 87,
+          "right": 327,
+          "top": 597.66552734375,
+          "bottom": 620.16552734375,
+          "width": 240,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 33,
+          "right": 75,
+          "top": 559.86865234375,
+          "bottom": 601.86865234375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 339,
+          "right": 357,
+          "top": 571.86865234375,
+          "bottom": 589.86865234375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 83.0625,
+      "center": 0.5,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(214, 213, 210)",
+      "secondary": "#d6d5d2"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "size": 100,
+    "appearance": {
+      "theme": "light",
+      "scale": "1.00"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 260,
+          "bottom": 280.46875,
+          "width": 277.625,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 284.46875,
+          "bottom": 302.46875,
+          "width": 277.625,
+          "height": 18
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 306.46875,
+          "bottom": 324.46875,
+          "width": 277.625,
+          "height": 18
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 271.234375,
+          "bottom": 313.234375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 283.234375,
+          "bottom": 301.234375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 348.46875,
+          "bottom": 409.875,
+          "width": 277.625,
+          "height": 61.40625
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 413.875,
+          "bottom": 431.875,
+          "width": 277.625,
+          "height": 18
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 435.875,
+          "bottom": 453.875,
+          "width": 277.625,
+          "height": 18
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 380.171875,
+          "bottom": 422.171875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 392.171875,
+          "bottom": 410.171875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 477.875,
+          "bottom": 498.34375,
+          "width": 277.625,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 502.34375,
+          "bottom": 520.34375,
+          "width": 277.625,
+          "height": 18
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 524.34375,
+          "bottom": 542.34375,
+          "width": 277.625,
+          "height": 18
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 489.109375,
+          "bottom": 531.109375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 501.109375,
+          "bottom": 519.109375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 161.265625,
+      "center": 0.09375,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(81, 76, 100)",
+      "secondary": "#514c64"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "light",
+    "size": 125,
+    "appearance": {
+      "theme": "light",
+      "scale": "1.25"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 260,
+          "bottom": 285.59375,
+          "width": 277.625,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 289.59375,
+          "bottom": 312.09375,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 316.09375,
+          "bottom": 338.59375,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 278.296875,
+          "bottom": 320.296875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 290.296875,
+          "bottom": 308.296875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 362.59375,
+          "bottom": 439.375,
+          "width": 277.625,
+          "height": 76.78125
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 443.375,
+          "bottom": 465.875,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 469.875,
+          "bottom": 492.375,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 406.484375,
+          "bottom": 448.484375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 418.484375,
+          "bottom": 436.484375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 516.375,
+          "bottom": 541.96875,
+          "width": 277.625,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 545.96875,
+          "bottom": 568.46875,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 572.46875,
+          "bottom": 594.96875,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 534.671875,
+          "bottom": 576.671875,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 546.671875,
+          "bottom": 564.671875,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 120.6875,
+      "center": 0.5,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(81, 76, 100)",
+      "secondary": "#514c64"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "size": 100,
+    "appearance": {
+      "theme": "dark",
+      "scale": "1.00"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 259.6009521484375,
+          "bottom": 280.0697021484375,
+          "width": 277.625,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 284.0697021484375,
+          "bottom": 302.0697021484375,
+          "width": 277.625,
+          "height": 18
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 306.0697021484375,
+          "bottom": 324.0697021484375,
+          "width": 277.625,
+          "height": 18
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 270.8353271484375,
+          "bottom": 312.8353271484375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 282.8353271484375,
+          "bottom": 300.8353271484375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 348.0697021484375,
+          "bottom": 409.4759521484375,
+          "width": 277.625,
+          "height": 61.40625
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 413.4759521484375,
+          "bottom": 431.4759521484375,
+          "width": 277.625,
+          "height": 18
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 435.4759521484375,
+          "bottom": 453.4759521484375,
+          "width": 277.625,
+          "height": 18
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 379.7728271484375,
+          "bottom": 421.7728271484375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 391.7728271484375,
+          "bottom": 409.7728271484375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 477.4759521484375,
+          "bottom": 497.9447021484375,
+          "width": 277.625,
+          "height": 20.46875
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 501.9447021484375,
+          "bottom": 519.9447021484375,
+          "width": 277.625,
+          "height": 18
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 523.9447021484375,
+          "bottom": 541.9447021484375,
+          "width": 277.625,
+          "height": 18
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 488.7103271484375,
+          "bottom": 530.7103271484375,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 500.7103271484375,
+          "bottom": 518.7103271484375,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 161.265625,
+      "center": 0.09375,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(214, 213, 210)",
+      "secondary": "#d6d5d2"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  },
+  {
+    "width": 430,
+    "theme": "dark",
+    "size": 125,
+    "appearance": {
+      "theme": "dark",
+      "scale": "1.25"
+    },
+    "layout": [
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 259.5995178222656,
+          "bottom": 285.1932678222656,
+          "width": 277.625,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 289.1932678222656,
+          "bottom": 311.6932678222656,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 315.6932678222656,
+          "bottom": 338.1932678222656,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 277.8963928222656,
+          "bottom": 319.8963928222656,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 289.8963928222656,
+          "bottom": 307.8963928222656,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Tools · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 362.1932678222656,
+          "bottom": 438.9745178222656,
+          "width": 277.625,
+          "height": 76.78125
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 442.9745178222656,
+          "bottom": 465.4745178222656,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 469.4745178222656,
+          "bottom": 491.9745178222656,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 406.0838928222656,
+          "bottom": 448.0838928222656,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 418.0838928222656,
+          "bottom": 436.0838928222656,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Media · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      },
+      {
+        "padding": "12px 16px",
+        "gap": "12px",
+        "textGap": "4px",
+        "title": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 515.9745483398438,
+          "bottom": 541.5682983398438,
+          "width": 277.625,
+          "height": 25.59375
+        },
+        "pkg": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 545.5682983398438,
+          "bottom": 568.0682983398438,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "status": {
+          "left": 88.1875,
+          "right": 365.8125,
+          "top": 572.0682983398438,
+          "bottom": 594.5682983398438,
+          "width": 277.625,
+          "height": 22.5
+        },
+        "icon": {
+          "left": 34.1875,
+          "right": 76.1875,
+          "top": 534.2714233398438,
+          "bottom": 576.2714233398438,
+          "width": 42,
+          "height": 42
+        },
+        "chev": {
+          "left": 377.8125,
+          "right": 395.8125,
+          "top": 546.2714233398438,
+          "bottom": 564.2714233398438,
+          "width": 18,
+          "height": 18
+        },
+        "text": "Game · Inactive",
+        "ellipsis": "ellipsis",
+        "nowrap": "nowrap",
+        "overflow": false
+      }
+    ],
+    "cache": {
+      "text": "22.3 MB",
+      "gap": 120.6875,
+      "center": 0.5,
+      "padding": "12px 16px",
+      "min": "56px",
+      "valueColor": "rgb(214, 213, 210)",
+      "secondary": "#d6d5d2"
+    },
+    "statusReload": true,
+    "cacheBridgeRemeasured": true,
+    "legacyBackupReport": "Backup restored with skipped entries\n\nJSON backups cover UI preferences, per-app overrides, theme presets, preference presets and Banner Studio layout.\n\nPreferences · none in backup\nApp overrides · 1 restored on 1 app · 2 skipped\nTheme presets · none in backup\nPreference presets · none in backup\nBanner layout · none in backup\nBanner photo · not included in JSON backups\nDone",
+    "searchesPassed": true,
+    "errors": []
+  }
+]

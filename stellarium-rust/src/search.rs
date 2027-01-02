@@ -276,12 +276,12 @@ impl App {
                 app_id: Some(app.id.clone()),
                 target: None,
                 title: app.name.clone(),
-                sub: format!("{} · {}", app.pkg, app.graphics),
+                sub: format!("{} · {} · {}", app.pkg, app.cat, if app.service { "Active" } else { "Inactive" }),
                 icon: app.icon.clone(),
                 icon_data: app.icon_data.clone(),
                 initials: app.initials.clone(),
                 keywords: format!(
-                    "{} {} {} {}", app.cat, app.category, app.graphics, app.pkg
+                    "{} {} {}", app.cat, app.category, app.pkg
                 ),
                 tone: String::new(),
             })

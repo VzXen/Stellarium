@@ -699,20 +699,20 @@
                 <button class="reset-btn" id="resetOverridesBtn" data-action="reset-overrides" disabled aria-label="Reset overrides" title="Reset overrides"><svg class="i"><use href="#i-rotate"/></svg><span>Reset overrides</span></button>
               </section>
 
-              <div class="section-head"><h2>AZenith Service</h2><span class="section-note">Foreground</span></div>
+              <div class="section-head"><h2>App settings</h2></div>
               <section class="card service-card">
                 <div class="row">
                   <span class="row-icon accent"><svg class="i"><use href="#i-zap"/></svg></span>
                   <div class="row-main">
-                    <div class="row-title">Profile service</div>
+                    <div class="row-title">Enable app settings</div>
                     <p class="row-sub">Applies this profile while the app is active.</p>
                   </div>
-                  <button class="switch" id="serviceSwitch" data-toggle="appService" role="switch" aria-checked="true" aria-label="Toggle profile service">
+                  <button class="switch" id="serviceSwitch" data-toggle="appService" role="switch" aria-checked="true" aria-label="Enable app settings">
                     <span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span>
                   </button>
                 </div>
-                <div class="service-meta" id="serviceMeta"><span class="dot green"></span> Active · foreground service</div>
-                <p class="lock-note" id="serviceNote" hidden>Turn the service on to edit.</p>
+                <div class="service-meta" id="serviceMeta"><span class="dot green"></span> Active · app settings enabled</div>
+                <p class="lock-note" id="serviceNote" hidden>Enable app settings to edit.</p>
               </section>
 
               <div id="appSettingsBody">
@@ -802,12 +802,6 @@
                     <span class="row-value" data-override-value="bypass">Default</span>
                     <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
-                  <button class="row" data-choice="texture">
-                    <span class="row-icon"><svg class="i"><use href="#i-image"/></svg></span>
-                    <span class="row-main"><span class="row-title">Texture quality</span></span>
-                    <span class="row-value" data-setting="texture">High</span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </button>
                 </div>
 
                 <div class="section-head"><h2>Display &amp; render</h2></div>
@@ -856,12 +850,6 @@
 
                 <div class="section-head"><h2>GPU &amp; gaming</h2></div>
                 <div class="group">
-                  <button class="row" data-choice="graphics">
-                    <span class="row-icon accent"><svg class="i"><use href="#i-sliders"/></svg></span>
-                    <span class="row-main"><span class="row-title">Graphics preset</span></span>
-                    <span class="row-value accent" data-setting="graphics">Balanced</span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
-                  </button>
                   <button class="row" data-choice="app_gpuCap">
                     <span class="row-icon"><svg class="i"><use href="#i-cpu"/></svg></span>
                     <span class="row-main">
@@ -1426,11 +1414,10 @@
                   </span>
                   <span class="row-tail">Run</span>
                 </button>
-<button class="row" data-action="clear-cache" data-hide-row="clearCache">
+<button class="row" id="clearCacheRow" data-action="clear-cache" data-hide-row="clearCache">
                     <span class="row-icon"><svg class="i"><use href="#i-database"/></svg></span>
                     <span class="row-main"><span class="row-title">Clear app cache</span></span>
                     <span class="row-value" id="cacheValue">—</span>
-                    <svg class="chev"><use href="#i-chevron-right"/></svg>
                   </button>
 </div></div>
               <div class="layout-section" data-layout-section="backups">

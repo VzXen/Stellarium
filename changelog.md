@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Stack Apps titles, packages and enabled-state labels with consistent spacing; remove the unapplied graphics and texture controls while accepting legacy backups, and remeasure native cache size after clearing.
 - Align Settings and Game Space tile spacing, remove redundant theme/version summaries, make Reset all profiles one confirmed action, and keep cache size beside its label.
 - Add a compact Stellarium identity header to Settings, align Help and about rows, and simplify About with the app logo while preserving maintainer links and component attribution.
 - Make Apps and global search fields transparent within their wrappers and reduce Settings row padding and section gaps.
