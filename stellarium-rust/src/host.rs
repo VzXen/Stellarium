@@ -784,7 +784,7 @@ pub fn clear_prefs_presets() {
 /// mirror because the full layout is larger.
 pub const BANNER_LAYOUT_KEY: &str = storage_key!("bannerLayout");
 // Pages keeps bounded custom labels and type settings with the layout.
-const MAX_BANNER_LAYOUT_CHARS: usize = if cfg!(feature = "pages") { 32_768 } else { 4_096 };
+const MAX_BANNER_LAYOUT_CHARS: usize = 32_768;
 
 pub fn load_banner_layout_raw() -> Option<String> {
     let storage = web_sys::window()?.local_storage().ok().flatten()?;

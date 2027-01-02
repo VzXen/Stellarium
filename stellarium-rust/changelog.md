@@ -1,4 +1,5 @@
 ## Stellarium App 5.7.1
+- Save complete custom banner labels and typography on every build, and keep moved labels clear of the Home profile and edit control.
 - Custom banner text preserves the Home profile overlay and height without revealing legacy artwork labels. Contrast skips labels outside the photo and refreshes moved labels.
 - Photo banner labels now choose dark or light ink from their cropped image region, with local contrast protection for busy images and a stable edit control.
 - Apps now starts without a sample library or a dummy app selection. Counts follow installed apps and configured profiles, the browser reports that device apps are unavailable, and failed device reads can reach an error state instead of restarting the loading timer indefinitely. The optional Game Space shortcut and search hint remain available.

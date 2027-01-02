@@ -71,7 +71,6 @@ pub fn decode_banner_layout(raw: &str) -> Option<HashMap<String, BannerConf>> {
 
 /// The preview uses the same validation as imported Banner Studio backups.
 /// The original layout-only format is still readable.
-#[cfg(feature = "pages")]
 fn decode_preview_banner(raw: &str) -> Option<BannerSnapshot> {
     let value: serde_json::Value = serde_json::from_str(raw).ok()?;
     value.get("layout")?.as_object()?;
@@ -816,7 +815,6 @@ impl App {
         let Some(raw) = host::load_banner_layout_raw() else {
             return;
         };
-        #[cfg(feature = "pages")]
         if let Some(snapshot) = decode_preview_banner(&raw) {
             self.set_banner_snapshot(snapshot);
             self.render_banner_custom_list();
@@ -831,11 +829,7 @@ impl App {
     /// Persists the element positions, visibility, opacity and z-order as a
     /// small JSON map. Returns false when local storage rejects the write.
     pub fn persist_banner_layout(&self) -> bool {
-        let encoded = if cfg!(feature = "pages") {
-            serde_json::to_string(&self.banner_snapshot()).ok()
-        } else {
-            encode_banner_layout(&self.appearance.banner_layout)
-        };
+        let encoded = serde_json::to_string(&self.banner_snapshot()).ok();
         encoded.is_some_and(|raw| host::save_banner_layout_raw(&raw))
     }
 
@@ -1011,6 +1005,39 @@ impl App {
     pub fn set_banner_position(&mut self, key: &str, x: f64, y: f64) {
         let x = if x.is_finite() { x.clamp(0.0, 100.0) } else { 50.0 };
         let y = if y.is_finite() { y.clamp(0.0, 100.0) } else { 50.0 };
+        let (mut x, mut y) = (x, y);
+        // Resolve against the actual Home geometry, including user font size.
+        // Studio coordinates map proportionally to the Home photo.
+        if self.appearance.banner_custom_texts.iter().any(|item| item.id == key) {
+            if let (Some(photo), Some(label)) = (
+                dom::qs(".profile-panel .hero-banner"),
+                dom::qs(&format!(".profile-panel [data-banner-custom='{key}']")),
+            ) {
+                let r = photo.get_bounding_client_rect();
+                let l = label.get_bounding_client_rect();
+                if r.width() > l.width() && r.height() > l.height() {
+                    let hw = l.width() / 2.0 + 6.0;
+                    let hh = l.height() / 2.0 + 6.0;
+                    let mut cx = (x * r.width() / 100.0).clamp(hw.min(r.width()/2.0), (r.width()-hw).max(r.width()/2.0));
+                    let mut cy = (y * r.height() / 100.0).clamp(hh.min(r.height()/2.0), (r.height()-hh).max(r.height()/2.0));
+                    for protected in dom::qsa(".profile-panel .profile-info, .profile-panel .edit-banner") {
+                        let p = protected.get_bounding_client_rect();
+                        let left = p.left() - r.left() - hw;
+                        let right = p.right() - r.left() + hw;
+                        let top = p.top() - r.top() - hh;
+                        let bottom = p.bottom() - r.top() + hh;
+                        if cx > left && cx < right && cy > top && cy < bottom {
+                            let mut candidates = vec![(right, cy), (cx, bottom), (cx, top), (left, cy)];
+                            candidates.retain(|(a,b)| *a >= hw && *a <= r.width()-hw && *b >= hh && *b <= r.height()-hh);
+                            candidates.sort_by(|a,b| ((a.0-cx).powi(2)+(a.1-cy).powi(2)).total_cmp(&((b.0-cx).powi(2)+(b.1-cy).powi(2))));
+                            if let Some(&(a,b)) = candidates.first() { cx = a; cy = b; }
+                        }
+                    }
+                    x = cx / r.width() * 100.0;
+                    y = cy / r.height() * 100.0;
+                }
+            }
+        }
         // Custom labels keep their own coordinates; built-in elements live in
         // the layout map. A custom label may also have a layout entry for its
         // opacity and stacking, so check the custom list first.
@@ -1629,8 +1656,7 @@ impl App {
         let after = self.banner_snapshot();
         // Position and visibility edits already save as they are applied.
         // Adding a label or changing typography can leave the map unchanged.
-        #[cfg(feature = "pages")]
-        if before.layout == after.layout && before != after {
+        if before != after {
             let _ = self.persist_banner_layout();
         }
         if self.banner_history.record(before, after) {
