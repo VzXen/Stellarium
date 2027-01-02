@@ -603,3 +603,6 @@
   .device #screen-more .row:has(.row-value) .row-main { flex-basis:calc(100% - 72px); }
   .device #screen-more .row-value { order:2; width:100%; max-width:none; margin-left:44px; text-align:start; }
 }
+.device :is(#appSearch,#globalSearch),.device :is(#appSearch,#globalSearch):is(:focus,:focus-visible,:active) { background:transparent; background-image:none; border:0; outline:none; box-shadow:none; text-decoration:none; caret-color:var(--text); -webkit-appearance:none; appearance:none; }
+.device #screen-more .layout-section { margin-block:20px; }
+.device #screen-more .row { min-height:56px; padding-block:12px; }

@@ -1,4 +1,5 @@
 ## Stellarium 5.7.1
+- Make Apps and global search fields transparent within their wrappers and reduce Settings row padding and section gaps.
 - Reorganize Settings by task, shorten descriptions, and remove Display name, device/root information and Field guide entries from Settings and search while retaining internal detection.
 - Replace focus and search rings with surface/text states, contain Theme preview navigation corners, and simplify Preferences tools, presets and changed rows.
 - Show the daemon's detected game session, main-process status and actual profile on Home, with explicit unavailable and cached states.
