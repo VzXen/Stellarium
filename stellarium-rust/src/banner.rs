@@ -406,14 +406,7 @@ impl App {
     pub fn apply_banner_text_styles(&self) {
         if let Some(device) = dom::by_id("device") {
             // Custom labels and typography preserve the Home profile overlay.
-            let defaults = data::default_banner_layout();
-            let composed = defaults.iter().any(|(key, value)| {
-                self.appearance.banner_layout.get(key).is_some_and(|stored| {
-                    stored.x != value.x || stored.y != value.y || stored.on != value.on
-                        || stored.opacity != value.opacity || stored.z != value.z
-                })
-            });
-            dom::toggle_class(&device, "banner-composed", composed);
+            dom::toggle_class(&device, "banner-composed", false);
         }
         for el in dom::qsa("[data-banner-el], [data-banner-custom]") {
             let key = dom::get_attr_el(&el, "data-banner-el")
@@ -440,27 +433,21 @@ impl App {
     }
 
     pub fn banner_text_keys(&self) -> Vec<String> {
-        let mut keys = vec![
-            "kernel".to_string(),
-            "alive".to_string(),
-            "word".to_string(),
-            "beta".to_string(),
-            "status".to_string(),
-        ];
+        let mut keys = Vec::new();
         keys.extend(self.appearance.banner_custom_texts.iter().map(|item| item.id.clone()));
         keys
     }
 
     pub fn banner_type_target(&self) -> String {
         if let Some(target) = dom::by_id("bannerTextTarget") {
-            if let Some(input) = target.dyn_ref::<HtmlInputElement>() {
+            if let Some(input) = target.dyn_ref::<web_sys::HtmlSelectElement>() {
                 let value = input.value();
                 if self.banner_text_keys().contains(&value) {
                     return value;
                 }
             }
         }
-        "word".into()
+        String::new()
     }
 
     pub fn render_banner_font_options(&self) {
@@ -490,14 +477,7 @@ impl App {
         let current = preferred
             .map(|value| value.to_string())
             .unwrap_or_else(|| self.banner_type_target());
-        let mut html = String::from(r#"<optgroup label="Built-in labels">"#);
-        for key in ["kernel", "alive", "word", "beta", "status"] {
-            html.push_str(&format!(
-                r#"<option value="{key}">{}</option>"#,
-                dom::html_escape(data::banner_label(key))
-            ));
-        }
-        html.push_str("</optgroup>");
+        let mut html = String::from(r#"<option value="">Select a text label</option>"#);
         if !self.appearance.banner_custom_texts.is_empty() {
             html.push_str(r#"<optgroup label="Custom labels">"#);
             for item in &self.appearance.banner_custom_texts {
@@ -514,7 +494,7 @@ impl App {
             let value = if self.banner_text_keys().contains(&current) {
                 current
             } else {
-                "word".into()
+                String::new()
             };
             select.set_value(&value);
         }
@@ -524,6 +504,10 @@ impl App {
 
     pub fn sync_banner_type_controls(&self) {
         let key = self.banner_type_target();
+        for control in dom::qsa("#bannerFontSelect, #bannerTextSize, #bannerOpacity, [data-banner-z], [data-action='banner-type-reset']") {
+            if key.is_empty() { let _ = control.set_attribute("disabled", ""); }
+            else { let _ = control.remove_attribute("disabled"); }
+        }
         let style = self.banner_text_style(&key);
         if let Some(select) = dom::by_id("bannerFontSelect") {
             if let Some(select) = select.dyn_ref::<web_sys::HtmlSelectElement>() {
