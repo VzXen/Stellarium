@@ -2242,9 +2242,8 @@
             <div class="page-body detail-body">
               <div class="prefs-toolbar" role="region" aria-label="Preferences tools">
                 <div class="prefs-toolbar-row">
-                  <span class="prefs-changed" id="prefsChangedCount">Changed (0)</span>
+                  <span class="prefs-changed" id="prefsChangedCount" role="status">0 changed</span>
                   <button class="filter-chip prefs-only-changed" type="button" data-prefs-only-changed aria-pressed="false">Only changed</button>
-                  <button class="prefs-preset-add" type="button" data-action="save-prefs-preset" aria-label="Save current preferences as a preset"><svg class="i"><use href="#i-plus"/></svg><span>Save preset</span></button>
                 </div>
                 <div class="pref-filter-row" role="group" aria-label="Filter preferences by group">
                   <button class="filter-chip is-active" type="button" data-prefs-filter="all" aria-pressed="true">All</button>
@@ -2259,19 +2258,19 @@
               </div>
 
               <div class="prefs-preset-section">
-                <div class="section-head"><h2>Saved presets</h2><span class="section-note">One tap</span></div>
+                <div class="section-head"><h2>Saved presets</h2><button class="prefs-preset-add" type="button" data-action="save-prefs-preset" aria-label="Save current preferences as a preset"><svg class="i"><use href="#i-plus"/></svg><span>Save preset</span></button></div>
                 <div class="prefs-preset-grid" id="prefsPresetGrid" hidden></div>
-                <p class="prefs-empty" id="prefsPresetEmpty">No saved presets yet. Tap Save preset to keep the current setup.</p>
+                <p class="prefs-empty" id="prefsPresetEmpty">No saved presets</p>
               </div>
 
               <div class="info-note">
                 <svg class="i"><use href="#i-info"/></svg>
-                <span>Apply additional optimization configurations tailored to the device. If a game experiences performance drops, try disabling the corresponding optimization.</span>
+                <span>If performance drops, turn off the affected tweak.</span>
               </div>
 
               <section class="pref-section" data-pref-section="cpu">
                 <div class="section-head pref-group-head">
-                  <h2><svg class="i"><use href="#i-cpu"/></svg>CPU &amp; Scheduler</h2>
+                  <h2><svg class="i"><use href="#i-cpu"/></svg>CPU &amp; scheduler</h2>
                   <button class="pref-group-reset" type="button" data-prefs-reset-group="cpu" aria-label="Reset CPU and Scheduler preferences">Reset</button>
                 </div>
                 <div class="group">

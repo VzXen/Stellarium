@@ -1669,7 +1669,7 @@ impl App {
             dom::set_attr_el(&chip, "aria-pressed", if active { "true" } else { "false" });
         }
 
-        dom::set_text("#prefsChangedCount", &format!("Changed ({})", changed.len()));
+        dom::set_text("#prefsChangedCount", &format!("{} changed", changed.len()));
         for chip in dom::qsa("[data-prefs-only-changed]") {
             dom::toggle_class(&chip, "is-active", only_changed);
             dom::set_attr_el(

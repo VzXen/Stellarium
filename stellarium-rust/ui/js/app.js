@@ -290,7 +290,7 @@
     }
     box.innerHTML = list.map((item) => {
       const file = String(item.file || "");
-      const active = file === selected ? " style=\"outline:1px solid var(--accent)\"" : "";
+      const active = file === selected ? " style=\"background:var(--surface-3);color:var(--accent-text)\"" : "";
       const detail = `${fmtTs(item.ts)} · ${fmtBytes(item.size)} · ${item.config_keys || 0} config keys` + (item.has_automation ? " · automation" : "") + (item.manual ? " · manual" : " · auto");
       return `<button class="row" type="button" data-backup-file="${esc(file)}"${active}><span class="row-main"><span class="row-title">${esc(file)}</span><span class="row-sub">${esc(detail)}</span></span><span class="row-tail">Select</span></button>`;
     }).join("");

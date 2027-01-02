@@ -535,3 +535,57 @@
 .theme-home-content .profile-panel { grid-area:auto; width:100%; margin:0; }
 .device .theme-home-content .tabbar { position:relative; inset:auto; width:100%; margin:0; transform:none; }
 .theme-home-content > :is(button,a) { width:100%; }
+
+/* Interaction state uses surfaces and text, never focus or search rings. */
+.device *, .shell-head button, .rail-item { -webkit-tap-highlight-color:transparent; }
+.device *:is(:focus,:focus-visible,:active),
+.shell-head button:focus-visible, .rail-item:focus-visible {
+  outline:none !important;
+}
+.device :is(button,a,[role="button"],input,select,textarea,summary):is(:focus,:active) {
+  box-shadow:none !important;
+}
+.device :is(button,a,[role="button"],input,select,textarea,summary):focus-visible {
+  background-color:color-mix(in srgb, var(--text) 16%, var(--surface)) !important;
+  color:var(--text) !important;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+.shell-head button:focus-visible, .rail-item:focus-visible { text-decoration:underline; background:var(--surface-2); }
+.device :is(.searchbox,.search-field):focus-within { border-color:var(--line); box-shadow:none; background:var(--surface-2); }
+.device .is-setting-hit { outline:none; box-shadow:none; animation:none; background:var(--surface-3); }
+.device .search-hit { background:none; color:var(--accent-text); font-weight:600; }
+.device .reset-btn:focus-visible { border-color:var(--line); }
+@media (hover:hover) {
+  .device .icon-btn:hover, .device .rail-item:hover { box-shadow:none; }
+}
+/* Contain the navigation fill and track in their own rounded silhouette. */
+.device .tabbar { overflow:hidden; }
+.device .tab-item, .device:not(.nav-vibrant) .tabbar::before { border-radius:max(0px,calc(var(--nav-radius) - 8px)); }
+.device .theme-home-content .tabbar { box-shadow:none; background-image:none; }
+
+/* Preferences: quiet tools, one preset action, and flat change states. */
+.device #screen-preferences .prefs-toolbar { position:static; margin:0 0 24px; padding:0; background:none; border:0; backdrop-filter:none; }
+.prefs-toolbar-row { justify-content:space-between; gap:8px; }
+.device .prefs-changed { font:400 var(--sub-size)/1.5 var(--font-body); }
+.device #screen-preferences .filter-chip { border:0; box-shadow:none; background:transparent; min-height:44px; padding:8px 12px; font-weight:500; }
+.device #screen-preferences .filter-chip.is-active { color:var(--accent-text); background:var(--accent-soft); }
+.device .pref-filter-row { gap:4px; margin-top:8px; padding:0; }
+.device .prefs-preset-section { margin-bottom:24px; }
+.device .prefs-preset-section .section-head { margin:0 0 8px; gap:8px; }
+.device .prefs-preset-section h2 { font-size:var(--body-size); font-weight:500; }
+.device .prefs-preset-add { min-height:44px; height:auto; padding:8px; gap:8px; background:transparent; color:var(--accent-text); font:500 var(--sub-size)/1.4 var(--font-body); }
+.device .prefs-preset-add .i { width:16px; height:16px; }
+.device .prefs-empty { border:0; background:none; padding:0; text-align:left; font-size:var(--sub-size); }
+.device #screen-preferences .page-body > .info-note { border:0; background:none; padding:0; margin:0 0 24px; font-size:var(--sub-size); }
+.device #screen-preferences .pref-group-head { margin:24px 0 8px; }
+.device #screen-preferences .pref-group-head h2 .i { color:var(--text-2); }
+.device #screen-preferences :is(.row,.slider-card).is-changed { background:var(--surface-2); background-image:none; box-shadow:none; border-color:var(--line); }
+.device .prefs-preset-grid { grid-template-columns:minmax(0,1fr); }
+.device .prefs-preset-card { box-shadow:none; }
+.device .prefs-preset-copy strong { font:500 var(--body-size)/1.4 var(--font-body); letter-spacing:0; }
+.device .prefs-preset-copy small { font-size:12px; line-height:1.5; }
+.device .prefs-preset-icon { background:var(--surface-2); border:0; color:var(--text-2); }
+
+.device .studio-frame .banner-el { outline:none; }
+.device .studio-frame .banner-el.is-selected { text-decoration:underline; text-underline-offset:4px; }
