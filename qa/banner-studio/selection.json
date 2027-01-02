@@ -1,0 +1,18 @@
+{
+  "styles": [
+    {
+      "id": "label-1",
+      "font": "\"Instrument Serif\", Georgia, serif",
+      "selected": true
+    },
+    {
+      "id": "label-2",
+      "font": "\"JetBrains Mono\", Consolas, monospace",
+      "selected": false
+    }
+  ],
+  "drag": {
+    "collision": false,
+    "selected": "label-1"
+  }
+}

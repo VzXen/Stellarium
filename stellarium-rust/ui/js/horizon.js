@@ -149,19 +149,68 @@
   new MutationObserver(updateProfile).observe(profile, {childList: true, characterData: true, subtree: true});
 })();
 
+// Studio displays the same rendered Home banner, including photo contrast.
+(() => {
+  const home = document.querySelector('.profile-panel');
+  const studio = document.getElementById('bannerStudioPreview');
+  if (!home || !studio) return;
+  let pending = false, geometry = "";
+  function sync() {
+    pending = false;
+    if (studio.querySelector('.is-dragging')) return;
+    const copy = home.cloneNode(true);
+    copy.classList.add('studio-home-copy');
+    copy.querySelectorAll('[id]').forEach(e => { e.dataset.homeId = e.id; e.id = 'studio-' + e.id; });
+    copy.querySelectorAll('[data-action]').forEach(e => e.removeAttribute('data-action'));
+    copy.querySelectorAll('[data-banner-el]').forEach(e => e.remove());
+    copy.querySelectorAll('[data-banner-custom]').forEach(e => {
+      e.tabIndex = 0; e.setAttribute('role', 'button');
+      e.setAttribute('aria-label', 'Edit ' + e.textContent);
+      e.classList.toggle('is-selected', e.dataset.bannerCustom === document.getElementById('bannerTextTarget')?.value);
+    });
+    const source = home.querySelector('canvas');
+    const canvas = copy.querySelector('canvas');
+    if (source && canvas) { canvas.width = source.width; canvas.height = source.height; canvas.getContext('2d').drawImage(source, 0, 0); }
+    copy.querySelectorAll('button').forEach(e => { e.tabIndex = -1; e.setAttribute('aria-disabled', 'true'); });
+    studio.replaceChildren(copy);
+    const panel = studio.getBoundingClientRect().width ? copy : home;
+    const photo = panel.querySelector('.hero-banner')?.getBoundingClientRect();
+    const profile = panel.querySelector('.profile-info')?.getBoundingClientRect();
+    if (photo?.width && profile?.width) {
+      const width = Math.max(44, photo.width - profile.width - 24);
+      const value = width.toFixed(2) + 'px';
+      if (document.documentElement.style.getPropertyValue('--banner-label-width') !== value) document.documentElement.style.setProperty('--banner-label-width', value);
+      const signature = [photo.width, photo.height, profile.width, ...[...panel.querySelectorAll('[data-banner-custom]')].map(e => e.textContent + getComputedStyle(e.firstElementChild).font)].join('|');
+      if (signature !== geometry) {
+        geometry = signature;
+        requestAnimationFrame(() => document.getElementById('bannerRevalidate')?.dispatchEvent(new Event('change', {bubbles:true})));
+      }
+    }
+  }
+  function schedule() { if (!pending) { pending = true; requestAnimationFrame(sync); } }
+  new MutationObserver(schedule).observe(home, {subtree:true, childList:true, characterData:true, attributes:true});
+  const resize = new ResizeObserver(schedule); resize.observe(home); resize.observe(studio);
+  window.addEventListener("resize", schedule);
+  document.addEventListener('pointerup', schedule);
+  document.getElementById('bannerTextTarget')?.addEventListener('change', schedule);
+  schedule();
+})();
+
 // Sample each label's actual cover-cropped photo region, independently of theme.
 (() => {
   const device = document.querySelector('.device');
-  const panel = document.querySelector('.profile-panel');
-  const photo = panel?.querySelector('.banner-photo');
+  let panel = document.querySelector('.profile-panel');
+  let photo = panel?.querySelector('.banner-photo');
   if (!photo) return;
   let source = '', loaded = null, ticket = 0, timer;
-  const targets = '.profile-kicker, #homeProfileValue, .banner-custom-label, .banner-el > :first-child';
+  const targets = '.profile-kicker, #homeProfileValue, [data-home-id="homeProfileValue"], .banner-custom-label, .banner-el > :first-child';
   const luminance = (r,g,b) => {
     const c = [r,g,b].map(v => (v/=255) <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
     return c[0]*.2126+c[1]*.7152+c[2]*.0722;
   };
   async function update() {
+    panel = [...document.querySelectorAll('.profile-panel')].find(e => e.getBoundingClientRect().width > 0) || panel;
+    photo = panel.querySelector('.banner-photo');
     const current = ++ticket;
     const labels = [...panel.querySelectorAll(targets)];
     if (!device.classList.contains('has-banner-photo') || device.classList.contains('no-banner')) {
@@ -219,6 +268,8 @@
   new MutationObserver(records => {
     if (records.some(r => r.type !== 'attributes' || r.target.matches('[data-banner-el], [data-banner-custom]'))) schedule();
   }).observe(panel,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['style','class']});
+  const studio = document.getElementById('bannerStudioPreview');
+  if (studio) new MutationObserver(records => { if (records.some(r => r.type === 'childList' || r.target.matches('[data-banner-custom]'))) schedule(); }).observe(studio,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
   window.addEventListener('resize',schedule); document.addEventListener('input',schedule);
   schedule();
 })();

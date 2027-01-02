@@ -7,7 +7,7 @@ use crate::host;
 use crate::modals::ModalOptions;
 use crate::state::{App, GpuOppInfo, HostStatus, ModalAction, Parity, Tweaks};
 
-/// The nineteen per-app override keys shown in App settings.
+/// The per-app override keys shown in App settings.
 pub const OVERRIDE_KEYS: [&str; 20] = [
     "performanceLite",
     "preload",
@@ -1829,7 +1829,7 @@ mod tests {
 
     #[test]
     fn override_keys_cover_every_choice_row_once() {
-        assert_eq!(OVERRIDE_KEYS.len(), 19);
+        assert_eq!(OVERRIDE_KEYS.len(), 20);
         let mut seen = std::collections::HashSet::new();
         for key in OVERRIDE_KEYS {
             assert!(seen.insert(key), "duplicate override key {key}");

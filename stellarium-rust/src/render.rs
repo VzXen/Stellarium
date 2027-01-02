@@ -1441,6 +1441,7 @@ impl App {
                 format!("{}%", look.accent_intensity),
                 look.accent_intensity,
             ),
+            ("studioPhotoDim", "studioPhotoDimVal", format!("{}%", look.gradient), look.gradient),
             ("textSize", "textSizeVal", format!("{}%", look.text_size), look.text_size),
             (
                 "bannerGradient",

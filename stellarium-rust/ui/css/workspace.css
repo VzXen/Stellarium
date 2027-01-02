@@ -176,7 +176,15 @@
 .device .detail-body .footnote, .device .sheet-head .sheet-sub { font-size: var(--sub-size); }
 .device .detail-body .seg-btn { font-size: var(--label-size); min-height: 44px; white-space: normal; }
 .device .detail-body .slider-value { font-size: var(--body-size); }
-.device .detail-body .studio-frame { max-width: 480px; margin-inline: auto; }
+.device .detail-body .studio-frame { max-width: 480px; margin-inline: auto; height: auto; aspect-ratio: auto; padding: 0; background: transparent; box-shadow: none; }
+.studio-frame::after { display: none; }
+.studio-frame .studio-home-copy { width: 100%; margin: 0; }
+.studio-home-copy [data-home-id="homeProfileValue"] { font: 400 calc(clamp(44px, 13.6cqw, 56px) * var(--dens))/1.08 var(--font-profile); letter-spacing: -.035em; margin: 8px 0 24px; }
+.studio-home-copy .profile-info, .studio-home-copy .edit-banner { pointer-events: none; }
+#screen-banner .detail-body { padding-inline: 16px; }
+#screen-banner .control-section { margin-bottom: 24px; }
+#screen-banner .studio-hint { font-size: 12px; line-height: 1.5; }
+#screen-banner button, #screen-banner select { min-height: 44px; }
 .device .detail-body .app-hero { padding-block: 12px 16px; background: none; border: 0; }
 .device .detail-body .app-hero-name { font-size: calc(24px * var(--dens)); }
 .device .detail-body .app-hero-pkg { font: 400 var(--label-size)/1.5 var(--font-label); white-space: normal; overflow-wrap: anywhere; }
@@ -497,3 +505,23 @@
 .device .preview-body { flex: 1; padding: 16px; }
 
 .device[data-theme="light"] .preview-phone { box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+
+/* Banner studio keeps the artwork central and editing controls quiet. */
+#screen-banner .type-field input { width:100%; min-width:0; min-height:44px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--surface); color:var(--text); font:inherit; }
+#screen-banner .studio-position { margin-block:12px; }
+#screen-banner .custom-row-text { border:0; background:transparent; color:inherit; font:inherit; text-align:left; padding:8px 0; min-height:44px; width:100%; }
+#screen-banner .studio-menu { position:relative; }
+#screen-banner .studio-menu summary { list-style:none; display:grid; place-items:center; width:44px; height:44px; cursor:pointer; }
+#screen-banner .studio-menu[open] { z-index:20; }
+#screen-banner .studio-menu[open] > button, #screen-banner .studio-menu[open] > p { position:absolute; right:0; width:248px; background:var(--surface); margin:0; padding:12px; box-shadow:0 8px 24px rgb(0 0 0 / .12); }
+#screen-banner .studio-menu[open] > p { top:88px; font-size:12px; }
+#screen-banner .studio-menu[open] > button { top:44px; }
+.device .profile-panel [data-banner-custom] { max-width:var(--banner-label-width, 120px); }
+.device .profile-panel .banner-custom-label { display:block; white-space:normal; overflow-wrap:anywhere; }
+@media (pointer:coarse) { #screen-banner .banner-edit-hint { display:none; } }
+
+.device .profile-panel .banner-custom-label { min-height:28px; padding:4px 6px; font-size:calc(14px * var(--banner-text-scale, 1)); line-height:1.35; letter-spacing:0; }
+.studio-home-copy [data-home-id="homeProfileValue"] { color:#fff; text-shadow:0 1px 4px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .45); }
+@media (max-width:699px) { .studio-home-copy [data-home-id="homeProfileValue"] { margin:4px 0 18px; } }
+.studio-home-copy[data-profile="performance"] [data-home-id="homeProfileValue"] { font-size:calc(clamp(40px, 11.5cqw, 56px) * var(--dens)); }
+@media (max-width:400px) { .studio-home-copy[data-profile="performance"] [data-home-id="homeProfileValue"] { font-size:max(40px, calc(clamp(40px, 11.5cqw, 56px) * var(--dens) * .96)); letter-spacing:-.045em; } }

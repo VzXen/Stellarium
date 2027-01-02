@@ -3836,7 +3836,7 @@
                   </div>
                 </div>
                 <div class="banner-action-row" role="group" aria-label="Banner image actions">
-                  <button class="btn btn-ghost banner-pick" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
+                  <button class="btn btn-ghost banner-pick" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Choose photo</button>
                   <button class="reset-btn" data-action="banner-default" aria-label="Reset banner photo" title="Reset banner photo"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
                 </div>
               </section>
@@ -3877,13 +3877,13 @@
                 <h1>Banner studio</h1>
               </div>
               <div class="detail-actions">
-                <button class="reset-btn" data-action="banner-reset" aria-label="Reset banner layout" title="Reset banner layout"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+                <details class="studio-menu"><summary aria-label="Banner options"><svg class="i"><use href="#i-more"/></svg></summary><button class="btn btn-ghost" data-action="banner-reset">Reset text positions and styles</button><p>Keep your photo and label contents.</p></details>
               </div>
             </div>
 
             <div class="page-body detail-body">
               <section class="control-section">
-                <div class="control-head"><h2>Home banner</h2><span>Drag to move</span></div>
+                <div class="control-head"><h2>Home banner</h2><span id="bannerSaveStatus" role="status">Personalize</span></div>
                 <div class="studio-frame" id="bannerStudioPreview">
                   <div class="studio-art" aria-hidden="true"></div>
                   <div class="banner-photo" data-banner-photo aria-hidden="true"></div>
@@ -3898,111 +3898,17 @@
                   <div class="studio-guide studio-guide-x" data-guide-x aria-hidden="true"></div>
                   <div class="studio-guide studio-guide-y" data-guide-y aria-hidden="true"></div>
                 </div>
-                <p class="studio-hint" id="bannerStudioHint"><svg class="i"><use href="#i-info"/></svg> Drag any element to place it freely. It snaps to the center and other elements; arrow keys nudge, Shift moves faster.</p>
+                <p class="studio-hint" id="bannerStudioHint"><svg class="i"><use href="#i-info"/></svg> Select a label, then drag to position it</p>
                 <div class="banner-edit-bar">
                   <div class="banner-edit-actions" role="group" aria-label="Banner edit history">
                     <button class="banner-history-btn" id="bannerUndoBtn" type="button" data-action="banner-undo" aria-label="Undo banner edit" title="Undo (Ctrl+Z)" disabled><svg class="i"><use href="#i-undo"/></svg><span>Undo</span></button>
                     <button class="banner-history-btn" id="bannerRedoBtn" type="button" data-action="banner-redo" aria-label="Redo banner edit" title="Redo (Ctrl+Shift+Z)" disabled><svg class="i"><use href="#i-redo"/></svg><span>Redo</span></button>
                   </div>
-                  <span class="banner-edit-hint">Ctrl+Z · Ctrl+Shift+Z</span>
+                  <span class="banner-edit-hint">Ctrl+Z · Ctrl+Shift+Z</span><input type="hidden" id="bannerRevalidate">
                 </div>
               </section>
 
 
-
-              <section class="control-section">
-                <div class="control-head"><h2>Custom text</h2><span id="bannerCustomCount">0 labels</span></div>
-                <div class="studio-add">
-                  <input id="bannerCustomInput" type="text" maxlength="32" placeholder="Type a label..." autocomplete="off" aria-label="Custom banner text">
-                  <button class="btn btn-primary" data-action="banner-text-add" aria-label="Add custom text"><svg class="i"><use href="#i-plus"/></svg>Add</button>
-                </div>
-                <div class="custom-list" id="bannerCustomList" aria-live="polite"></div>
-              </section>
-
-              <section class="control-section">
-                <div class="control-head"><h2>Typography</h2><span id="bannerFontCount">3 built-in</span></div>
-                <div class="type-card">
-                  <div class="type-grid">
-                    <label class="type-field">
-                      <span class="type-label">Text element</span>
-                      <span class="type-select-wrap">
-                        <select id="bannerTextTarget" aria-label="Choose banner text element"></select>
-                        <svg class="chev"><use href="#i-chevron-down"/></svg>
-                      </span>
-                    </label>
-                    <label class="type-field">
-                      <span class="type-label">Font</span>
-                      <span class="type-select-wrap">
-                        <select id="bannerFontSelect" aria-label="Choose font for selected banner text"></select>
-                        <svg class="chev"><use href="#i-chevron-down"/></svg>
-                      </span>
-                    </label>
-                  </div>
-                  <div class="type-actions">
-                    <button class="btn btn-ghost" data-action="banner-font-add" title="TTF, OTF, WOFF or WOFF2 · max 5 MB"><svg class="i"><use href="#i-plus"/></svg>Add font</button>
-                    <button class="reset-btn" data-action="banner-type-reset" aria-label="Reset banner text style" title="Reset selected text style"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
-                  </div>
-                  <div class="slider-card type-size">
-                    <div class="slider-head">
-                      <span class="slider-title">Text size</span>
-                      <span class="slider-value" id="bannerTextSizeVal">100%</span>
-                    </div>
-                    <input id="bannerTextSize" type="range" min="60" max="180" step="5" value="100" aria-label="Selected banner text size">
-                    <div class="slider-ends"><span>Smaller</span><span>Larger</span></div>
-                  </div>
-                  <div class="slider-card type-size type-opacity">
-                    <div class="slider-head">
-                      <span class="slider-title">Opacity</span>
-                      <span class="slider-value" id="bannerOpacityVal">100%</span>
-                    </div>
-                    <input id="bannerOpacity" type="range" min="15" max="100" step="5" value="100" aria-label="Selected banner element opacity">
-                    <div class="slider-ends"><span>Faint</span><span>Solid</span></div>
-                  </div>
-                  <div class="type-z-row">
-                    <span class="type-label">Layer order</span>
-                    <span class="type-z-actions">
-                      <button class="btn btn-ghost type-z-btn" type="button" data-banner-z="back" aria-label="Send selected banner element to back"><svg class="i"><use href="#i-layers"/></svg>Send back</button>
-                      <button class="btn btn-ghost type-z-btn" type="button" data-banner-z="front" aria-label="Bring selected banner element to front"><svg class="i"><use href="#i-layers"/></svg>Bring front</button>
-                    </span>
-                    <span class="type-z-value" id="bannerZVal">z 3</span>
-                  </div>
-                </div>
-              </section>
-
-              <section class="control-section">
-                <div class="control-head"><h2>Layout presets</h2><span>Snap on drag</span></div>
-                <div class="banner-preset-grid" role="group" aria-label="Banner layout presets">
-                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="default">Default</button>
-                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="balanced">Balanced</button>
-                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="minimal">Minimal</button>
-                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="left">Left</button>
-                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="center">Center</button>
-                  <button class="banner-preset-btn" type="button" data-banner-layout-preset="bottom">Bottom</button>
-                </div>
-                <p class="control-note">Presets reposition, show and restack the built-in banner elements. Custom labels stay on the banner.</p>
-              </section>
-
-              <section class="control-section">
-                <div class="control-head"><h2>Align &amp; distribute</h2><span>Visible elements</span></div>
-                <div class="banner-align-grid" role="group" aria-label="Align visible banner elements">
-                  <button class="banner-align-btn" type="button" data-banner-align="left" aria-label="Align left" title="Align left"><svg class="i"><use href="#i-align-left"/></svg><span>Left</span></button>
-                  <button class="banner-align-btn" type="button" data-banner-align="center" aria-label="Align center" title="Align center"><svg class="i"><use href="#i-align-center"/></svg><span>Center</span></button>
-                  <button class="banner-align-btn" type="button" data-banner-align="right" aria-label="Align right" title="Align right"><svg class="i"><use href="#i-align-right"/></svg><span>Right</span></button>
-                  <button class="banner-align-btn" type="button" data-banner-align="distribute-h" aria-label="Distribute horizontally" title="Distribute horizontally"><svg class="i"><use href="#i-distribute-x"/></svg><span>Spread H</span></button>
-                  <button class="banner-align-btn" type="button" data-banner-align="distribute-v" aria-label="Distribute vertically" title="Distribute vertically"><svg class="i"><use href="#i-distribute-y"/></svg><span>Spread V</span></button>
-                </div>
-                <div class="group studio-safe-group">
-                  <div class="row">
-                    <span class="row-icon"><svg class="i"><use href="#i-smartphone"/></svg></span>
-                    <span class="row-main">
-                      <span class="row-title">Safe area preview</span>
-                      <span class="row-sub">Overlay the display cutout and gesture bar</span>
-                    </span>
-                    <button class="switch" data-banner-safe-area role="switch" aria-checked="false" aria-label="Toggle safe area preview"><span class="switch-track"><span class="switch-knob"><svg class="i"><use href="#i-check"/></svg></span></span></button>
-                  </div>
-                </div>
-                <p class="control-note">Align and distribute move every visible element, including custom labels. Safe area is a preview overlay only; it never changes the saved layout.</p>
-              </section>
 
               <section class="control-section">
                 <div class="control-head"><h2>Background</h2><span id="bannerPhotoValue">Default art</span></div>
@@ -4063,12 +3969,79 @@
                   </div>
                 </div>
                 <div class="banner-action-row" role="group" aria-label="Banner photo actions">
-                  <button class="btn btn-ghost banner-pick" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Select Media File</button>
-                  <button class="reset-btn" data-action="banner-default" aria-label="Reset banner photo" title="Reset banner photo"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+                  <button class="btn btn-ghost banner-pick" data-action="banner-select"><svg class="i"><use href="#i-image"/></svg>Choose photo</button>
+                  <button class="reset-btn" data-action="banner-default" aria-label="Reset banner photo" title="Reset banner photo"><svg class="i"><use href="#i-rotate"/></svg><span>Remove photo</span></button>
+                </div>
+                <div class="slider-card type-size"><div class="slider-head"><label for="studioPhotoDim">Darken photo</label><span id="studioPhotoDimVal">50%</span></div><input id="studioPhotoDim" type="range" min="0" max="100" value="50" aria-label="Darken photo"></div>
+              </section>
+              <section class="control-section">
+                <div class="control-head"><h2>Custom text</h2><span id="bannerCustomCount">0 labels</span></div>
+                <div class="studio-add">
+                  <input id="bannerCustomInput" type="text" maxlength="32" placeholder="Type a label..." autocomplete="off" aria-label="Custom banner text">
+                  <button class="btn btn-primary" data-action="banner-text-add" aria-label="Add custom text"><svg class="i"><use href="#i-plus"/></svg>Add</button>
+                </div>
+                <div class="custom-list" id="bannerCustomList" aria-live="polite"></div>
+              </section>
+
+              <section class="control-section">
+                <div class="control-head"><h2>Selected text</h2><span id="bannerFontCount">3 built-in</span></div>
+                <p id="bannerEditingLabel" class="studio-hint">Select a label to edit.</p><div class="type-card">
+                  <label class="type-field"><span class="type-label">Text</span><input id="bannerSelectedContent" type="text" maxlength="32" disabled aria-label="Selected label text"></label>
+                  <div class="type-grid">
+                    <label class="type-field">
+                      <span class="type-label">Text element</span>
+                      <span class="type-select-wrap">
+                        <select id="bannerTextTarget" aria-label="Choose banner text element"></select>
+                        <svg class="chev"><use href="#i-chevron-down"/></svg>
+                      </span>
+                    </label>
+                    <label class="type-field">
+                      <span class="type-label">Font</span>
+                      <span class="type-select-wrap">
+                        <select id="bannerFontSelect" aria-label="Choose font for selected banner text"></select>
+                        <svg class="chev"><use href="#i-chevron-down"/></svg>
+                      </span>
+                    </label>
+                  </div>
+                  <div class="type-grid studio-position"><label class="type-field"><span class="type-label">Horizontal (%)</span><input id="bannerPositionX" type="number" min="0" max="100" step="1" disabled></label><label class="type-field"><span class="type-label">Vertical (%)</span><input id="bannerPositionY" type="number" min="0" max="100" step="1" disabled></label></div>
+                  <div class="type-actions">
+                    <button class="btn btn-ghost" data-action="banner-font-add" title="TTF, OTF, WOFF or WOFF2 · max 5 MB"><svg class="i"><use href="#i-plus"/></svg>Add font</button>
+                    <button class="reset-btn" data-action="banner-type-reset" aria-label="Reset banner text style" title="Reset selected text style"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+                  </div>
+                  <div class="slider-card type-size">
+                    <div class="slider-head">
+                      <span class="slider-title">Text size</span>
+                      <span class="slider-value" id="bannerTextSizeVal">100%</span>
+                    </div>
+                    <input id="bannerTextSize" type="range" min="60" max="180" step="5" value="100" aria-label="Selected banner text size">
+                    <div class="slider-ends"><span>Smaller</span><span>Larger</span></div>
+                  </div>
+                  <div class="slider-card type-size type-opacity">
+                    <div class="slider-head">
+                      <span class="slider-title">Opacity</span>
+                      <span class="slider-value" id="bannerOpacityVal">100%</span>
+                    </div>
+                    <input id="bannerOpacity" type="range" min="15" max="100" step="5" value="100" aria-label="Selected banner element opacity">
+                    <div class="slider-ends"><span>Faint</span><span>Solid</span></div>
+                  </div>
+                  <div class="type-z-row">
+                    <span class="type-label">Layer order</span>
+                    <span class="type-z-actions">
+                      <button class="btn btn-ghost type-z-btn" type="button" data-banner-z="back" aria-label="Send selected banner element to back"><svg class="i"><use href="#i-layers"/></svg>Send back</button>
+                      <button class="btn btn-ghost type-z-btn" type="button" data-banner-z="front" aria-label="Bring selected banner element to front"><svg class="i"><use href="#i-layers"/></svg>Bring front</button>
+                    </span>
+                    <span class="type-z-value" id="bannerZVal">z 3</span>
+                  </div>
                 </div>
               </section>
 
-              <button class="reset-btn reset-btn-block" data-action="banner-reset" aria-label="Reset banner layout" title="Reset banner layout"><svg class="i"><use href="#i-rotate"/></svg><span>Reset</span></button>
+
+
+
+
+
+
+
             </div>
           </section>
 

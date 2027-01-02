@@ -504,9 +504,16 @@ impl App {
 
     pub fn sync_banner_type_controls(&self) {
         let key = self.banner_type_target();
-        for control in dom::qsa("#bannerFontSelect, #bannerTextSize, #bannerOpacity, [data-banner-z], [data-action='banner-type-reset']") {
+        for control in dom::qsa("#bannerSelectedContent, #bannerPositionX, #bannerPositionY, #bannerFontSelect, #bannerTextSize, #bannerOpacity, [data-banner-z], [data-action='banner-type-reset']") {
             if key.is_empty() { let _ = control.set_attribute("disabled", ""); }
             else { let _ = control.remove_attribute("disabled"); }
+        }
+        let text = self.appearance.banner_custom_texts.iter().find(|item| item.id == key);
+        dom::set_text("#bannerEditingLabel", &text.map(|item| format!("Editing: {}", item.text)).unwrap_or_else(|| "Select a label to edit.".into()));
+        dom::set_input_value_if_unfocused("#bannerSelectedContent", &text.map(|item| item.text.clone()).unwrap_or_default());
+        if let Some(item) = text {
+            dom::set_input_value_if_unfocused("#bannerPositionX", &format!("{:.0}", item.x));
+            dom::set_input_value_if_unfocused("#bannerPositionY", &format!("{:.0}", item.y));
         }
         let style = self.banner_text_style(&key);
         if let Some(select) = dom::by_id("bannerFontSelect") {
@@ -557,6 +564,15 @@ impl App {
             .banner_text_styles
             .insert(key.to_string(), style);
         self.apply_banner_text_styles();
+        if let Some(item) = self.appearance.banner_custom_texts.iter().find(|item| item.id == key).cloned() {
+            if !self.try_set_banner_position(key, item.x, item.y) {
+                self.set_banner_snapshot(before);
+                self.apply_banner_text_styles();
+                self.sync_banner_type_controls();
+                dom::set_text("#bannerStudioHint", "That size does not fit. Shorten the label or choose a smaller size.");
+                return;
+            }
+        }
         self.sync_banner_type_controls();
         if self.banner_slider_before.is_none() {
             self.commit_banner_edit(before);
@@ -634,7 +650,7 @@ impl App {
         };
         if self.appearance.banner_custom_texts.is_empty() {
             list.set_inner_html(
-                r#"<p class="custom-empty">No custom text yet. Type a label above and tap Add. Drag it anywhere on the banner.</p>"#,
+                r#"<p class="custom-empty">No custom text yet. Type a label above and tap Add. Place it in the space beside your profile.</p>"#,
             );
         } else {
             let rows: String = self
@@ -646,13 +662,14 @@ impl App {
                         r##"<div class="custom-row">
           <span class="custom-row-icon"><svg class="i"><use href="#i-file-lines"/></svg></span>
           <span class="custom-row-main">
-            <span class="custom-row-text">{}</span>
+            <button class="custom-row-text" data-banner-select="{}">{}</button>
             <span class="custom-row-sub">Draggable label</span>
           </span>
           <button class="icon-btn sm custom-delete" data-banner-text-delete="{}" aria-label="Delete custom text {}">
             <svg class="i"><use href="#i-trash"/></svg>
           </button>
         </div>"##,
+                        dom::html_escape(&item.id),
                         dom::html_escape(&item.text),
                         dom::html_escape(&item.id),
                         dom::html_escape(&item.text)
@@ -684,6 +701,34 @@ impl App {
                 let _ = button.remove_attribute("disabled");
             }
         }
+    }
+
+    pub fn update_selected_banner_content(&mut self) {
+        let key = self.banner_type_target();
+        let value: String = dom::input_value("#bannerSelectedContent").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(32).collect();
+        if value.is_empty() { self.sync_banner_type_controls(); return; }
+        let before = self.banner_snapshot();
+        if let Some(item) = self.appearance.banner_custom_texts.iter_mut().find(|item| item.id == key) { item.text = value; }
+        self.render_banner_custom_texts();
+        if let Some(item) = self.appearance.banner_custom_texts.iter().find(|item| item.id == key).cloned() {
+            if !self.try_set_banner_position(&key, item.x, item.y) {
+                self.set_banner_snapshot(before);
+                self.render_banner_custom_texts();
+                self.sync_banner_type_controls();
+                dom::set_text("#bannerStudioHint", "That text does not fit. Use fewer characters or a smaller font.");
+                return;
+            }
+        }
+        self.render_banner_custom_list();
+        self.render_banner_type_options(Some(&key));
+        self.commit_banner_edit(before);
+    }
+
+    pub fn revalidate_banner_positions(&mut self) {
+        let before = self.banner_snapshot();
+        for item in self.appearance.banner_custom_texts.clone() { self.set_banner_position(&item.id, item.x, item.y); }
+        if before != self.banner_snapshot() { let _ = self.persist_banner_layout(); }
+        self.sync_banner_type_controls();
     }
 
     pub fn add_banner_custom_text(&mut self) {
@@ -720,6 +765,14 @@ impl App {
         self.render_banner_custom_texts();
         self.render_banner_custom_list();
         self.render_banner_type_options(Some(&id));
+        if !self.try_set_banner_position(&id, x, y) {
+            self.set_banner_snapshot(before);
+            self.render_banner_custom_texts();
+            self.render_banner_custom_list();
+            self.render_banner_type_options(None);
+            dom::set_text("#bannerStudioHint", "No room for this label. Use fewer characters or a smaller font.");
+            return;
+        }
         self.commit_banner_edit(before);
         self.toast("Custom text added", "sparkles");
         if let Some(preview) = dom::qs(&format!(
@@ -987,36 +1040,43 @@ impl App {
     }
 
     pub fn set_banner_position(&mut self, key: &str, x: f64, y: f64) {
+        if !self.try_set_banner_position(key, x, y) { dom::set_text("#bannerStudioHint", "No room here. Shorten the label or use a smaller size."); }
+    }
+
+    fn try_set_banner_position(&mut self, key: &str, x: f64, y: f64) -> bool {
         let x = if x.is_finite() { x.clamp(0.0, 100.0) } else { 50.0 };
         let y = if y.is_finite() { y.clamp(0.0, 100.0) } else { 50.0 };
         let (mut x, mut y) = (x, y);
         // Resolve against the actual Home geometry, including user font size.
         // Studio coordinates map proportionally to the Home photo.
         if self.appearance.banner_custom_texts.iter().any(|item| item.id == key) {
+            let scope = if self.active_screen == "banner" { "#bannerStudioPreview" } else { "#screen-home" };
             if let (Some(photo), Some(label)) = (
-                dom::qs(".profile-panel .hero-banner"),
-                dom::qs(&format!(".profile-panel [data-banner-custom='{key}']")),
+                dom::qs(&format!("{scope} .profile-panel .hero-banner")),
+                dom::qs(&format!("{scope} .profile-panel [data-banner-custom='{key}']")),
             ) {
                 let r = photo.get_bounding_client_rect();
                 let l = label.get_bounding_client_rect();
+                if r.width() > 0.0 && (l.width() >= r.width() || l.height() >= r.height()) { return false; }
                 if r.width() > l.width() && r.height() > l.height() {
                     let hw = l.width() / 2.0 + 6.0;
                     let hh = l.height() / 2.0 + 6.0;
                     let mut cx = (x * r.width() / 100.0).clamp(hw.min(r.width()/2.0), (r.width()-hw).max(r.width()/2.0));
                     let mut cy = (y * r.height() / 100.0).clamp(hh.min(r.height()/2.0), (r.height()-hh).max(r.height()/2.0));
-                    for protected in dom::qsa(".profile-panel .profile-info, .profile-panel .edit-banner") {
+                    let obstacles: Vec<_> = dom::qsa(&format!("{scope} .profile-info, {scope} .edit-banner")).iter().map(|protected| {
                         let p = protected.get_bounding_client_rect();
-                        let left = p.left() - r.left() - hw;
-                        let right = p.right() - r.left() + hw;
-                        let top = p.top() - r.top() - hh;
-                        let bottom = p.bottom() - r.top() + hh;
-                        if cx > left && cx < right && cy > top && cy < bottom {
-                            let mut candidates = vec![(right, cy), (cx, bottom), (cx, top), (left, cy)];
-                            candidates.retain(|(a,b)| *a >= hw && *a <= r.width()-hw && *b >= hh && *b <= r.height()-hh);
-                            candidates.sort_by(|a,b| ((a.0-cx).powi(2)+(a.1-cy).powi(2)).total_cmp(&((b.0-cx).powi(2)+(b.1-cy).powi(2))));
-                            if let Some(&(a,b)) = candidates.first() { cx = a; cy = b; }
-                        }
-                    }
+                        (p.left()-r.left()-hw, p.right()-r.left()+hw, p.top()-r.top()-hh, p.bottom()-r.top()+hh)
+                    }).collect();
+                    let mut xs = vec![cx, hw, r.width()-hw];
+                    let mut ys = vec![cy, hh, r.height()-hh];
+                    for &(left,right,top,bottom) in &obstacles { xs.extend([left,right]); ys.extend([top,bottom]); }
+                    let mut candidates = Vec::new();
+                    for a in xs { for &b in &ys {
+                        if a >= hw && a <= r.width()-hw && b >= hh && b <= r.height()-hh && obstacles.iter().all(|&(left,right,top,bottom)| !(a>left && a<right && b>top && b<bottom)) { candidates.push((a,b)); }
+                    }}
+                    candidates.sort_by(|a,b| ((a.0-cx).powi(2)+(a.1-cy).powi(2)).total_cmp(&((b.0-cx).powi(2)+(b.1-cy).powi(2))));
+                    if let Some(&(a,b)) = candidates.first() { cx = a; cy = b; }
+                    else { dom::set_text("#bannerStudioHint", "No room here. Shorten the label or use a smaller size."); return false; }
                     x = cx / r.width() * 100.0;
                     y = cy / r.height() * 100.0;
                 }
@@ -1045,7 +1105,7 @@ impl App {
             conf.x = x;
             conf.y = y;
         } else {
-            return;
+            return false;
         }
         for el in dom::qsa("[data-banner-el], [data-banner-custom]") {
             let el_key = dom::get_attr_el(&el, "data-banner-el")
@@ -1057,11 +1117,13 @@ impl App {
             dom::set_style(&el, "--bx", &x.to_string());
             dom::set_style(&el, "--by", &y.to_string());
         }
+        true
     }
 
     pub fn reset_banner_layout(&mut self) {
         let before = self.banner_snapshot();
         self.appearance.banner_layout = data::default_banner_layout();
+        self.appearance.banner_text_styles.clear();
         self.banner_drag = None;
         self.set_banner_guides(None, None);
         for item in &mut self.appearance.banner_custom_texts {
@@ -1641,7 +1703,8 @@ impl App {
         // Position and visibility edits already save as they are applied.
         // Adding a label or changing typography can leave the map unchanged.
         if before != after {
-            let _ = self.persist_banner_layout();
+            let saved = self.persist_banner_layout();
+            dom::set_text("#bannerSaveStatus", if saved { "Saved" } else { "Could not save" });
         }
         if self.banner_history.record(before, after) {
             self.sync_banner_history_controls();
@@ -2141,7 +2204,7 @@ mod tests {
     }
 
     #[test]
-    fn studio_markup_and_styles_expose_history_align_and_safe_area() {
+    fn studio_markup_and_styles_expose_history_and_safe_area() {
         let html = include_str!("../index.html");
         let css = include_str!("../styles.css");
         for needle in [
@@ -2149,12 +2212,6 @@ mod tests {
             "data-action=\"banner-undo\"",
             "id=\"bannerRedoBtn\"",
             "data-action=\"banner-redo\"",
-            "data-banner-align=\"left\"",
-            "data-banner-align=\"center\"",
-            "data-banner-align=\"right\"",
-            "data-banner-align=\"distribute-h\"",
-            "data-banner-align=\"distribute-v\"",
-            "data-banner-safe-area",
             "class=\"studio-safe-area\"",
             "id=\"i-undo\"",
             "id=\"i-redo\"",

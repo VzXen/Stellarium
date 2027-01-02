@@ -521,6 +521,11 @@ impl App {
             self.remove_banner_custom_text(&id);
             return;
         }
+        if let Some(select) = dom::closest(&target, "[data-banner-select]") {
+            let id = dom::get_attr_el(&select, "data-banner-select").unwrap_or_default();
+            self.select_banner_type_target(&id);
+            return;
+        }
         if let Some(toggle) = dom::closest(&target, "[data-toggle]") {
             let key = dom::get_attr_el(&toggle, "data-toggle").unwrap_or_default();
             self.toggle_switch(&key);
@@ -1113,7 +1118,7 @@ impl App {
                 self.save_ui_num("textSize", self.appearance.text_size);
                 self.apply_appearance();
             }
-            "bannerGradient" => {
+            "bannerGradient" | "studioPhotoDim" => {
                 self.appearance.gradient = input
                     .value()
                     .parse::<f64>()
@@ -1163,7 +1168,7 @@ impl App {
                 self.save_ui_num("accentIntensity", self.appearance.accent_intensity)
             }
             "textSize" => self.save_ui_num("textSize", self.appearance.text_size),
-            "bannerGradient" => self.save_ui_num("gradient", self.appearance.gradient),
+            "bannerGradient" | "studioPhotoDim" => self.save_ui_num("gradient", self.appearance.gradient),
             "bannerTextSize" => {
                 let key = self.banner_type_target();
                 let size = self.banner_text_style(&key).size;
@@ -1176,6 +1181,17 @@ impl App {
                 let value = input.value();
                 self.apply_banner_font_choice(&value);
             }
+            "bannerSelectedContent" => self.update_selected_banner_content(),
+            "bannerPositionX" | "bannerPositionY" => {
+                let key = self.banner_type_target();
+                let before = self.banner_snapshot();
+                let x = dom::input_value("#bannerPositionX").parse().unwrap_or(50.0);
+                let y = dom::input_value("#bannerPositionY").parse().unwrap_or(50.0);
+                self.set_banner_position(&key, x, y);
+                self.sync_banner_type_controls();
+                self.commit_banner_edit(before);
+            }
+            "bannerRevalidate" => self.revalidate_banner_positions(),
             "bannerFileInput" => self.handle_banner_file_input(),
             "bannerFontInput" => self.handle_banner_font_input(),
             "backupFileInput" => self.handle_backup_file_input(),
@@ -1185,6 +1201,7 @@ impl App {
 
     fn handle_select_change(&mut self, select: &HtmlSelectElement) {
         match select.id().as_str() {
+            "bannerTextTarget" => self.sync_banner_type_controls(),
             "bannerFontSelect" => {
                 let value = select.value();
                 self.apply_banner_font_choice(&value);

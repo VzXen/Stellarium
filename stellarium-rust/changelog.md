@@ -1,4 +1,7 @@
 ## Stellarium App 5.7.1
+- Banner studio now previews Home itself, with Background, Custom text and a synchronized selected-label editor for content, font, size and position.
+- Protect profile and edit controls when adding, moving or resizing labels; keep valid placement when a requested size cannot fit.
+- Add photo darkening in Studio, scoped reset options and save feedback while retaining label persistence and undo/redo.
 - Remove obsolete MoonShot, Beta and daemon-status objects and their visibility switches from Banner studio.
 - Banner typography now edits the selected custom label, disables controls without a selection and keeps old layout settings from changing the Home profile overlay.
 - Save complete custom banner labels and typography on every build, and keep moved labels clear of the Home profile and edit control.
